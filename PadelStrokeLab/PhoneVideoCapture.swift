@@ -3,6 +3,7 @@ import CoreMedia
 import CoreVideo
 import Foundation
 import Observation
+import PadelCore
 import UIKit
 
 nonisolated struct PhoneVideoFormat: Equatable, Sendable {
@@ -54,7 +55,7 @@ nonisolated struct PhoneVideoSampleTiming: Sendable {
                     hostBracket: hostBefore...hostAfter, uptimeBracket: uptimeBefore...uptimeAfter)
     }
 
-    private static func valid(_ time: CMTime) -> Bool {
+    static func valid(_ time: CMTime) -> Bool {
         time.isNumeric && time.timescale > 0 && CMTimeGetSeconds(time).isFinite
     }
 }
@@ -164,6 +165,8 @@ nonisolated enum PhoneVideoCaptureHardwarePolicy {
     func startCapture(generation: UUID, maximumDuration: Double,
                       sampleSink: @escaping @Sendable (PhoneVideoSample) -> Void) async throws
     func snapshot() async -> PhoneVideoCaptureSnapshot
+    func makeWriter(base: URL, binding: VideoMotionBinding, authority: OwnerPracticeIdentity,
+                    configuration: VideoMotionMediaConfiguration, generation: UUID) async throws -> PhoneVideoWriter
     func stop() async
 }
 
@@ -178,6 +181,10 @@ extension PhoneVideoCaptureHardware {
         set {}
     }
     func snapshot() async -> PhoneVideoCaptureSnapshot { .init() }
+    func makeWriter(base: URL, binding: VideoMotionBinding, authority: OwnerPracticeIdentity,
+                    configuration: VideoMotionMediaConfiguration, generation: UUID) async throws -> PhoneVideoWriter {
+        throw PhoneVideoCaptureError.unavailable
+    }
 }
 
 @MainActor @Observable final class PhoneVideoCapture {
@@ -292,6 +299,11 @@ extension PhoneVideoCaptureHardware {
     }
 
     func snapshot() async -> PhoneVideoCaptureSnapshot { await hardware.snapshot() }
+    func makeWriter(base: URL, binding: VideoMotionBinding, authority: OwnerPracticeIdentity,
+                    configuration: VideoMotionMediaConfiguration, generation: UUID) async throws -> PhoneVideoWriter {
+        try await hardware.makeWriter(base: base, binding: binding, authority: authority,
+                                      configuration: configuration, generation: generation)
+    }
     func interrupt(reason: String) async { await stop(reason: .interrupted(String(reason.prefix(256)))) }
 
     func stop(reason: PhoneVideoStopReason = .user) async {
@@ -334,6 +346,14 @@ extension PhoneVideoCaptureHardware {
 
 @MainActor private final class NativePhoneVideoHardware: PhoneVideoCaptureHardware {
     private let worker = NativePhoneVideoPipeline()
+    func makeWriter(base: URL, binding: VideoMotionBinding, authority: OwnerPracticeIdentity,
+                    configuration: VideoMotionMediaConfiguration, generation: UUID) async throws -> PhoneVideoWriter {
+        guard isAvailable else { throw PhoneVideoCaptureError.unavailable }
+        return try await worker.perform {
+            try PhoneVideoWriter(base: base, binding: binding, authority: authority,
+                                 configuration: configuration, generation: generation, queue: $0.queue)
+        }
+    }
     private var runID: UUID?
     let isAvailable: Bool
     var previewSession: AVCaptureSession? { isAvailable ? worker.session : nil }
@@ -396,7 +416,7 @@ nonisolated private enum PhoneVideoNativeEvent: Sendable {
 nonisolated private final class NativePhoneVideoPipeline: NSObject,
     AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable {
     let session = AVCaptureSession()
-    private let queue = DispatchQueue(label: "com.padelmaster.phone-video-capture", qos: .userInitiated)
+    fileprivate let queue = DispatchQueue(label: "com.padelmaster.phone-video-capture", qos: .userInitiated)
     private var videoOutput: AVCaptureVideoDataOutput?, audioOutput: AVCaptureAudioDataOutput?
     private var videoInput: AVCaptureDeviceInput?, audioInput: AVCaptureDeviceInput?
     fileprivate var gate: PhoneVideoSampleGate?

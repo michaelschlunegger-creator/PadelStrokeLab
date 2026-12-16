@@ -348,6 +348,63 @@ recovery are also addressed within D. No native test pass has occurred for D.
 One next action: freeze strengthened D tests/source, verify the real writer;
 F1/F2 drafts prepare integration without exposing capture.
 
+D native semantic RED now executed: compiled26tests/2suites,67.441seconds,
+exit65/50issues. Camera10passed;8of16writer cases failed, including all concrete
+review blockers and original independent frame/audio coverage. Frozen497-line
+tests and pre-correction source manifest retained. D semantic corrections are
+released within the four-path scope; the source/coverage requirements stay firm.
+One next action: D corrects/freeze, root reruns native tests; no feature exposure.
+
+D correction run2:25/26native tests passed; only reversed initial track delivery
+failed. Full required known frame/audio coverage and the other review blockers
+pass. Focused diagnosis showed an explicit native empty-edit entry was counted
+as a frame. Source/player anchors and whole-track ranges must remain distinct.
+Focused2 now classifies explicit empty media but still returns integrity; the
+author is adding complete stage/timing diagnostics before the final correction.
+All logs/results/manifests remain retained; no native media completion is claimed.
+
+F1 tests were defined off-tree before its implementation drafts:
+`/tmp/PhoneVideoMotionCoordinatorTests.swift`,364lines/9tests, SHA
+`61b07f4e16423925abe6019c41db7a0f360815781a18e27fc24d1d85a8ca4413`.
+Director permits off-tree coordinator/Setup/Library drafts while D is frozen;
+promote tests into the live target and record missing-API RED before promoting
+production drafts. This avoids altering D's current build source. No live F1
+runtime or navigation is exposed by a draft.
+
+F1 duration/capacity amendment: peer heartbeat observations/receipts are bounded
+ephemeral runtime liveness, never capture authority. Persist critical Start,
+native facts, Stop/finalization and phase/countdown/Go/interruption transitions
+before effects; retain every actual clock observation and mapping versions used
+for readiness/replay/finalization. Avoid duplicating full mapping control payloads
+for operational heartbeats. No retained history is dropped. Full132-second
+traffic tests must leave evidence bytes/facts/session revisions within existing
+bounds and retain Stop/finalization. Initial fresh peer admission is separate
+from continuing local owner authority: transient peer acceptance loss must not
+stop an admitted local recording; End/withdrawal/deletion must still retire it.
+
+F1 live missing-API RED recorded: promoted frozen364-line tests SHA
+`61b07f4e16423925abe6019c41db7a0f360815781a18e27fc24d1d85a8ca4413`;
+Xcode27 build-for-testing exited65 for absent PhoneVideoMotionCoordinator,
+Admission and Authority, `/tmp/padel-video-motion-f1-red.log`. Director releases
+promotion of the already Astra-authored off-tree F1 sources into only Coordinator,
+PracticeSetupModel and RecordingLibraryModel. D's stable interface has compiled
+and25/26native cases pass; its remaining edit/timestamp issue still blocks feature
+exposure and completion. Disjoint development may now proceed concurrently;
+both authors freeze before shared builds. No gate is waived for final readiness.
+
+D final native regression: **26tests/2suites PASS**, exit0,68.448seconds.
+All real generated-media frame/audio/timing/order/recovery/integrity cases pass;
+final source manifest/every earlier failed run is retained. F1 uncommitted source
+was present in the host build, so this is scoped D evidence, not exact-head
+whole-feature clearance. No physical camera/Watch/energy evidence is implied.
+
+F1 check2 executed20tests/3suites,151.917seconds,exit65; only two F1 cases failed.
+The repeated audio fixture sample was corrected without weakening assertions;
+the local deadline now awaits capture stop before return. Capacity/terminal
+retention passed but took133.962seconds and gets stage timing diagnostics.
+One next action: verify focused F1 corrections, then F2 Watch integration;
+F2a verified-manifest read-only seam and G privacy/deletion remain mandatory.
+
 Earlier checkpoints remain historical.
 
 ---

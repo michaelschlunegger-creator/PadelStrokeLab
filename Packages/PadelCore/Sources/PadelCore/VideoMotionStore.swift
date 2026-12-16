@@ -1,4 +1,5 @@
 import Darwin
+import CryptoKit
 import Foundation
 
 public enum VideoMotionStoreStage: Equatable, Sendable { case temporarySynced, revisionPublished, directorySynced }
@@ -25,6 +26,10 @@ public final class VideoMotionStore {
     }
     private struct SessionWitness: Codable {
         let schemaVersion: Int, sessionID: UUID, bindingDigest: String, directory: Node
+    }
+    private struct MediaWitness: Codable {
+        let bindingDigest: String
+        let media: Node, index: Node
     }
     private struct Retirement: Codable {
         let schemaVersion: Int, ownerID: UUID, phoneEpoch: UUID, watchEpoch: UUID, practiceID: UUID, operationID: UUID
@@ -187,6 +192,197 @@ public final class VideoMotionStore {
     public func sessionDirectoryURL(_ binding: VideoMotionBinding) throws -> URL {
         let session = try openSession(binding); Darwin.close(session)
         return directoryURL.appendingPathComponent(binding.sessionID.uuidString.lowercased(), isDirectory: true)
+    }
+
+    public func beginMedia(_ binding: VideoMotionBinding, authority: OwnerPracticeIdentity,
+                           configuration: VideoMotionMediaConfiguration, generation: UUID) throws -> VideoMotionMediaManifest {
+        try binding.requireCurrent(authority)
+        let manifest = try VideoMotionMediaManifest(binding: binding, generation: generation, configuration: configuration)
+        let session = try openSession(binding); defer { Darwin.close(session) }
+        let staging = try AnnotationFiles.directory("staging", parent: session, create: false); defer { Darwin.close(staging) }
+        guard try !Self.exists("media", in: staging), try !Self.exists("media-index", in: staging),
+              try !Self.exists(".media-witness", in: staging) else { throw VideoMotionError.conflict }
+        let media = try AnnotationFiles.directory("media", parent: staging, create: true); defer { Darwin.close(media) }
+        let index = try AnnotationFiles.directory("media-index", parent: staging, create: true); defer { Darwin.close(index) }
+        let witness = MediaWitness(bindingDigest: try binding.digest, media: try Self.node(media, directory: true),
+                                   index: try Self.node(index, directory: true))
+        try Self.exclusive(OwnerCanonical.encode(witness, domain: "PSLMediaWitness1", limit: 4_096),
+                           name: ".media-witness", directory: staging)
+        try protectMediaURL(rawMediaURL(binding))
+        try protectMediaURL(rawMediaURL(binding).deletingLastPathComponent().appendingPathComponent("media-index"))
+        try publishImmutable(manifest.encoded(), revision: 1, directory: index)
+        return manifest
+    }
+
+    /// A checked path still needs this store's lease and serial executor for all
+    /// native work. Native writers are the only callers allowed to create files.
+    public func mediaDirectoryURL(_ binding: VideoMotionBinding) throws -> URL {
+        let (media, index) = try openMedia(binding); Darwin.close(media); Darwin.close(index)
+        return rawMediaURL(binding)
+    }
+    public func mediaOutputURL(_ binding: VideoMotionBinding, sequence: Int) throws -> URL {
+        guard (0..<28).contains(sequence) else { throw VideoMotionError.capacity }
+        let (media, index) = try openMedia(binding); defer { Darwin.close(media); Darwin.close(index) }
+        let name = VideoMotionMediaSegment.name(sequence, pending: true)
+        guard try !Self.exists(name, in: media), try !Self.exists(VideoMotionMediaSegment.name(sequence), in: media),
+              try !Self.exists(Self.receiptName(sequence), in: index) else { throw VideoMotionError.conflict }
+        return rawMediaURL(binding).appendingPathComponent(name)
+    }
+    public func publishMediaReceipt(_ receipt: VideoMotionMediaReceipt, binding: VideoMotionBinding) throws {
+        let (media, index) = try openMedia(binding); defer { Darwin.close(media); Darwin.close(index) }
+        let name = VideoMotionMediaSegment.name(receipt.sequence, pending: true)
+        guard try Self.exists(name, in: media) else { throw VideoMotionError.integrity }
+        try Self.exclusive(receipt.encoded(), name: Self.receiptName(receipt.sequence), directory: index)
+    }
+    public func readMedia(_ binding: VideoMotionBinding, current: OwnerChannelSnapshot) throws -> VideoMotionMediaManifest {
+        try binding.requireRetainedAccess(current)
+        let (media, index) = try openMedia(binding); defer { Darwin.close(media); Darwin.close(index) }
+        return try loadMedia(binding, media: media, index: index)
+    }
+    public func publishMedia(_ manifest: VideoMotionMediaManifest, binding: VideoMotionBinding, expectedDigest: String) throws {
+        let (media, index) = try openMedia(binding); defer { Darwin.close(media); Darwin.close(index) }
+        let previous = try loadMedia(binding, media: media, index: index)
+        guard try previous.digest == expectedDigest else { throw VideoMotionError.conflict }
+        try manifest.requireSuccessor(of: previous)
+        for segment in manifest.segments where !previous.segments.contains(where: { $0.sequence == segment.sequence }) {
+            try validateSegment(segment, media: media, index: index)
+        }
+        try requireNotRetired(binding); try checkLive()
+        try publishImmutable(manifest.encoded(), revision: manifest.revision, directory: index)
+        try requireNotRetired(binding); try checkLive()
+    }
+    public func inspectMediaFile(_ binding: VideoMotionBinding, sequence: Int) throws -> VideoMotionMediaFile {
+        guard (0..<28).contains(sequence) else { throw VideoMotionError.capacity }
+        let (media, index) = try openMedia(binding); defer { Darwin.close(media); Darwin.close(index) }
+        let final = VideoMotionMediaSegment.name(sequence), pending = VideoMotionMediaSegment.name(sequence, pending: true)
+        let finalExists = try Self.exists(final, in: media), pendingExists = try Self.exists(pending, in: media)
+        guard finalExists != pendingExists else { throw VideoMotionError.integrity }
+        return try Self.mediaHash(finalExists ? final : pending, directory: media)
+    }
+    public func sealMediaFile(_ binding: VideoMotionBinding, sequence: Int,
+                              verifiedIdentity: VideoMotionMediaFile) throws -> VideoMotionMediaFile {
+        guard (0..<28).contains(sequence) else { throw VideoMotionError.capacity }
+        let (media, index) = try openMedia(binding); defer { Darwin.close(media); Darwin.close(index) }
+        _ = try VideoMotionMediaReceipt.decode(Self.required(Self.receiptName(sequence), directory: index, limit: 16_384))
+        let final = VideoMotionMediaSegment.name(sequence), pending = VideoMotionMediaSegment.name(sequence, pending: true)
+        let finalExists = try Self.exists(final, in: media), pendingExists = try Self.exists(pending, in: media)
+        guard finalExists != pendingExists else { throw VideoMotionError.integrity }
+        let source = finalExists ? final : pending
+        let facts = try Self.mediaHash(source, directory: media)
+        guard facts == verifiedIdentity else { throw VideoMotionError.integrity }
+        try protectMediaURL(rawMediaURL(binding).appendingPathComponent(source))
+        try checkLive(); try requireNotRetired(binding)
+        if pendingExists {
+            guard renameatx_np(media, pending, media, final, UInt32(RENAME_EXCL)) == 0 else { throw AnnotationFiles.error("seal media segment") }
+        }
+        try AnnotationFiles.sync(media)
+        let verified = try Self.mediaHash(final, directory: media)
+        guard facts.matchesIdentityAndBytes(verified) else { throw VideoMotionError.integrity }
+        return verified
+    }
+    public func mediaRecoveryCandidates(_ binding: VideoMotionBinding) throws -> [VideoMotionMediaRecoveryCandidate] {
+        let (media, index) = try openMedia(binding); defer { Darwin.close(media); Darwin.close(index) }
+        var result: [VideoMotionMediaRecoveryCandidate] = []
+        for sequence in 0..<28 {
+            let final = VideoMotionMediaSegment.name(sequence), pending = VideoMotionMediaSegment.name(sequence, pending: true)
+            let finalExists = try Self.exists(final, in: media), pendingExists = try Self.exists(pending, in: media)
+            guard !(finalExists && pendingExists) else { throw VideoMotionError.integrity }
+            if let bytes = try AnnotationFiles.read(Self.receiptName(sequence), directory: index, limit: 16_384), finalExists || pendingExists {
+                let receipt = try VideoMotionMediaReceipt.decode(bytes)
+                guard receipt.sequence == sequence else { throw VideoMotionError.integrity }
+                result.append(.init(sequence: sequence, receipt: receipt,
+                    url: rawMediaURL(binding).appendingPathComponent(finalExists ? final : pending)))
+            }
+        }
+        return result
+    }
+    private func rawMediaURL(_ binding: VideoMotionBinding) -> URL {
+        directoryURL.appendingPathComponent(binding.sessionID.uuidString.lowercased()).appendingPathComponent("staging/media", isDirectory: true)
+    }
+    private func protectMediaURL(_ url: URL) throws {
+        var url = url, values = URLResourceValues(); values.isExcludedFromBackup = true
+        try url.setResourceValues(values)
+        #if os(iOS) || os(watchOS)
+        try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path)
+        #endif
+    }
+    private func openMedia(_ binding: VideoMotionBinding) throws -> (Int32, Int32) {
+        let session = try openSession(binding); defer { Darwin.close(session) }
+        let staging = try AnnotationFiles.directory("staging", parent: session, create: false); defer { Darwin.close(staging) }
+        let bytes = try Self.required(".media-witness", directory: staging, limit: 4_096)
+        let marker: MediaWitness = try OwnerCanonical.decode(bytes, domain: "PSLMediaWitness1", limit: 4_096)
+        let media = try AnnotationFiles.directory("media", parent: staging, create: false)
+        do {
+            let index = try AnnotationFiles.directory("media-index", parent: staging, create: false)
+            do {
+                guard try marker.bindingDigest == binding.digest, try Self.node(media, directory: true) == marker.media,
+                      try Self.node(index, directory: true) == marker.index else { throw VideoMotionError.integrity }
+                for name in try AnnotationFiles.names(media, limit: 56) {
+                    guard (0..<28).contains(where: { name == VideoMotionMediaSegment.name($0) || name == VideoMotionMediaSegment.name($0, pending: true) })
+                    else { throw VideoMotionError.integrity }
+                    let (fd, count) = try AnnotationFiles.openFile(name, directory: media); Darwin.close(fd)
+                    guard count <= 536_870_912 else { throw VideoMotionError.capacity }
+                }
+                return (media, index)
+            } catch { Darwin.close(index); throw error }
+        } catch { Darwin.close(media); throw error }
+    }
+    private func loadMedia(_ binding: VideoMotionBinding, media: Int32, index: Int32) throws -> VideoMotionMediaManifest {
+        let names = try AnnotationFiles.names(index, limit: 188)
+        var revisionNames: [String] = []
+        for name in names {
+            if name.hasPrefix("revision-") { revisionNames.append(name) }
+            else if (0..<28).contains(where: { name == Self.receiptName($0) }) {
+                _ = try VideoMotionMediaReceipt.decode(Self.required(name, directory: index, limit: 16_384))
+            } else if name.hasPrefix(".pending-"), UUID(uuidString: String(name.dropFirst(9))) != nil {
+                let (fd, count) = try AnnotationFiles.openFile(name, directory: index); Darwin.close(fd)
+                guard count <= VideoMotionMediaManifest.maximumBytes else { throw VideoMotionError.capacity }
+            } else { throw VideoMotionError.integrity }
+        }
+        guard !revisionNames.isEmpty, revisionNames.count <= 96 else { throw VideoMotionError.integrity }
+        var previous: VideoMotionMediaManifest?
+        for (offset, name) in revisionNames.enumerated() {
+            guard name == Self.revisionName(offset + 1) else { throw VideoMotionError.integrity }
+            let value = try VideoMotionMediaManifest.decode(Self.required(name, directory: index, limit: VideoMotionMediaManifest.maximumBytes))
+            guard value.revision == offset + 1, try value.bindingDigest == binding.digest else { throw VideoMotionError.integrity }
+            if let previous { try value.requireSuccessor(of: previous) }
+            previous = value
+        }
+        guard let previous else { throw VideoMotionError.integrity }
+        for segment in previous.segments { try validateSegment(segment, media: media, index: index) }
+        try AnnotationFiles.sync(index); try checkLive(); try requireNotRetired(binding)
+        return previous
+    }
+    private func validateSegment(_ segment: VideoMotionMediaSegment, media: Int32, index: Int32) throws {
+        let receipt = try VideoMotionMediaReceipt.decode(Self.required(Self.receiptName(segment.sequence), directory: index, limit: 16_384))
+        guard receipt == segment.receipt else { throw VideoMotionError.integrity }
+        let facts = try Self.mediaHash(segment.fileName, directory: media)
+        guard facts.sha256 == segment.sha256, facts.byteCount == segment.byteCount else { throw VideoMotionError.integrity }
+    }
+    private static func receiptName(_ sequence: Int) -> String { String(format: "receipt-%04d.json", sequence) }
+    private static func mediaHash(_ name: String, directory: Int32) throws -> VideoMotionMediaFile {
+        let (fd, count) = try AnnotationFiles.openFile(name, directory: directory); defer { Darwin.close(fd) }
+        guard count > 0, count <= 536_870_912 else { throw VideoMotionError.integrity }
+        let identity = try Self.node(fd)
+        var before = stat(), after = stat()
+        guard fstat(fd, &before) == 0 else { throw VideoMotionError.integrity }
+        var hasher = SHA256(), buffer = [UInt8](repeating: 0, count: 65_536), total = 0
+        while true {
+            let amount = Darwin.read(fd, &buffer, buffer.count)
+            if amount < 0 && errno == EINTR { continue }
+            guard amount >= 0 else { throw AnnotationFiles.error("hash media") }
+            if amount == 0 { break }
+            total += amount; guard total <= count else { throw VideoMotionError.integrity }
+            hasher.update(data: Data(buffer.prefix(amount)))
+        }
+        try AnnotationFiles.sync(fd)
+        let (named, namedCount) = try AnnotationFiles.openFile(name, directory: directory); defer { Darwin.close(named) }
+        guard total == count, namedCount == count, try Self.node(named) == identity, fstat(fd, &after) == 0,
+              before.st_size == after.st_size, before.st_mtimespec.tv_sec == after.st_mtimespec.tv_sec,
+              before.st_mtimespec.tv_nsec == after.st_mtimespec.tv_nsec else { throw VideoMotionError.integrity }
+        return .init(fileName: name, sha256: hasher.finalize().map { String(format: "%02x", $0) }.joined(), byteCount: count,
+                     device: identity.device, inode: identity.inode,
+                     modifiedSeconds: Int64(after.st_mtimespec.tv_sec), modifiedNanoseconds: Int64(after.st_mtimespec.tv_nsec))
     }
 
     private func openSession(_ binding: VideoMotionBinding) throws -> Int32 {

@@ -356,9 +356,114 @@ manifest `261025_Video_Motion_B1_Source_v1.0.sha256`.
 This clears local pure bridge/readiness tests, not physical alignment, native
 recording/control or final G6. D's identified blockers remain pending.
 
+## D — strengthened semantic contract frozen
+
+Writer tests now497lines/16tests, SHA
+`6a75d9bc082d3304f3b7a11fdc0f1f604e57119ee080e520efa2a6b0ea354e82`.
+New cases cover both initial delivery orders, staggered rollover, publication
+replacement, source gaps, earlier-segment salvage and buffered nonacceptance.
+Director ratified an explicit `.buffered` result: it is not successful append.
+Helpers may reconcile later actual append counts from snapshots; known150/66
+frame, source/player cadence and decoded PCM coverage checks remain strict.
+Original test hashes and all earlier results remain retained.
+
+Compile-only corrections use checked public Store APIs instead of internal
+binding validators and match the available-bytes closure signature. The enum /
+snapshot API scaffolding compiles the new contract; related semantic fixes have
+not been applied at freeze. Pre-correction source manifest:
+`261025_Video_Motion_D_PreCorrection_Source_v1.0.sha256`.
+Root native semantic check is running with fresh
+`/tmp/padel-video-motion-d-red-3.log` / `.xcresult`; no pass claimed.
+
+## D — native semantic RED executed
+
+Root check3 compiled and executed **26tests in2suites,67.441seconds,
+exit65,50issues**. Camera10tests passed;8of16writer tests failed. Frozen source
+is the pre-correction manifest; the497-line contract remained unchanged.
+Failures reproduced reversed initial delivery, staggered rollover, replacement
+after native verification, small source gaps, earlier intact-segment recovery,
+buffered nonacceptance and original known frame/audio coverage. The original
+rollover's independent150/66sample and decoded-coverage assertions also failed;
+they remain required. Log/result:
+`/tmp/padel-video-motion-d-red-3.log` and matching `.xcresult`.
+Director releases targeted semantic corrections afterwards; no assertions may
+be relaxed to conceal data loss. This is genuine native generated-media evidence
+of defects, not physical camera/Watch evidence or a successful media writer.
+
+## D — correction run2 and focused native diagnosis
+
+Astra's bounded corrections kept the497-line assertions unchanged and used
+1363total changedlines across four production paths/tests. Root native check2
+executed **26tests,25passed/1failed,exit65,64.752seconds**:
+`/tmp/padel-video-motion-d-green-2.log` and `.xcresult`; exact manifest
+`261025_Video_Motion_D_Green2_Source_v1.0.sha256`. Independent known150/66decoded
+video/audio coverage, staggered cuts, byte replacement, gaps, earlier recovery
+and buffering cases pass. Only reversed initial delivery failed (two issues).
+
+Author added diagnostic-only messages, preserving assertions; test501lines SHA
+`df9c96d477fbb8e2e0cc736bf08c0218c87f44ae4e20acfa47c154fbe5299427`.
+Root focused check1 executed1test,exit65,0.808seconds:
+`/tmp/padel-video-motion-d-focus-1.log` / `.xcresult`. Leading video: actual
+append counts12/12, native reader returned13video entries and19200audio frames.
+The writer correctly refused completion under its then-current count rule.
+Director requests explicit empty-edit versus real-frame classification and true
+first/last media PTS validation; known real-frame coverage cannot be relaxed.
+
+## D — native edit proof and F1 first integrated compile
+
+Focused checks2/3/4 each executed1test and failed two assertions; they remain
+failed evidence at `/tmp/padel-video-motion-d-focus-{2,3,4}.log` and matching
+results. Specific diagnostics showed a native marker with zero samples and no
+EmptyMedia attachment, followed by decoder-generated leading time and legal
+invalid decoded-image durations. Installed AVAssetReaderOutput documentation
+explicitly permits zero-sample marker buffers. Offline inspection of the retained
+generated movie (no personal media) proved one empty target0...2/30seconds and
+actual video target2/30...14/30seconds containing exactly12frames; PCM contains
+19200frames. Log `/tmp/padel-leading-edit-inspection.log`.
+
+The corrected verifier uses native nonempty segment target ranges, separate
+track readers, actual coded-packet timing/counts and decoded-image correspondence;
+it does not fabricate durations from FPS. Track ranges and actual media anchors
+remain separate. Test SHA before the next run:
+`34b892545bed094be595337f46ad748d73946cd58e4181e65f8da53fe5b736df`.
+
+F1's original364-line test SHA was preserved; a signature-only fixture correction
+for D's zero-argument availableBytes closure gives
+`b8120fdc20856f2cb3063c2c1521b7d17fac48d8a9dfc8d1e686d3c079b51547`.
+Three promoted production paths total477changedlines plus364tests,841total.
+Root first combined F1/reversed-writer/camera run failed **exit65 at compile**:
+Observation multi-binding declarations, obsolete Store argument labels and a
+required explicit CoreMedia import. No tests executed. Logs/results
+`/tmp/padel-video-motion-f1-green-1.*`; source manifest
+`261025_Video_Motion_D_F1_Compile1_Source_v1.0.sha256`. Targeted F1 corrections
+are released within its allowlist; D remains frozen until shared sources settle.
+
+## D — complete native local writer regression passes
+
+Root final D check3 executed **26tests in2suites PASS,exit0,68.448seconds**,
+`/tmp/padel-video-motion-d-green-3.log` and matching `.xcresult`.
+All16writer and10camera lifecycle tests pass. This includes independently decoded
+known real frame/audio coverage, native source/player timing, both initial track
+orders, bounded startup/rollover, backpressure/gaps, append/finalize faults,
+unchanged-byte verification, partial recovery, symlink/tombstone and local bounds.
+Final D source manifest: `261025_Video_Motion_D_Source_v1.0.sha256`.
+Related F1 sources existed in the app-host build and are separately tracked;
+this is a bounded D source result, not exact-committed-whole-feature G4/G6 proof.
+Later integrated verification must cover the final combined source state.
+
+The final focused writer case passed1.223seconds in the combined F1 check2.
+That combined check executed20tests/3suites in151.917seconds,exit65: D's focused
+case and camera10passed; F1 had two failed tests/three issues. One fixture fed an
+already submitted audio sample twice; the actual D monotonic guard correctly
+rejected it. The other found an asynchronously scheduled deadline stop returning
+before local capture stopped. F1 author corrected the fixture duplication and
+awaits local stop before returning, keeping peer/finalization asynchronous.
+The capacity case passed but took133.962seconds; its timing is being measured
+before optimizing. No full F1 pass is claimed.
+
 ## Current implementation limits
 
-No physical camera capture, cross-device synchronisation/transport, playable
-recording/replay or export/deletion for this feature has passed yet. Local camera
-lifecycle tests passed; acquisition is not persisted media. The baseline CI is
+No physical camera capture, cross-device synchronisation/transport, integrated
+review or export/deletion for this feature has passed yet. Generated native media
+encoding/verification/recovery and local camera lifecycle tests passed. The baseline CI is
 not feature evidence. Do not call this branch court-ready or merge-ready.

@@ -52,3 +52,18 @@ Integration constraint for D/F: acquisition callbacks are not successful writer
 appends. Only actual accepted video/audio PTS may support phone startup evidence;
 bound writer buffering and drain/reject an old generation before finalization.
 This is an intermediate source review, not final G6 or court/merge clearance.
+
+## F0/B1 source review — timing interval correction
+
+Independent review of frozen `7ef25d2` found intermediate offset arithmetic could
+understate uncertainty through floating-point cancellation. Example: source
+`1e12`, runtime`0.1`, uncertainty`1e-9`; conversion failed to enclose its own
+runtime observation. Director included the focused correction/regression in B1.
+
+Follow-up review-only assessment of committed `d240f02` clears that finding:
+each subtraction/uncertainty operation rounds outward before interval
+intersection. No new material Protocol/Evidence blockers were found. Live Go
+requires both native bridges, source/runtime identities and full supported
+interval coverage. Frozen nil-bridge bytes remain compatible but cannot grant
+live countdown. Local evidence is95tests in11suites; the reviewer did not edit
+files or rerun builds. This remains intermediate review, not final G6/device proof.
