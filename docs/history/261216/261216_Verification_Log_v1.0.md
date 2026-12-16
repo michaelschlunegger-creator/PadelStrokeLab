@@ -176,3 +176,38 @@ Device eligibility does not establish connectivity. The phone query
 timed out, Watch was unavailable and Xcode marked both unavailable.
 The Mac did not detect the phone over USB. The owner was asked to
 reconnect it. No installation or device test was claimed.
+
+### Independent review of e6efc50 · BLOCKED
+
+The independent review verified PR 5, the exact base and head, all 192
+inputs and all seven latest GitHub checks. The review was assigned to a
+separate Codex session with GPT-6.3 Astra and Extra High reasoning selected.
+A model setting is not independent proof of the running service. The
+reviewer examined the committed revision only. The Files and deletion
+timing failures remain evidence and were not classified as separate
+reproducible product defects.
+
+Three software findings prevent supervised installation.
+
+1. **Stale readiness.** Local heartbeats could renew a device's own
+   15-second preparation indefinitely within the operation budget. A
+   lost first reply could leave Watch showing Ready and prevent another
+   setup. Require timely peer confirmation for readiness and Start.
+   Expire the reservation on both devices without interrupting a real
+   recording after link loss. See [protocol](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/e6efc50f57aa51eb7e236440afc3b1de37ac91c3/Packages/PadelCore/Sources/PadelCore/VideoMotionProtocol.swift#L277-L289).
+2. **Interrupted video.** The production library did not invoke writer
+   recovery. A valid sealed segment could remain inaccessible to replay
+   and partial copy after an abrupt exit. Recover only with the matching
+   owner, exclusive access and a valid publication check. Preserve unknown
+   tails and partial status. See [writer](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/e6efc50f57aa51eb7e236440afc3b1de37ac91c3/PadelStrokeLab/PhoneVideoWriter.swift#L471-L490).
+3. **Phone-only deletion.** A lost reply could leave video without a
+   Watch recording or receipt. Sessions listed raw files and transferred
+   receipts, so a practice with just phone media could lack a delete
+   action. Show the owner a separate incomplete practice and use the
+   confirmed paired deletion flow. See [library listing](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/e6efc50f57aa51eb7e236440afc3b1de37ac91c3/PadelStrokeLab/RecordingLibraryModel.swift#L118-L140).
+
+The project director accepted the findings under the approved recording
+and deletion plan. Correct each in a bounded package with regression
+coverage. Revalidate the combined revision locally and on GitHub, then
+obtain a fresh independent review before physical installation. The
+existing signed products and successful CI apply only to the older code.
