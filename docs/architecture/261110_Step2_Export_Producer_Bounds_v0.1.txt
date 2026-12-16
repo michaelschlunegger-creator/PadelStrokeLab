@@ -1,0 +1,62 @@
+Step 2 actual producer bounds and admission gaps — read-only inventory, 10 Nov 2026
+These are inspected code constraints, not passed boundary experiments or app limits.
+
+VideoMotionStore / VideoMotionSession
+- Store.create counts permanent .used- reservations: maximum256 across the namespace;
+  failed creation also preserves UUID reservations (Store13,106-107). Namespace scan2048.
+- Per session: <=256 immutable session revisions, each<=524288bytes; <=512 annotations.
+- Media: <=96 revisions, each<=524288bytes; <=28 segments, <=28 unverified filenames,
+  <=128 gaps (VideoMotionMedia144,168-170). File-name sequence range0..<28; media scan56;
+  each movie/pending file<=536870912bytes. Configured duration<=132seconds, but manifest
+  validation has no aggregate file-byte guarantee that all selected media fits export.
+- Store media-index scan limit188 accepts bounded pending index writes; export's
+  source scan is160 before ignoring .pending names. Legal retained metadata can thus
+  be refused by export when enough pending files remain. Do not silently discard them.
+
+VideoMotionArchive
+- One archive<=1073741824bytes; header<=262144bytes; <=512 entries. Streams in65536byte
+  chunks. Per-entry limits reuse session/media/raw/context limits. Readback is independent.
+- All committed session and media-index histories are included; selected original
+  media plus selected one-recording raw/context are included. No Health telemetry.
+- At most64 entries in each session staging/exports directory before a new prepare
+  can create its pending file. Both failed pending and completed prepared outputs
+  currently consume slots. This package cleans its own files, not unknown leftovers.
+- Existing API permits metadata-only partial export; app choice design is not inferred.
+- No producer-side reservation currently proves aggregate selected archive bytes
+  <=1GiB. Per-file limits alone do not prove the aggregate. Do not enlarge the format.
+
+Raw and practice producers / existing library
+- RecordingLimits: chunks256, chunkBytes1048576, metadataBytes16384, manifestBytes262144,
+  directoryEntries272, inspectionBytes268976128. Raw archive max is inspectionBytes
+  plus1310720. Practice bundle admits <=20 set IDs and <=64 components per revision.
+- OwnerPracticeReceiptStore namespace uses258-entry scan (identity+publication lock+
+  retained entries); removeAbandonedStages checks non-stage entries<258. This is a
+  namespace bound, not a demonstrated admission reservation for every producer/race.
+- Library preparePracticeExport creates UUID-named .pslpractice files in outbox;
+  raw export creates recording-ID/UUID .pslrecording files. Neither method reserves
+  a finite outbox slot before creation (RecordingLibraryModel431-450).
+- Existing model replaces exportURL on reload/selection/cancel/withdrawal. That does
+  not itself delete the prepared file or prove a share consumer has closed it. Existing
+  discardPreparedFile is used for limited label-preparation cleanup; it is not a
+  combined-export share lifetime owner. ShareLink has no model-owned lease lifecycle.
+- Combined VideoMotionArchive currently has no app callsite; preparation/inspection
+  and authority checks are Core capabilities only. The selected-session reader/player
+  remains later work, not a current native resource owner that this package can drain.
+
+Deletion readable-plan bounds are not producer admission guarantees
+Reviewed C1 contract:512 context targets,256 video sessions,256 receipt/stage entries,
+4096 raw-root entries,768 notes targets,4096 inbox,4096 outbox; <=18176 pinned targets,
+<=768 effective IDs; existing512-operation ledger/registration bound. These ceilings
+are explicitly conditional reader/planner bounds, not current producer guarantees.
+Unknown/historical payload must remain blocked and preserved if no ownership proof.
+
+Separate admission package required before app lifecycle activation
+- Map every app/transport producer to the relevant namespace and reserve count/byte/
+  operation capacity before retaining a promised-deletable state; account for pending
+  and failed output, multiple practices, retries and crash recovery. Use actual limits.
+- Prove exact near-boundary and rejection behavior on production paths, including
+  export-slot recovery after cancel and aggregate selected-media rejection. No huge
+  fake inventory, truncated provenance, quota guess or silently raised parser limit.
+- Decide the smallest coherent policy for supported export size and remaining Store
+  lifetime/revision budget. Proposed defaults require director/owner ratification as
+  appropriate. This inventory proposes no schema change or automatic deletion policy.

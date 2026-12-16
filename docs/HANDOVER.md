@@ -1,4 +1,26 @@
-# Current handover context — relevant setup guidance only
+## 16 December 2026 · Court trial on hold
+
+The [candidate](testing/261215_Court_Candidate_v1.0.sha256) is Padel Master
+1.0 (8), verification revision 10. The code checkpoint is `dc06e3e` on
+`feature/watch-video-motion`, stacked on `feature/guided-padel-setup` at `2e6e4df`.
+The earlier staged work is preserved at `deaf3fe`.
+See [draft PR 5](https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/5)
+and the [project correspondence](261216_Project_Correspondence_v1.0.md).
+
+The [Gate Card](../GATE_CARD.md) and [test record](testing/261215_Court_Review_v1.0.md)
+separate simulator and hardware results. The local suite passed after Mac audio resumed.
+Playback passed twice. One deletion timing failure under high load passed
+on a subsequent run with unchanged code and deadlines. Preserve it for review.
+A device-only file protection check remains for the indoor rehearsal.
+
+The owner approved publication. Verify clean CI
+and an independent review of the committed candidate. Check both signed
+apps and install separately. The [indoor and court protocol](261215_Court_Test_Readiness_v1.0.md)
+requires recoverable recordings before collecting strokes.
+
+## Earlier records
+
+# Previous handover context — relevant setup guidance only
 
 23 October 2026. On `feature/guided-padel-setup`, amendment baseline
 `e38f84fa8aa8e65426b1e52317c2a40ea13c4c20`. The owner requests a logical, brief
@@ -49,7 +71,7 @@ run. Earlier checkpoints below are historical.
 
 ---
 
-# Current checkpoint — corrected build7 candidate
+# Previous checkpoint — corrected build7 candidate
 
 23 October2026. Branch `feature/guided-padel-setup`, amendment base `e43eb7fb25dc2bcdafca7ab5ca060d3926a96d64`. CI39880508648 failed two Watch terminal-state tests and one phone independent-reader test; all27 phone UI executions passed. The proven clock-boundary production defect and separately verified fixture race are corrected and source-reviewed. [Deadline correction](testing/261023_Practice_Deadline_Correction_v1.0.md); [phone fixture](testing/261023_Phone_Review_Fixture_Isolation_v1.0.md).
 

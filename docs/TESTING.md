@@ -1,4 +1,16 @@
-# Current checkpoint — conditional setup guidance
+## 16 December 2026 · Court trial
+
+**Hold physical testing.** Xcode reports 30 iPhone UI and 8 Watch UI cases passed.
+The final iPhone suite passed 168 tests, including native playback,
+two complete sets and offline deletion. One earlier run exceeded the
+deletion timing limit. See [the follow-up](testing/261215_Court_Review_v1.0.md#local-verification-after-audio-recovery).
+The temporary copy protection check requires the physical iPhone.
+
+See [two-set recording and replay evidence](testing/261215_Court_Review_v1.0.md) for source inventories, synthetic inputs, historical failures, corrections and checks. Use the [indoor protocol](261215_Court_Test_Readiness_v1.0.md) only after the software checks clear.
+
+## Earlier records
+
+# Previous checkpoint — conditional setup guidance
 
 23 October 2026. The new matching-wrist simplification changes the phone view and
 existing focused UI tests only. Three affected methods cover all four side

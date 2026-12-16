@@ -463,7 +463,289 @@ before optimizing. No full F1 pass is claimed.
 
 ## Current implementation limits
 
+### F1a frame-first preview contract
+
+The first invocation used the Watch runner with an iOS destination and failed
+destination eligibility before execution: `/tmp/padel-video-motion-f1a-red.log`,
+exit70. Phone-scheme RED2 executed4declarations/8cases,3issues,2.810seconds,
+exit65, `/tmp/padel-video-motion-f1a-red-2.*`: existing preview made arm busy,
+prevented held revalidation and prevented navigation reuse. No assertions changed.
+Astra changed only PhoneVideoMotionCoordinator.swift+8lines, SHA256
+`fe3c9212d6549824f208a1958eb76852a18d545507d91565dacd58a6ba5786e5`.
+Idle-only preview stop/reprepare preserves Close retirement and rechecks fresh
+permission/availability/owner/generation across awaits. Separate Phone native
+build-for-testing passed `/tmp/padel-video-motion-f1a-green-build.*`.
+Phone-specific isolated runner selected those same8cases: **PASS**, exit0,
+5.807seconds, `/tmp/padel-video-motion-f1a-green-1.*`. Runner identities/hashes:
+`/tmp/padel-video-motion-f1a-runner.json`. Test SHA256
+`3ed85bd1e923cdd8c2dde7534f098c282aadb04d02d5301a69c05413ea182bb4`.
+These binaries were built before provisional G1 Core promotion; this is scoped
+F1a logic proof, not current integrated feature or physical camera proof.
+
+### F2 full-duplex tests-first RED
+
+Check4 failed one canStart helper precondition, preserving eight passed methods;
+check5 corrected that test order but failed actual UI Start with `.busy` while
+Start awaited its ACK. Neither is a full F2 pass. Coordinator remains frozen
+`0dd1ba195d435a2bea09ae82482503305f972a661a2d4999666b377c35f04fca` before fix.
+The independent-review contract separates serialized durable transitions from
+unlocked network waits, with fresh receipt retention and bounded ordered ACKs.
+Strengthened473line test SHA256
+`fe7d0e50190856068970d389e8c400e190f8ff021cd52cefc50813041a4da585`.
+Root build-for-testing passed `/tmp/padel-video-motion-f2-duplex-red-build.*`.
+Selected original UI Start plus4newdeclarations/7cases executed and failed4issues,
+30.770seconds,exit65, `/tmp/padel-video-motion-f2-duplex-red.*`.
+Held Start/motionReady/Stop reply cases reproduce the ordering defect; old-scope
+retirement cases passed. Astra correction is released in the coordinator only.
+
+### G1 provisional semantic verification
+
+Exact frozen off-tree3production/2test inputs promoted after expected missing-API
+RED, preserving the four explicit-inner-try fixture corrections. Source totals
+approximately555production +539test changedlines. Focused Core invocation:
+`VideoMotion.*Tests|OwnerPracticeDeletionTests|RecordingInspectionEvidenceTests`,
+external scratch `/tmp/padel-video-motion-core`. GREEN1 executed101tests/13suites,
+3issues in7.964seconds,exit1, `/tmp/padel-video-motion-g1-green-1.log`.
+Foreign-owner rejection tests accidentally used two helpers with identical fixed
+owner/epoch/decision values. Existing production checks already compare owners;
+the ratified test correction uses a distinct fixed ownerID with the same epochs
+and asserts that distinction, preserving all rejection assertions. Production
+remains unchanged. The deletion20-ID capacity boundary remains OPEN; provisional
+results cannot clear G1/G2, native collection, court testing or merge.
+
+### F2 Watch coordination — first native checks
+
+Frozen production:five Watch paths,519changed production lines plus332test lines,
+851total. Tests-first missing-API RED is `/tmp/padel-video-motion-f2-red.log`
+and matching `.xcresult`, Xcode27 build-for-testing exit65.
+First native check compiled but all lifecycle fixtures rejected missing isolated
+test-host UUID:9tests/1suite,10issues,0.017seconds,exit65,
+`/tmp/padel-video-motion-f2-green-1.log` and matching `.xcresult`. No acquisition
+behavior pass is inferred. Root corrected runner setup using the unchanged
+existing CI contract, explicit `--owner-watch-fixture=<UUID>`; no source/test
+assertion changed. Separate build-for-testing passed, log/result
+`/tmp/padel-video-motion-f2-isolated-build.*`. Generated isolated runner and source
+SHA/UUID report: `/tmp/padel-video-motion-f2-runner.json`.
+
+Check2 used `test-without-building` with that runner and the same selected
+OS27 Watch simulator `91757361-AEA2-41D8-9C4F-6DE5FF6365DA`, parallel testing off.
+It executed9tests/1suite and failed10issues at setup with `conflictingRevision`,
+0.539seconds,exit65. Log/result `/tmp/padel-video-motion-f2-green-2.*`.
+The author is diagnosing reused owner-preparation fixture revision before any
+production correction; canonical conflict defenses cannot be weakened.
+
+### F1 correction verification, 25 October 2026
+
+Root check3:9tests/1suite PASS, exit0,162.053seconds, no skips reported.
+Selected Xcode27 `xcodebuild test`, scheme `PadelStrokeLab`, iOS Simulator
+`2CE85F58-306B-49ED-8AC2-CA9D78A45F2A`, derived data
+`/tmp/padel-video-motion-native`, parallel testing disabled,
+`-only-testing:PadelStrokeLabTests/PhoneVideoMotionCoordinatorTests`, signing off.
+Log/result: `/tmp/padel-video-motion-f1-green-3.log` and matching `.xcresult`.
+The approved duplicate-audio fixture correction and awaited local cutoff pass;
+all prior failed outcomes remain above. Full finite-run capacity/terminal proof
+passes138.447seconds; stage timing shows88.575seconds before Stop and134.818
+seconds through close. These are measured automation durations, not physical
+capture latency proof or a relaxed bound. No paired-device pass is inferred.
+
+### F2a tests-first RED
+
+Core filter `RecordingInspectionEvidenceTests`: compilation exit1,
+`/tmp/padel-video-motion-f2a-red.log`, missing report `verifiedManifestDigest`.
+Frozen19case/5function contract SHA256
+`3bade7c8216626ebc97457306c1425f6a94f8a9c8297ff0453bd2f7cd01ea08b`.
+Production remained untouched until F1 verification completed. This seam is
+read-only integrity evidence, never standalone acquisition readiness.
+
+F2a first GREEN failed before execution: repository-local `.build` test-bundle
+codesigning rejected Finder/resource attributes, retained
+`/tmp/padel-video-motion-f2a-green.log`. Corrective invocation used the established
+external scratch path `/tmp/padel-video-motion-core`; no source/signing rule
+changed. GREEN2 executed124tests/13suites,123passed/1failed with4issues,
+`/tmp/padel-video-motion-f2a-green-2.log`. Its whitespace-acceptance expectation
+contradicted existing canonical-byte validation in `RecordingJSON.decode`.
+The ratified test correction preserves rejection/nil-digest/read-only assertions
+for noncanonical whitespace and adds a valid canonical active-to-finalized
+transition proving exact-byte changed SHA while metadata/chunks stay unchanged.
+Corrected test SHA256
+`cd028fb958d2db84bb97d577b5abd245a04029d4723becbeddfdbedce51122bf`:
+6functions/20cases. GREEN3 executed **125tests/13suites PASS**, exit0,
+3.768seconds, `/tmp/padel-video-motion-f2a-green-3.log`. Production remains only
+`RecordingModels.swift`+3lines, `RecordingStore.swift`+6/-2lines. Existing
+VideoMotion/connectivity/preparation/storage matching suites are included;
+unmatched filter names do not establish additional-suite execution.
+
+### F1b phone duplex — tests-first RED
+
+Root independently reviewed/ratified the single-file correction contract at
+`docs/architecture/261025_Phone_Duplex_Correction_v1.0.md`, SHA256
+`18c5200e1423bc5c0c0bcd24f1b1d8bc71aae66eca8cf4d8b2539963a094e3bc`.
+Astra's additive tests, including the requested stale-probe/replacement-probe
+regression, were promoted unchanged: 789 lines, 327 additions preserving all
+462 baseline lines, SHA256
+`57dae66dbd0316b9e31f155929dd69c9df294f47066e40e3f141dbfab839c06b`.
+Phone production stayed frozen at
+`fe3c9212d6549824f208a1958eb76852a18d545507d91565dacd58a6ba5786e5`.
+
+Xcode 27 build-for-testing, phone scheme/destination
+`2CE85F58-306B-49ED-8AC2-CA9D78A45F2A`, signing disabled: PASS, exit 0,
+`/tmp/padel-video-motion-f1b-red-build-1.*`. Root copied the generated phone
+runner to `F1b-RED-1.xctestrun` without changing test assertions or runtime
+defaults, then selected the five new declarations / ten parameter cases.
+RED executed 65.127 seconds, seven issues, exit 65;
+`/tmp/padel-video-motion-f1b-red-1.*`. Genuine failures: readiness rejected as
+busy during held phoneStarted/probe/mapping/heartbeat replies, blocked rearm
+under old phoneStarted/probe replies, and peer Finalized rejected while Stop
+ACK was held. Immediate native Stop assertions passed. Source/test hashes
+were reverified after execution. Astra is released for the one production
+path only; the frozen tests must pass before this correction is accepted.
+
+### F1b first full coordinator GREEN attempt — failed
+
+The single-file Astra correction was frozen at source SHA256
+`23411f131b2675e267f324ea2afcc1b29c66d7633d1906d33b19542943464d2b`,
+263 changed production lines; unchanged frozen tests add 327 lines (590 total).
+Root reviewed the diff and native iOS 27 build-for-testing passed, exit 0,
+`/tmp/padel-video-motion-f1b-green-build-1.*`. The complete phone coordinator
+selection then executed 18 declarations in 229.928 seconds and failed two
+issues, exit 65, `/tmp/padel-video-motion-f1b-green-1.*`: rearm under a held
+phoneStarted response and replacement arm under an old held raw probe both
+exceeded their unchanged two-second completion guards. Other assertions passed;
+no success is inferred for these cases. Native export activity appears near
+the failures, but the awaited stage is not yet established. Diagnostic-only
+logging is authorized in those two tests; no timeout/assertion weakening or
+further phone production change is released.
+
+### G2-FENCE tests-first and canonical-container correction
+
+Root independently reviewed and promoted the 249-line fence tests, SHA256
+`e80329ba2e51baaf6f33c6bb4020d7a0647d46e49fdb325c3e22ec11fab9075e`.
+RED1 failed compilation with both missing proposed APIs and Swift 6 async
+semaphore-wait errors, exit 1, `/tmp/padel-video-motion-g2-fence-red-1.log`.
+Astra's test-only bounded GCD/continuation correction preserves all deadlines
+and assertions: 255 lines, SHA256
+`692c8a902db26563600cda5a7238b6b2ba3903923bc143325a26bf681357c171`.
+RED2 fails only for the missing proposed APIs, exit 1,
+`/tmp/padel-video-motion-g2-fence-red-2.log`.
+
+Root reviewed/promoted the single-file production draft SHA256
+`7b41477118e8fb23431c367391292fde245a7ba886145fff12a46a34248c521c`;
+326 total changed production/test lines. Focused G2 plus legacy selection
+executed 37 declarations / 6 suites, 7.544 seconds, 16 issues, exit 1,
+`/tmp/padel-video-motion-g2-fence-green-1.log`. New fence paths reject directory
+opening with errno 20. Root reproduced the exact cause independently using
+Foundation: standardizing a canonical `/private/var` URL produces `/var`,
+which the existing no-follow ancestor guard correctly rejects.
+
+Astra's minimal correction preserves RecordingPaths' existing C-realpath
+canonical root and compares/anchors exact original paths; no-follow and node
+checks remain unchanged. Source SHA256
+`bbd0252efe5dee23fe6f6822e37caf119acd802b6355789b8bf45d6f3eb3e83d`.
+Canonical caller requirements are documented. Tests remain frozen. Root's
+focused GREEN2 passed **37 tests / 6 suites**, 7.509 seconds, exit 0,
+`/tmp/padel-video-motion-g2-fence-green-2.log`, using Xcode 27 SwiftPM and the
+external scratch path `/tmp/padel-video-motion-core`. Filter:
+`OwnerPracticeDeletion|RecordingConnectivity|OwnerPracticeTransfer|RecordingArchive`.
+Only executed suites constitute proof; unmatched filter terms do not establish
+additional execution. Retained exact Core source/test inputs:
+[G2 fence manifest](261025_Video_Motion_G2_Fence_Source_v1.0.sha256).
+This clears the bounded local ingress prerequisite, not capacity, app/native
+shutdown integration, full CI, committed independent review or physical gates.
+
+### Planning audit — targeted phone shutdown diagnostics
+
+The previously authorized diagnostic-only test patch is SHA256
+`cf8cd5cecaf0139410afea2b4572b3aeaa53b4adc4941a05d2a9ce076aa6e15f`.
+No assertion, deadline, hold or release condition changed. Phone production
+remains `23411f131b2675e267f324ea2afcc1b29c66d7633d1906d33b19542943464d2b`;
+shared ingress is `bbd0252efe5dee23fe6f6822e37caf119acd802b6355789b8bf45d6f3eb3e83d`.
+Root's fresh Xcode 27 phone build-for-testing passed, exit 0,
+`/tmp/padel-video-motion-f1b-diagnostic-build-1.*`. The generated phone runner
+was copied without altered runtime arguments to `F1b-Diagnostic-1.xctestrun`.
+Only the held-phoneStarted/rearm parameterized declaration and old-probe
+replacement declaration were selected: two declarations / five cases,
+23.444 seconds, same two issues, exit 65,
+`/tmp/padel-video-motion-f1b-diagnostic-1.*`. This is failed evidence.
+
+At the unchanged guard, phoneStarted/rearm reported roughly 2.25 seconds,
+native capture false, no error, protocol phase terminal, Stop and Finalized
+controls sent, and only the original phoneStarted reply held. The writer read
+by 2.77 seconds was complete with one segment, no pending finalization or
+failure. Stop returned at 4.37 seconds, after the existing cleanup released
+the original reply. The old-probe case at 2.23 seconds had native capture
+false, no error, phase stopping and only the original probe held; the writer
+had no completed segment and one pending finalization. Stop returned at
+5.81 seconds after cleanup, with complete media and no pending finalization.
+
+These observations locate local finalization work at the failing boundary;
+they do not prove whether the old callback delays completion, because the
+existing failure cleanup releases it before Stop returns. A focused check
+must retain the old reply through observed local completion before assigning
+cause or proposing a timing-contract change. Do not infer saved state solely
+from the protocol's terminal phase or raise timeouts just to pass.
+
+All 78 diagnostic inputs matched before/after execution. Retained
+[source/test/config manifest](261025_Video_Motion_F1b_Diagnostic_Source_v1.0.sha256)
+SHA256 `6587791a017b0c8757f31d990636b9922fe89931c109000df7dbab6311b53113`.
+No production source changed in this planning audit. PR #5 has no attached
+checks and no feature-branch runs; the existing workflow excludes its base
+branch and checks an older source manifest. The reviewed completion plan
+records the narrow CI correction and all remaining implementation/device gates.
+
+### Continuation verification — complete Watch app-host unit selection
+
+Root reverified branch/upstream/live remote `feature/watch-video-motion` at
+`d240f02cf73b15031c8512252329ba1e21216c96`, ahead/behind 0/0, draft PR #5
+open. Runtime and test worktree changes remain uncommitted; this is local
+working-source evidence, not exact-pushed-HEAD CI or independent final review.
+Xcode 27.0 (27A266a), iOS 27 and watchOS 27 SDKs were verified explicitly.
+
+Fresh `xcodebuild build-for-testing`, Watch scheme, destination
+`91757361-AEA2-41D8-9C4F-6DE5FF6365DA`, derived data
+`/tmp/padel-video-motion-f2-native`, signing disabled: **PASS**, exit 0.
+Log/result: `/tmp/padel-video-motion-watch-broad-build-1.*`.
+The retained [input manifest](261025_Video_Motion_F2_Broad_Source_v1.0.sha256) contains
+127 source/configuration/test inputs; SHA256
+`0decb5eb00d2ed466c44dddfb30e169d5cdb18c465a7772701a5225141415584`.
+Every input matched both after build and after test execution.
+
+Root generated a fresh UUID-isolated runner using the existing owner Watch
+fixture contract; no production or test assertion changed. Runner/report:
+`/tmp/padel-video-motion-f2-native/Build/Products/Watch-Broad-1.xctestrun`,
+`/tmp/padel-video-motion-watch-broad-runner-1.json`; runner SHA256
+`1595a3ea9a781c2b20df9a00f082df03722c4c70cae74a278d4266ac12513569`.
+`test-without-building`, same destination, parallel testing disabled,
+`-only-testing:PadelStrokeLab Watch AppTests`: **137 tests / 11 suites PASS**,
+0 failures, 0 skips, 111.636 seconds of tests, exit 0. Log/result:
+`/tmp/padel-video-motion-watch-broad-green-1.*`. Independent result-bundle
+summary reports Passed, total 137, passed 137, failed 0, skipped 0,
+empty testFailures. Xcode additionally logged a post-test diagnostic-collection
+warning: its helper could not find `simctl` (error 72). The command and test
+bundle still report success; diagnostic collection is not claimed successful.
+
+Root also inspected `/tmp/padel-video-motion-g1-green-2.log`: corrected G1
+provisional semantic selection passed **101 tests / 13 suites**, 12.797 seconds.
+It does not close the existing deletion-capacity/ingress-fence gap. F1b,
+privacy/deletion integration, feature navigation/replay and physical gates
+remain open. No new video installation or court-readiness claim follows.
+
 No physical camera capture, cross-device synchronisation/transport, integrated
 review or export/deletion for this feature has passed yet. Generated native media
 encoding/verification/recovery and local camera lifecycle tests passed. The baseline CI is
 not feature evidence. Do not call this branch court-ready or merge-ready.
+
+
+### Step 1 closure — 9 November 2026
+
+The full phone coordinator selection now passes on the corrected local
+candidate: **18 declarations / 27 executions, zero failures/skips**, 248.695
+seconds, exit 0. All 78 frozen inputs matched after execution. A separate
+reviewer cleared the final bounded source; no G6, CI or physical clearance
+is implied. The [dated Step 1 evidence](261109_Phone_Stop_Rearm_Step1_v1.0.md)
+records the retained diagnostic/build/full-suite failures, withdrawn early
+review conclusion, live-held-reply measurements, exclusive-store test-read
+correction, ratified state-based contracts and final exact source identities.
+Normal production lifecycle and five-second peer timeout remain unchanged.
+The only production addition is internal timeout injection for the tests.
+This closes completion-plan Step 1 locally; data-lifecycle integration is next.
+No new video build has been installed or physically verified.

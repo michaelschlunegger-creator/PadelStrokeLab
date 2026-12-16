@@ -1,0 +1,130 @@
+Step 2 Store admission to EXISTING readable bounds — 10 November 2026
+OFF-TREE CONTRACT/TESTS ONLY. Independent review and RED/release precede production.
+No live source edit, build/test, Git or app work by author. Parent owns exact baseline.
+
+Authority / minimal scope
+Completion Step2 requires producers not create a state their promised lifecycle cannot
+read/remove. This package enforces existing160 media-index export names and2048 root
+names, retaining existing256 used identities. It creates no collection quota, registry,
+format, cleanup permission, app facade change or deletion-ledger admission policy.
+Production allowlist: VideoMotionStore.swift only. Archive is regression-tested unchanged.
+Source baseline Store84a99019cee7df18001a2e440e434bdb360d6d618cd30a2a0e103754ed8dcfc3;
+Archivebc7c7c4772eb9f312fdf1768a37d2c956428d343fdf4c7a8ed995b510286efd0.
+Target <=200 production lines, <=400 tests, <=200 docs; hard2500 total / two risk
+domains: Store concurrency/admission and local retained-data integrity. Split before code
+if source review shows this cannot fit. No active app or transport files may be edited.
+
+Actual media-index producers and peaks (Store remains exclusively leased)
+- beginMedia creates a previously absent empty media-index, then publishImmutable writes
+  revision1. One new pending name is atomically renamed to one committed name: peak+1.
+- publishMedia validates the prior committed history/successor, then publishImmutable
+  writes next revision using the same pending->final no-replace rename: peak+1.
+- publishMediaReceipt uses exclusive creation of receipt-NNNN.json: peak+1.
+- mediaOutputURL returns a checked MEDIA-file path; it does not write the index.
+  sealMediaFile renames an existing media file, without adding an index name.
+- Gate the three actual index writes before creating their name: count every retained
+  name, including pending files, and require count+1<=160. Use the existing bounded188
+  reader allowance for inspection of historical state;160...188 must throw exact
+  VideoMotionError.capacity before growth. Over188 remains rejected by existing bounds.
+  A failure at temporarySynced consumes its one real name; a retry counts that name.
+- Keep loadMedia's188-name parser unchanged. Existing161...188 entries remain readable
+  if otherwise valid, cannot grow, and still fail the Archive.sources160-name scan.
+  Preserve every byte; do not truncate history, filter pending before admission, raise
+  the reader/export limit, infer validity of unknown files or delete pending artifacts.
+- Admission refusal happens outside mutation/poisoning so already-valid retained data
+  and the same Store's established reads remain available. Identity/integrity errors
+  retain their existing behavior. Revision<=96 and per-file/media limits are unchanged.
+
+Root producers: exact observed peak deltas
+Store.create adds recording-ID (+1), .used-ID (+1), session directory (+1), then
+AnnotationFiles.publish replaces the existing used marker via one extra pending name
+(+1 transient, removed by rename). Create's true peak is+4, final retained delta+3.
+The first child revision/staging names live below the session and do not add root names.
+Crashes after recording reservation but before used reservation leave retained names
+that the old used-only admission does not count. A pending used marker lacks a safe
+practice association; do not infer one solely from a filename or unverified digest.
+New retireForDeletion marker uses AnnotationFiles.publish(replace:false): temporary+1,
+hard-link final+1, unlink temporary-1. Its peak is+2 and final delta+1. Verified replay
+of an existing matching marker is count-neutral and must remain possible at a full root.
+
+Coherent create + future retirement headroom (not an arbitrary reserved slot count)
+Let N = ALL currently retained root names, using the existing2048 bounded scan.
+Let P = verified distinct unretired practice groups; identity includes owner, phone epoch,
+watch epoch and practice. Validate complete session binding, session node/witness and
+matching recording reservation through existing Store identity checks before crediting
+their relationship. A matching existing retirement marker removes that group's future
+marker obligation only after the existing Retirement.matches(binding) checks succeed.
+Different owner/epoch groups sharing a practice filename cannot be conflated; block
+inconsistent identities. An untrusted retired filename UUID alone grants no credit.
+Let A = conservative unresolved obligations: each remaining valid recording reservation
+and each remaining valid used marker not safely accounted for by a complete binding
+contributes one. This intentionally may overcount ambiguous failed attempts; it never
+assumes a missing relationship. Pending used bytes/valid reservation digests are kept.
+Do not guess provenance for corrupt/unknown payload directories or marker grammar:
+such inventory remains blocked and preserved. No recovery/cleanup is added here.
+U = |P| + A is an upper bound on all future final retirement marker names still needed.
+D =0 only if the new binding belongs to an already-verified unretired group in P;
+otherwise D=1. A known retired new practice is already refused by the existing check.
+Before the first new recording reservation, require BOTH:
+    N + 4 <= 2048
+    N + 3 + U + D + 1 <= 2048
+The second expression accounts for final create names, every eventual final marker,
+and the last retirement's still-linked temporary name. Count64/256/2048 limits are
+not changed; use checked/subtractive arithmetic and the exact existing Store lease.
+Also enforce N+2<=2048 immediately before a NEW retireForDeletion marker. Validate
+an existing marker first and return on verified replay without demanding free slots.
+This additional guard prevents a historical full root from exceeding the old reader
+bound. It may leave historical deletion pending with capacity failure; never erase
+unknown data or claim completion to manufacture space. Other admission policy remains
+separate; no promise that all historical unknown state is recoverable is introduced.
+
+Why the bound suffices
+After admitted create, root final size is N+3. After j needed retirement publications,
+final size is N+3+j and transient peak is N+3+j+1. j<=U+D, hence peak<=2048. Complete
+live bindings of one practice share one marker; unrelated groups do not. Failed
+reservations contribute conservatively even when they have no matching used marker.
+Crash leftovers can tighten future admission; they are counted/preserved, never cleaned
+implicitly. Existing256-used admission remains an independent constraint.
+
+Test draft: VideoMotionStoreAdmissionTests.swift (6 declarations /16 cases)
+1. Actual manifest/receipt producers at159/160/161/188 retained names.159->160 succeeds,
+   exports checked committed history and reads back independently. Others reject growth
+   without any byte change;161/188 still read in Store and refuse export unchanged.
+2. Inject the existing temporarySynced failure at159. The real pending file makes160;
+   explicit retry refuses growth, reopen reads the old committed manifest and export
+   still reads back. No fake count, permission boolean or changed timeout.
+3. Two real unretired groups +1017 canonical recording-only crash reservations: N=1024,
+   U=1019,D=1 gives2048. Actual create, all1020 matching retirement writes and reopen
+   finish at2047 names; replay preserves bytes.1018 orphans rejects without mutation.
+4. Add one already-verified unrelated retirement marker: another set in the existing
+   group can fit (D=0); a distinct new practice cannot (D=1). Exact source bytes survive
+   rejection. This catches indiscriminate per-set or filename-only practice counting.
+5. Add an unresolved pending-used marker to the recording-orphan boundary: count its
+   uncertainty and refuse further growth. Preserve both marker and reservation bytes.
+6. Historical2047/2048 roots refuse new retirement before any temporary file, retain
+   readable originals, and permit a previously verified marker replay without growth.
+Crash-shaped fixture names/data are canonical real files derived from real bindings or
+encoded successor manifests. They are not claims that every synthetic orphan was
+generated by an executed process crash. Assertions use actual production producers.
+
+Existing1-GiB archive byte boundary: test-only, no duplicate aggregate quota
+VideoMotionArchive already sums actual selected entry bytes plus canonical header and
+footer and refuses over1073741824 before pending-output creation. Keep that logic.
+Separate VideoMotionArchiveSelectedByteBoundaryTests.swift has1 declaration /3 cases:
+selected size limit-1, limit, limit+1. Two sparse zero-filled unverified media sources
+stay within each existing512-MiB per-file cap. A small real archive determines fixed
+envelope overhead; only known decimal size widths change, and actual output size is
+asserted. Accepted outputs independently read back and match bounded-memory zero
+digests; oversize creates no output. Source inode/size/mtime/ctime witnesses stay exact.
+This is a heavyweight, separately scheduled root selection, NOT an author-run result.
+Inspect free disk first: one materialized1-GiB output plus sparse sources per serialized
+case, bounded64-KiB buffers; never load source/output files wholesale for assertions.
+No native playability, physical capture or proposed larger limit follows from this test.
+
+Review and release
+All throwing operations are staged before Boolean #expect/#require; explicit throws
+assertions retain throwing closures. No draft has been compiled/run. Review grouping
+identity proof, conservative ambiguous-state treatment, peak arithmetic and failures
+independently first. Root captures exact baseline RED, releases minimal Store code,
+runs focused GREEN and regressions, and separately records the heavyweight boundary
+selection. Store's final freeze is required before dependent app facade implementation.

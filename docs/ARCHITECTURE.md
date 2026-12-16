@@ -1,3 +1,9 @@
+## 15 December 2026 · Court trial
+
+The phone reader checks the current owner, published practice receipt, accepted setup, final digests when present and retained movie identity. Playback keeps the reader until cancellation and player cleanup finish. Decoded picture timestamps, measured clock intervals and continuous wrist samples govern a link. Unsupported intervals remain separate. Timing corrections and labels append revisions. Compact evidence shares exact exchange prefixes and rechecks the original control digest. [Test record](testing/261215_Court_Review_v1.0.md).
+
+## Earlier records
+
 Practice deadline validation and expiry use the same canonical absolute monotonic endpoint (`anchor + 1800`). This preserves the30-minute policy while avoiding subtraction-rounding rejection of the endpoint; finite/lower bounds and strict rejection beyond the endpoint remain. Schema/calculation versions and native resource-drain gates are unchanged. See [correction and regression evidence](testing/261023_Practice_Deadline_Correction_v1.0.md).
 
 # Architecture index

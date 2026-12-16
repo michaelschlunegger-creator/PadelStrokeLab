@@ -1,0 +1,161 @@
+Step 2 C2 — whole-practice transport and ACK reconciliation
+10 November 2026. Astra Extra High. OFF-TREE CONTRACT/TESTS ONLY.
+No production release, live edits, builds, tests, Git or app activation.
+
+AUTHORITY / SCOPE
+Completion plan step 2 and current C1 contract/evidence, including the reviewed
+C2 constraints in docs/testing/261109_Step2_Data_Lifecycle_Evidence_v1.0.md.
+C1-R root-witness/receipt-artifact correction remains independently owned.
+Production allowlist, after future reviewed RED/release:
+  Packages/PadelCore/Sources/PadelCore/OwnerPracticeDeletion.swift
+  Packages/PadelCore/Sources/PadelCore/RecordingConnectivity.swift
+Core tests and bounded contract/evidence only. Hard <=2,500 changed lines,
+two domains: deletion/persistence integrity and ingress/transport concurrency.
+Reuse C1 inventory, descriptor/node witnesses, capture/transaction probes,
+cleanup and same-owner ingress; no new storage framework or channel owner.
+
+No native/app/UI/Health/export changes. Later app package must wire the existing
+native drain APIs BEFORE C1, retain admission fences, use existing app channel
+owners, and remove owner-context-to-unscoped-raw fallback. Those are NOT C2.
+
+TWO MESSAGES ONLY
+Requester persists/finishes its own complete seed inventory, then sends the
+immutable v2 command. Receiver validates its own inventory, durably retains the
+full union, cleans locally, and returns one v2 ACK containing union minus seeds.
+Requester reconciles that exact ACK union and completes locally. No third leg.
+Receiver peerComplete remains false/unknown; do not fabricate bilateral proof.
+
+WIRE ROUTING
+Accept exactly PSLOwnerPracticeDelete1/DeleteAck1 for schema1 and
+PSLOwnerPracticeDelete2/DeleteAck2 for schema2. Envelope kind and decoded schema
+must agree before registration/handler/persistence. Reject crossed kind/schema,
+unknown kind, unsupported schema, malformed/oversized payload; never downgrade.
+Outgoing native transfer kind derives from checked payload schema. Existing
+adapter bytes stay unchanged; use decoded payloads to verify selected version.
+Preserve all v1 command/ACK/Intent bytes, routing and default executor behavior.
+
+OWNER CALLBACK / API
+Add a typed async callback on the existing connectivity object:
+  onPracticeDeletionAcknowledgment:
+    (@Sendable (OwnerPracticeDeletionAcknowledgment) async throws -> Void)?
+Only v2 ACKs dispatch through it. It must call the existing serialized app
+channel owner; missing callback leaves pending and cannot construct a channel.
+Core entry point:
+  acknowledgeWholePractice(acknowledgment, base, device, channel,
+                           connectivity, fault) throws
+Validate v2, exact retained command/operation/scope/epochs, original requester
+device, opposite ACK device, current owner authority, same canonical base and
+same ingress instance. A new ACK requires original localComplete and complete
+origin seed coverage. Invalid ACKs never add fences, targets or tombstones.
+After callback, transport verifies actual durable peerComplete, localComplete
+and exact effective IDs before resolving temporary ingress state. Void return
+or an ACK-shaped value alone is not a durable success claim.
+Add one typed rejection, OwnerPracticeDeletionRejection.foreignScope, so an
+owner that definitively rejects a foreign command before C1 can retire only
+that incoming token. Generic failures remain pending. Transport cannot itself
+guess foreign ownership or remove a separately installed exact local fence.
+
+OUTGOING COVERAGE / REPLAY
+Before initial/resumed requester command send, independently require a durable
+v2 localComplete Intent whose effective IDs equal immutable command seeds.
+Never send incomplete/extra-local inventory. C1 already enforces the same
+requirement before originating Intent/removal; retain that independent gate.
+Receiver ACK and ACK replay use durable effective IDs minus seeds, never an
+empty/default delta. Unknown/conflicting local status sends nothing.
+During ACK reconciliation resume dispatch the persisted exact ACK back through
+the typed owner callback, not an obsolete seed-only command or a third message.
+Duplicates are idempotent. Conflicting/reordered operation, owner or ACK union
+cannot replace existing durable state or shrink its IDs/proof/targets.
+
+DURABLE ACK EXPANSION / LOCAL FORMAT
+C1 schema2 Intent has no ACK receipt/state. Merely expanding IDs would lose
+the reason for expansion after a crash and leave seed-coverage checking unable
+to distinguish initial command send from already-received ACK reconciliation.
+Use strict local Intent schema3/domain PSLOwnerDeletionIntent3 only for accepted
+requester ACK reconciliation, in the SAME existing ledger/path and 10 MiB cap.
+Schema2 original writes/bytes remain unchanged and explicitly readable. Schema3
+retains every original field/target/raw metadata proof/telemetry proof and adds
+required exact peerAcknowledgmentBytes plus sorted absentRawRecordingIDs.
+Its device must be command.requester; ACK device is opposite; its effective IDs
+equal the ACK union. Absent IDs are EXACTLY ACK additions lacking local raw metadata
+proof and explicitly checked absent across supported raw/notes/staging sources.
+They are disjoint from metadata proofs, sorted, unique and bounded by 768.
+Every addition must have checked scoped raw metadata or a durable absence fact;
+ACK UUIDs alone never authorize deleting an unscoped raw copy. Sidecar/archive
+ownership still uses C1 semantic joins and pinned original node witnesses.
+Schema3 decoding validates the full relation, bounds, uniqueness, scope and
+ACK bytes. Unknown schemas/extra malformed relationships fail closed. An old
+schema2-only reader must reject schema3 rather than misread completion. No
+automatic downgrade, in-place wire mutation or migration of unrelated Intents.
+
+ACK execution order:
+1. Validate exact retained original command/role/owner and pinned base. Install
+   the expanded exact ingress capability before mutable probes/cleanup. Acquire
+   C1's real global store/publication and nonblocking per-ID ownership. Keep the
+   requester temporary unscoped deny installed throughout inspection/cleanup.
+2. Validate added IDs using C1 immutable scoped inventory/metadata joins and
+   absence checks. Reject locally proven IDs missing from the ACK union. Any
+   foreign/unscoped extra payload, changed node or busy capture preserves data.
+3. Atomically save schema3 with exact ACK, full union, merged original/new
+   targets/proofs, localComplete=false, peerComplete=false BEFORE any additional
+   tombstone/removal. Keep old targets/proof even when originals are now absent.
+   Retain any already-completed telemetry Record/proof bytes exactly. A crash
+   before replacement leaves valid schema2; after replacement leaves
+   complete schema3. Never rebuild a smaller plan from partially removed data.
+4. Reuse C1 pinned cleanup/resume on that durable union. A post-absence raw arrival
+   without scoped metadata must remain intact/pending. Revalidate original base
+   witness before any expansion write or deletion, including zero-target plans.
+5. Persist localComplete after actual cleanup, then peerComplete after validating
+   the same persisted ACK. A crash at either write resumes the same ACK/union.
+   Reuse beforeIntent after capability expansion but before mutable probes;
+   add acknowledgmentLocalComplete after its durable write and before peerComplete.
+   Fault injection must expose pre-expansion, persisted expansion, partial extra
+   cleanup and completion boundaries; no retries that hide failed executions.
+
+ROLE-AWARE TEMPORARY RAW DENIAL
+Exact practice/ID fences and permanent tombstones remain. Unscoped raw denial
+is temporary and distinct from those permanent fences:
+  receiver: until its own localComplete (its full union is already known);
+  requester: until the accepted ACK union is reconciled and peerComplete true.
+Derive restart state from the durable role/status/ACK. Receiver peerComplete
+false must NOT deny unrelated raw forever. Conservatively deny on unknown or
+corrupt pending state. Malformed messages cannot create new registrations.
+Resolve retained pre-Intent registrations when a completed durable operation
+for the SAME owner/epochs/practice covers every old registered/effective ID,
+and has reached its role-specific completion gate above.
+Different scope or insufficient coverage cannot resolve them. Keep their exact
+practice/ID fences; retire only their temporary unscoped deny. This permits a
+fresh command-factory retry after old originating seeds became stale.
+V2 duplicate registration remains bounded/idempotent; existing overflow still
+fails closed. Definitively rejected foreign incoming tokens cannot leave a
+global denial. Do not clear an independent valid local deletion registration.
+
+ADDITIVE TEST CONTRACT
+T1 Kind1/kind2 crossed with payload schema1/schema2: exact matches dispatch;
+   crossed, bogus and unsupported inputs never invoke owner or create status.
+T2 Actual v2 ACK receipt uses typed owner callback; missing/failed/held callback
+   remains pending. Only durably checked reconciliation resolves it; no shadow
+   channel, no extra wire message. Lost, duplicate and reordered deliveries.
+T3 Receiver-only extra IDs survive exact ACK replay from durable effective IDs;
+   requester command send requires complete original durable seed coverage.
+T4 Accepted extra union persists with original targets/proof before tombstone;
+   crash at expansion/partial cleanup/completion resumes identical ACK union.
+   Schema2 remains readable; old schema2-only decode rejects strict schema3.
+   Actual production codec accepts bounded max-width Intent3 with maximum ACK
+   and absence cases under 10 MiB; malformed/missing/overlapping absence fails.
+T5 Bogus operation/device/owner/epochs/union and unscoped/foreign extra raw IDs
+   preserve bytes and Intent; ACK IDs alone cannot authorize raw deletion.
+   After recorded absence/expansion, cold-reopen the primary owner and preserve
+   late raw, current/legacy incoming stages, inbox directory, notes and raw
+   archives in inbox/outbox. No absence witness authorizes deleting new raw.
+T6 Receiver raw deny ends after localComplete while peerComplete stays false;
+   requester raw deny ends only after union reconciliation. Exact IDs/practice
+   stay blocked across restart; unrelated raw proceeds after the correct gate.
+T7 Failed stale-origin registration is resolved only by a completed same-scope
+   covering operation. Wrong scope or missing coverage preserves pending state.
+T8 Definitively rejected foreign token does not block unrelated raw; generic
+   handler failure remains conservatively pending. Preserve all v1 regression.
+
+Root runs Xcode27/Core verification after review. Missing-new-API compile RED
+may release implementation but is not runtime proof. All failures and exact
+source identities remain evidence. No readiness/physical/merge claim follows.

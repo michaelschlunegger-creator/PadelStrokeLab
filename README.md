@@ -4,13 +4,26 @@ An iPhone and Apple Watch prototype investigating whether Watch signals can pred
 
 ## Current state
 
-**23 October 2026:** corrected owner forehand/backhand build7 passes390 Core tests, full phone app-host verification, both Release builds and fresh signing checks. The practice-deadline rounding defect and a phone test-fixture reader race are corrected and source-reviewed. Full exact-head CI/committed review and separate installations remain pending; Watch runtime execution must be provided by CI because local runtimes are ambiguous. See [correction/evidence](docs/testing/261023_Practice_Deadline_Correction_v1.0.md), [PR#3](https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/3) and [Gate Card](GATE_CARD.md). Physical sensors/background/battery remain unverified.
+[Project correspondence and decisions](docs/261216_Project_Correspondence_v1.0.md) · [Development plan](docs/PLAN.md) · [Handover](docs/HANDOVER.md)
+
+**16 December 2026 · Build 8 signed locally · Hold court testing.**
+The owner can review synthetic mixed sets in the iPhone simulator. The current
+milestone is a private trial with 10 forehands and 10 backhands. Real paired
+capture, court readiness and automatic stroke recognition remain unproven.
+
+[Development direction](docs/261214_Development_Direction_v1.0.md) · [Court checklist](docs/261215_Court_Test_Readiness_v1.0.md) · [Evidence](docs/testing/261215_Court_Review_v1.0.md) · [Current blockers](GATE_CARD.md)
+
+## Earlier records
+
+**10 November 2026:** optional Watch-controlled video/audio and wrist-motion recording remains under implementation on `feature/watch-video-motion` (draft PR #5, published HEAD `d240f02`, newer local changes uncommitted). Completion-plan Step 1 passed its phone coordinator regressions and bounded source review. Step 2 has scoped passing storage, deletion/transport, native-drain and export checks; its latest small queue-completion prerequisite passed 20 executions. Remaining storage admission and app deletion/export integration are not cleared. Newly added namespace tests intentionally expose an unresolved API, so the current full Core package is not green. Camera navigation, synchronized replay, final CI/review and physical checks remain later steps. **The video build is not installed or court-ready.** See the [finish plan](docs/261025_Video_Motion_Completion_Plan_v1.0.md), [Step 2 evidence](docs/testing/261109_Step2_Data_Lifecycle_Evidence_v1.0.md) and [current Gate Card](GATE_CARD.md).
 
 [Product/scope](docs/PRODUCT.md) · [Architecture](docs/ARCHITECTURE.md) · [App Specifications v1.1](docs/product/261016_App_Specifications_PSL-SPEC-001_v1.1.txt) · [Verification](docs/testing/261022_Owner_First_Final_Local_Verification_v1.0.md) · [Development release gates](docs/RELEASE.md) · [Physical runbook](docs/testing/261021_Owner_Forehand_Backhand_Physical_Runbook_v1.0.md)
 
 The iPhone is the setup/results terminal; Watch is the playing-arm logger with fresh brief checks and explicit local Start. Intended strokes and owner contact labels are manual. Guest collection, generalized recognition, GPS/steps, Apple Intelligence, community and TestFlight remain later reviewed increments.
 
 ### Historical checkpoints below — superseded by the current state above
+
+**23 October 2026:** corrected owner forehand/backhand build7 passed390 Core tests, full phone app-host verification, both Release builds and signing checks. This was an earlier logger candidate; it is not video-feature evidence. [Correction/evidence](docs/testing/261023_Practice_Deadline_Correction_v1.0.md) · [PR#3](https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/3).
 
 **Current palette:** black, turquoise and white across iPhone and Watch, including matching native icons. [Theme A](docs/testing/261020_Black_Turquoise_White_A_Local_Evidence_v1.0.md) and [Icon B](docs/testing/261021_Black_Turquoise_White_Icon_B_Local_Evidence_v1.0.md) are accepted locally after independent review, affected builds/checks, genuine native presentation and exact data/settings restoration. [iPhone preview](docs/testing/screenshots/261020_Black_Turquoise_White/Phone_Home_Source04.png) · [Watch preview](docs/testing/screenshots/261020_Black_Turquoise_White/Watch_Home_Source04.png) · [New icon](PadelStrokeLab/Assets.xcassets/AppIcon.appiconset/PadelMaster.png). Combined source69 SHA `9c69a73b…72ff0`; changes remain local on `feature/guided-padel-setup`. No theme publication or physical replacement. Integrated phone-led setup, guest isolation and extra Health/GPS features remain unfinished.
 

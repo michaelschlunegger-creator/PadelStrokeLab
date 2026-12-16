@@ -1,6 +1,35 @@
 # Product authority
 
-Updated 25 October 2026.
+Updated 16 December 2026.
+
+## Owner direction on Git and project records, 16 December 2026
+
+The owner approved committing and pushing Build 8 to the existing draft PR.
+Proceed with routine commits, pushes and verification for approved work
+without repeated Git approval prompts. Keep project correspondence, decisions,
+documents and evidence in Git. Use the [project record](261216_Project_Correspondence_v1.0.md)
+for public summaries. Recordings, personal messages, device identifiers,
+signing material and sensitive logs remain private. The current delivery is
+a development trial. Merge and distribution remain separate decisions.
+
+## Owner amendment — Codex model selection, 15 December 2026
+
+Use GPT-6.3 Astra with Extra High reasoning for all Codex work on this project,
+including planning, code, tests, documentation and review. This replaces the
+earlier role-dependent model choices. Keep implementation and independent
+review in separate sessions. Report any unavailable setting truthfully.
+A saved default alone cannot establish the model used in a running thread.
+
+## Owner decision — enforce existing prototype storage limits, 10 November 2026
+
+The owner selected “Enforce existing limits for the first test build” when
+asked whether to enforce the current 512-practice retained deletion-history
+capacity or redesign retention. Enforce safe admission against the existing
+bounds before accepting new practices. Preserve existing recordings and all
+retained deletion history; no eviction, limit increase or retention redesign
+is authorized. A capacity result must remain explicit and must not claim that
+unknown/historical oversized inventories have been made safely deletable.
+This resolves the pending Step 2 lifetime-admission product decision.
 
 ## Latest owner authorization — video and motion recording with evidence review, 25 October 2026
 

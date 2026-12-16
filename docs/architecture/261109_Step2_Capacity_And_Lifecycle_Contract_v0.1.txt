@@ -1,0 +1,144 @@
+Padel Master — Step 2 bounded capacity/lifecycle contract v0.1
+9 November 2026. Off-tree proposal; no live source changes or executable evidence.
+Model: parent-routed Astra foundational coding role; root owns verification/review.
+Baseline: feature/watch-video-motion, HEAD d240f02cf73b15031c8512252329ba1e21216c96,
+dirty candidate preserved. Step 1 phone coordinator and tests remain frozen.
+
+FIRST PACKAGE: CAPACITY CHARACTERIZATION, ZERO PRODUCTION FILES
+Proposed single additive test file: OwnerPracticeDeletionCapacityProbeTests.swift.
+Root reviews/promotes/runs it under the verified explicit Xcode 27 toolchain.
+No builds/tests by author. Print actual byte counts tagged STEP2-CAPACITY.
+Five executions in three declarations, using existing production APIs and fixtures:
+1. Real VideoMotionStore creates 20 / 21 same-practice reservations, closes its
+   exclusive lease, then actual makeCommand, ACK, perform and persisted Intent.
+   Successful creation precedes the expected deletion acceptance assertion.
+2. A real twenty-set O8Fixture writes 1…20 receipt revisions. Each constructor
+   must independently pass command AND nested ACK encoding. Record every pass,
+   rejection and byte count; expect all20 retained legal revisions deletable.
+3. Existing G1 mixed-practice fixture publishes verified raw and creates 1 /160
+   exact owned .pslpractice copies in actual outbox. Actual perform must persist
+   Intent, remove every copy and finish locally. Record actual Intent byte size.
+These are persistence-path probes, not proof the app UI generated all artifacts.
+The receipt probe is only codec characterization of actual generated receipts;
+it does not exercise the library publication path or maximum-width history.
+Actual retained-revision publication/makeCommand and Int64.max-width command,
+ACK and Intent boundaries are mandatory before ratifying production changes.
+21-reservation /160-copy rejection must verify no durable Intent, retirement or
+private-payload mutation, print the failed stage and rethrow the original error.
+Exact recording-ID sets are checked; count alone is insufficient.
+If source fixture construction fails earlier, preserve that failure and diagnose
+the upstream boundary; do not weaken acceptance or fabricate a passing object.
+
+WHY THESE ARE THE FIRST MEASUREMENTS
+OwnerPracticeDeletion.swift:35–57 caps v1 at20 IDs and20 embedded receipt blobs;
+its constructor additionally requires ACK fit32KiB. Lines92–105 constructs a
+candidate before discovering contexts/video. Lines138–149 impose the same32KiB
+on local Intent, which repeats command bytes and variable owned-path witnesses.
+perform:190–202 also holds capture and transaction objects for every ID together.
+Thus ID, nested-wire, local-target and descriptor limits are separate concerns.
+No v1 constant/domain/bytes change is authorized by this characterization.
+
+ACTUAL PRODUCER FINDINGS, NOT A NEW CAPACITY PROMISE
+Native OwnerPracticeCoordinator.canStartSet limits admitted telemetry sets to20.
+That does not bound retained failed attempts: OwnerCaptureCoordinator publishes
+context before native/telemetry start completes; OwnerPracticeStore caps contexts
+at512 globally. PhoneVideoMotionCoordinator.arm makes fresh recording/session UUIDs
+on every rearm; VideoMotionStore.create retains reservations even after failure,
+and allows256 global sessions. Neither is a per-practice20 reservation check.
+The tests must establish the first concrete gap before proposing larger caps.
+Receipt publication retains immutable revisions; its namespace has a separate
+256-entry budget. The old proposed20 compact receipt refs is therefore NOT yet
+a demonstrated bound on all app-created label-edit histories. Do not promote
+the old788-ID/20-ref/4MiB proposal as an already approved sufficient solution.
+
+FOLLOW-UP DECISION RULE
+Choose the smallest correction that handles actual legal retained inventories
+and preserves multi-set behavior. A supported admission limit must be durable,
+applied before any retention/reservation, include crash and metadata budgets,
+and never strand already retained/history/unknown data. It cannot silently turn
+practice into one recording. Where a new representation is necessary, assign a
+strict new domain/version, retain exact v1 readers/bytes/limits, measure largest
+command + nested ACK + local Intent, and independently review before production.
+Pure capacity code belongs in OwnerPracticeDeletion.swift where possible; any
+required serialization/admission change is a separately bounded package.
+
+NEXT SEQUENTIAL PACKAGE: EXACT-ID CAPABILITY AND NATIVE CLOSE OWNERSHIP
+Risk domains: lifecycle/concurrency; deletion/persistence. Maximum8 production
+files and2500 total changed lines. Proposed allowlist (ratify after probe):
+Core/OwnerPracticeDeletion.swift; PadelStrokeLab/PracticeSetupModel.swift;
+PadelStrokeLab/RecordingLibraryModel.swift; PadelStrokeLab/PhoneVideoMotionCoordinator.swift;
+Watch App/OwnerCaptureCoordinator.swift; Watch App/WatchRecordingServices.swift;
+Watch App/WatchVideoMotionCoordinator.swift. Add only a required shared lifecycle
+type if retaining exact ownership cannot fit existing types; otherwise7 files.
+
+Current app-local deletion invokes only practice-ID fences, then perform; it
+does not consume RecordingConnectivity.beginPracticeDeletion's tested exact-ID
+capability. Phone's callback invalidates authority and schedules Stop but does
+not await combined writer/finalizer closure. Watch services drain owner practice
+but do not retain/await combined Watch coordinator media Store closure. The
+existing real exclusive VideoMotionStore lease currently rejects premature
+cleanup safely; replacing/weakening it would conceal the orchestration defect.
+
+Required order under the same existing serialized owner and RecordingPaths base:
+A. Synchronously fence practice admission/publication and invalidate prepared
+   export/read access; fence incoming exact IDs immediately if command is known.
+B. Await matching-practice native capture, raw writer, video writer/finalizer and
+   owned resource close. Never stop a replacement/other-practice owner. Native
+   Stop cannot wait on a peer; durable completion must await actual finalizer.
+   Ordinary deletion must preserve the reusable shared phone coordinator and
+   capture/transport handler; permanent close is forbidden for this drain.
+   The Watch worker holds the global VideoMotionStore lease after stop/finish;
+   drain temporarily releases that lease and allows safe subsequent reacquisition
+   through the same retained owner. Do not retire its shared transport handler.
+C. Under existing authority worker, validate authority and exact checked local
+   inventory, create/select command, call same connection.beginPracticeDeletion,
+   and require capability(command, base:) before destructive Core perform work.
+   Keep capability live through Intent/tombstones/cleanup/ACK. No new connection,
+   shadow channel/store owner, arbitrary boolean permission or shortened lease.
+D. Failure retains fence and incomplete durable Intent. Restart reconstructs
+   exact command capability before resumed removal; no stale admission gap.
+E. Local completion is distinct from peer ACK; disconnected peer stays pending.
+
+Partial replication must be resolved before code: a phone arm can retain a video
+binding without Watch ever receiving it; peer receipt revisions can differ. Do
+not require identical physical inventories by assumption. A locally absent peer
+ID needs a complete checked inventory proving no foreign/unscoped local content,
+then durable tombstone. Never delete a raw directory solely because peer listed
+an ID. Local extra IDs/receipts cannot disappear from checked scope or silently
+truncate; all local witnesses must match ownership. Conservative blocked results
+preserve ambiguous/historical content and prevent false complete ACKs.
+
+Tests first: real finalizer held after native Stop must keep deletion pending;
+after release local deletion completes with old network reply still held.
+Receipt-less raw ingress and owner Start race at pre-Intent boundary; same
+connection/base exact capability blocks both. Wrong command/base/root/connection
+fails before removal. Capture/native closure failure retains content and fence.
+Phone-only arm, Watch-only failed context, mismatched retained receipt revisions,
+offline retry/late arrival and crash after each existing deletion stage are
+covered through actual app owners. Step1 native/coordinator behavior is preserved.
+
+SEPARATE FOLLOW-UP: COMBINED EXPORT, WITHDRAWAL AND READER CONTRACT
+Risk domains: privacy/export; retained-data integrity. Keep package under limits.
+Existing VideoMotionArchive already independently reads and hashes prepared
+archives and rechecks owner at publication. RecordingLibraryModel still prepares
+only ordinary practice/raw exports; invalidateOwnerAnalysis clears URL metadata
+but does not own disposal of a newly prepared combined archive or a pending job.
+Integrate explicit original-media/raw selection, explicit partial permission,
+no active-as-complete export, archive readback, original preservation, same-owner
+publication recheck and stale completion disposal. Never upload. Fenced/revoked
+prepared artifacts must be removed using checked session-owned paths, with
+cleanup errors retained visibly; resetting a URL alone is not byte deletion.
+
+Step4 reader/player lease contract only (actual player integration Step5): the
+library owns one practice/binding-scoped access generation and all reader/player
+resources opened under it. Access uses the existing exclusive Store owner:
+active reads through writer.performStore; independently reopen only after close.
+Close is awaited and idempotent, prevents new reads, cancels pending inspection,
+stops player, detaches items/time observers, releases asset/reader handles and
+awaits in-flight callbacks before acknowledging resource release. Deletion and
+withdrawal fence first, await this close, then remove artifacts; callbacks tied
+to an invalid generation cannot republish data. No AVPlayer implementation now.
+
+No native launch/build/test, live source edit, commit, push, PR, merge or capture
+was performed by this author. Root records exact-input evidence and scopes the
+next production package only after first probe results and independent review.

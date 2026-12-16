@@ -1,0 +1,248 @@
+Padel Master Step2C1 — local whole-practice v2 execution
+10 November2026. Off-tree proposal; no tests/source release yet.
+
+MEASURED BASELINE AND FINITE NEXT PACKAGE
+Step2A added strict768-ID whole-practice command/ACK-delta wire, retaining v1.
+Step2B added same-FD semantic archive ownership inspection, retaining historical
+partial raw grammar. Root reports both targeted regressions/source reviews clear.
+Current v1 cannot delete21 retained arms,13 twenty-set receipt revisions, or192
+ordinary export copies. C1 resolves local execution using those tested pieces.
+C2 separately adds delivery/version routing and durable ACK-extra reconciliation.
+Neither package alone exposes a finished app deletion feature; native drains and
+producer admission remain the next bounded app package before v2 activation.
+
+FIVE PRODUCTION FILES, TWO RISK DOMAINS
+Packages/PadelCore/Sources/PadelCore/OwnerPracticeDeletion.swift
+Packages/PadelCore/Sources/PadelCore/RecordingConnectivity.swift
+Packages/PadelCore/Sources/PadelCore/RecordingLocalCopies.swift
+Packages/PadelCore/Sources/PadelCore/RecordingArchive.swift
+OwnerPracticeBundle.swift (narrow same-pass immutable ownership summary only)
+Tests under existing Core test target, plus contract/evidence documentation.
+Estimate<=850 production changed lines +1000 test lines +180 docs; hard2500 total.
+Domains: deletion/persistence integrity; ingress/concurrency. No app/native/UI/
+Health/player/export feature changes, new storage framework or schema migration.
+Split again before exceeding the cap. Existing v1 wire/Intent/executor defaults
+stay unchanged; ordinary lock acquisition still blocks under its existing API.
+
+API AND LOCAL INTENT
+Add explicit makeWholePracticeCommand(base,authority,practiceID,requester), and
+performWholePractice(command,base,device,channel,connectivity,fault) APIs. These
+accept only v2; existing makeCommand/perform/acknowledge retain v1 meanings.
+The command factory derives sender seeds from checked local identity sources.
+Retries return the exact retained operation; an existing v1 operation is never
+silently upgraded. The same established channel owner supplies current authority.
+Connectivity must be the existing instance bound to canonical RecordingPaths;
+no shadow delegate, app-supplied permission boolean or unchecked identity list.
+Core proves capability ownership by exact retained ingress-instance identity,
+not merely a matching base. A capability from connection A cannot be required
+with connection B. Core cannot independently discover which instance the app
+uses for capture; actual same-owner wiring and native closure are explicit app
+package preconditions/tests. No global connection registry is introduced.
+
+Use a separate OwnerPracticeDeletionOperations-v2 ledger with the existing
+descriptor-relative anchor/node/publication primitives. Its strict version2
+root/Intent domains cannot be decoded as v1. Do not generalize the storage stack.
+Intent2 retains: exact commandBytes, device, sorted unique effectiveRecordingIDs,
+checked per-ID raw metadata digests where locally proved, existing Target JSON
+(path,node,directory,preserve), telemetry-proof flag, optional telemetryProofBytes,
+localComplete,peerComplete. telemetryProofBytes is the existing canonical
+content-free proof Record, bounded4096 bytes, retaining exact operation/owner/
+epochs, base/namespace/directory/witness nodes and root/witness/header digests.
+OwnerPracticeBundle gains an immutable OwnedArchiveInspection containing the
+existing Parsed result plus [UUID:String] checked raw metadata SHA256 values
+and the already-checked immutable OwnerRecordingContext projection. The latter
+allows exact local video-binding/acceptedSetup joins without another read pass;
+it contains acquisition metadata identities, never sensor samples or labels.
+A new inspectOwnedArchiveFacts method returns it from the existing same-FD
+semantic pass, after all ownership/metadata/hash/file-identity checks succeed.
+Existing inspectOwnedArchive remains a compatibility wrapper returning .parsed.
+This narrow fifth-file change exposes no raw data, mutation or new authority;
+it prevents archive-only metadata provenance being discarded before planning.
+No sensor/media/label content is embedded. An absent metadata proof is allowed
+only for a reservation/remote seed with no local raw/notes/inbox payload to erase.
+Owned raw/staged-raw nodes are pinned before Intent and checked again before
+removal. Metadata digest joins survive restart after original contexts vanish.
+Resume never rebuilds a smaller plan from partially deleted source inventories.
+
+Keep the v1 ledger/Intent bytes and32768-byte cap intact. status/pending gain
+explicit v2 dispatch and expose effective IDs; v1 status uses command IDs.
+Duplicate v1/v2 operations for one practice are an integrity error. A corrupt,
+unknown, oversize or substituted Intent remains blocked, never ignored.
+The existing512-operation ledger/registration bound is retained for C1; later
+producer admission must reserve an available operation slot before new retention.
+Do not claim larger historical operation populations are newly supported here.
+
+CHECKED WHOLE-PRACTICE INVENTORY
+Under the serialized authority owner, validate exact owner/phone/watch epochs.
+Local identity sources are validated context reservations, finalized telemetry,
+semantically verified receipt snapshots, checked video bindings, and semantically
+verified owned archives/stages. Wire seeds are not local ownership evidence.
+Every supported local revision contributes; no receipt list is sent on v2 wire.
+effectiveIDs = senderKnownIDs union locally proven IDs, maximum768, no truncation.
+On the originating device (command.requester == device), every locally proven
+ID must already be a command seed. Newly discovered local IDs reject before
+Intent or content removal; a fresh factory retry includes them. Receiver-side
+extras remain permitted. This preserves exact immutable commands and lets C2
+reconcile the complete receiver union without a new protocol acknowledgment leg.
+All local sources must agree on each ID's owner/practice/metadata provenance.
+A seed resolving to another local practice, foreign context or mismatched raw
+metadata rejects before Intent. A locally absent seed gets a tombstone only
+after checking all supported namespaces and proving no unscoped payload at ID.
+
+For standalone archives, shallow parse may identify a candidate practice ID only;
+the Step2B inspector must then validate that complete semantic scope before it
+can be classified or removed. A verified different current-owner practice is
+preserved. Foreign epochs/owner, unknown/incomplete stages or inconsistent inner
+evidence are explicitly blocked/preserved, never hidden by trusting outer scope.
+Receipt-backed and archive-only copied files use the same ownership standard.
+Actual video/private exports stay within their owned session-directory target.
+
+RAW/NODE OWNERSHIP
+Probe raw/notes/inbox paths only for effective IDs. Present raw metadata must
+canonically join a locally proven context/receipt metadata digest. A remote ID
+alone cannot authorize removal of a raw, notes, inbox or staging directory.
+Pin original top-level raw/notes/inbox nodes, owned staged-raw child nodes and
+all other selected targets; compare exact node/type and metadata again after
+obtaining each real transaction. New, substituted, foreign or unscoped content
+keeps the operation incomplete; never update the proof to bless replacement data.
+Missing already-removed original targets are idempotent on resumed Intent.
+Supported current/legacy raw import stages contain one checked recording child;
+ambiguous mixed-child/unattributable stages remain blocked and preserved.
+The real raw importer can install raw then be denied at beforeReceipt, leaving
+an empty CURRENT identity-prefixed stage. Admit that empty parent only when the
+same actual per-ID transaction verifies its live raw against the retained owner
+metadata digest; persist the original empty parent witness plus raw target.
+An exact resumed Intent may then remove that pinned empty parent after raw is
+already gone. Empty legacy/unknown/foreign stages gain no new authority.
+
+LOCK ORDER AND ACTUAL INGRESS RACE
+The notes-directory flock is NOT an exclusion fence for arbitrary raw producers.
+Raw import holds a per-ID transaction then obtains notes ownership. Taking notes
+then waiting for a transaction can deadlock. Add an internal NONBLOCKING mode to
+RecordingLocalTransaction, preserving the existing blocking default for v1.
+C1 never waits for per-ID ownership while holding global leases: contention
+throws, releases global resources and leaves data/pending Intent intact.
+
+RecordingConnectivity installs a command/base/original-node/effective-ID-bound
+registration synchronously; local capability equality includes the full union.
+Registration retains memory fences after capability release/failure. Public v1
+beginPracticeDeletion keeps its old contract; v2 registration is internal to the
+checked executor, and cannot use a sender-seeds-only capability for local cleanup.
+Ingress/status consult durable effective IDs after restart, not only wire seeds.
+
+Both copyIncoming and raw import currently can pass an outer ingress check then
+wait on their transaction. Add an internal guard called INSIDE that transaction,
+before any copy/staging/raw/notes write; actual connectivity supplies its same-
+owner v2 deletion check. Recheck before receipt publication as well. Existing
+legacy/default callers remain unchanged; the hook only denies stale admission.
+It grants no authority. Already-admitted imports are either completed and then
+locally revalidated, or denied before writing once the exact fence is installed.
+An in-progress import at the notes boundary must make C1 return incomplete/busy
+without hanging; releasing the import allows an explicit retry to finish.
+
+EXECUTION ORDER
+1. Caller synchronously fences practice admission and awaits matching native
+   closure before entry (actual app proof comes in the following package).
+2. Check channel authority/command/base and acquire actual video/publication
+   ownership. Inventory immutable local provenance, form effective IDs and
+   install exact ingress capability before capture probes or mutable inventory.
+3. With real global ownership, inspect each ID using at most one capture probe
+   and one NONBLOCKING transaction; verify mutable nodes/provenance and release
+   descriptors before advancing. A reservation without capture lock does not
+   create a fabricated capture marker. Any pre-Intent failure preserves content.
+4. Acquire/check original telemetry ownership without mutating any proof root.
+   Use Intent2 itself as the v2 telemetry-proof container: persist exact existing
+   content-free proof Record bytes before retirement, tombstones or removal.
+   Retain the actual telemetry lease across publication. A C1-only Context mode
+   opens/checks the original telemetry root/witness/directory/lock and NEVER
+   creates or changes the legacy proof namespace or marker. There is no separate
+   v2 proof file/bootstrap. telemetryPrepared means the durable Intent's original
+   record was accepted before removal, not a separate proof-file publication.
+   Resume validates the retained exact original nodes/digests and actual lock;
+   never reconstruct authority from replaced telemetry. Existing public v1 proof
+   preparation and legacy proof-file semantics retain their defaults.
+5. Preserve existing Watch replay/video retirement and telemetry proof rules.
+   For each ID reacquire one capture/transaction pair, recheck witnesses, write
+   its durable tombstone and clean only the checked local copies. A race/busy ID
+   remains intact and leaves the overall operation incomplete for explicit retry.
+6. Remove remaining exact node-pinned targets, preserve context reservation
+   stubs and validate that the original telemetry directory is empty. Persist
+   only Record.completed false-to-true inside Intent; all immutable proof fields
+   remain exact. Then persist localComplete. A crash beforeCompletion resumes
+   the already-completed proof without comparing it blindly to initial false
+   bytes. isCompleted gains a direct v2 ledger/Record validator, without any
+   recursive Store/status/decoder/isCompleted dependency. Return v2 ACK whose
+   additional IDs are effective minus sender seeds; peerComplete remains false.
+No automatic retry, peer wait or deadline extension disguises a failure.
+
+BOUNDED JSON CAPACITY — TEST BEFORE CODE
+Retain existing safeName grammar, including escaped UTF8/control characters;
+do not introduce a packed target codec or new canonical-filename restriction.
+Conditional scanner/category ceilings for the local plan:512 context targets,
+256 video sessions,256 receipt/stage entries,4096 raw-root entries,768 notes
+targets,4096 inbox and4096 outbox entries. Each raw-root entry can be a stage
+with one checked recording child: persist separate parent and child Target
+records, so raw contributes at most8192 witnesses. De-duplicate paths;
+maximum18176 targets. Raw targets use UUID/current-or-legacy .incoming grammar;
+inbox/outbox names retain the existing128-byte safe-name bound. These are
+readable-plan bounds, NOT current producer admission guarantees.
+
+Every staged child must have its original stage-parent Target in the Intent.
+The narrow proven-empty current-stage case retains only its parent Target plus
+its checked original live raw Target; it is below the two-witness maximum.
+When reopening a stage for child removal, compare its exact original parent
+node before opening/validating the child. Remove the original parent only when
+all its children are accounted for and it is verified empty; never recursively
+remove an unplanned/new child or leave the parent while claiming full cleanup.
+Persist both witnesses and count both. Child cleanup precedes parent cleanup;
+a substituted parent blocks even if the original child is moved into it.
+Missing already-removed stages are idempotent only when no selected child remains.
+
+Revised proposed v2-only Intent cap10MiB (10485760 bytes). The first9MiB probe
+measured8794004 bytes but omitted4096 parent witnesses and under-escaped8192
+names by163840 bytes; retain it as incomplete characterization, not max proof.
+The corrected fixture has18176 targets with maximal numeric witnesses,768 IDs
+and digests, maximum command bytes and exact max-width existing proof Record,
+and4096 unique128-byte names per inbox and
+outbox. Every name byte must require a six-byte JSON escape, including its
+three varying base16 control bytes (non-NUL, excluding short JSON escapes).
+Construct the exact proposed canonical Intent representation, print encoded
+bytes, verify every name's JSON width and round-trip under10MiB. Production
+must match this shape and be independently retested after implementation.
+Count/size+1 and unsupported fields/shapes reject without partial publication.
+If actual measurement contradicts the cap/schema, return it to review before code.
+
+TESTS-FIRST ACCEPTANCE
+A. Frozen v1 golden/Intent/resume and full existing deletion/fence/transport
+   regressions unchanged. V1 and v2 execution cannot cross-decode each other.
+B. Actual21 reservations,13/20 twenty-set receipt revisions,192 owned export
+   copies delete locally; independent unrelated/current-owner practice survives.
+C. Phone-only arm / Watch-only failed-context inventories differ legally: local
+   whole-practice union and returned ACK extras are exact, absent seeds tombstone.
+   Foreign/unscoped raw at a seed and contradictory metadata preserve and reject.
+   Same-pass archive facts match exact checked metadata digests; archive-only
+   matching live raw is covered, conflicting raw is preserved and rejected.
+D. Exact capability binds wire operation, canonical base/node and full effective
+   union; it cannot transfer to another connection, base or ID set. Actual app
+   capture-owner equality is separately proved by the app package. Receipt-less ingress
+   and owner publication remain fenced before Intent, including after restart.
+E. Deterministic import holding transaction at notes publication: nonblocking
+   delete returns without deadlock/content loss; explicit post-release retry
+   succeeds. Imported/copy work delayed after its outer check sees the inner
+   transaction guard. Node substitution before cleanup is rejected unchanged.
+F. Faults before Intent and after retirement/tombstones/each removal stage remain
+   visible; reopened exact Intent resumes. FD high-water is independent of768-ID
+   count; last-ID active capture rejects pre-Intent; no reservation capture files.
+G. Intent-proof-before-removal and completed-proof-before-localComplete crash
+   paths retain exact operation and original telemetry witnesses; replacement
+   telemetry never gains authority. Assert no legacy proof marker/namespace is
+   created at ANY tested v2 stage, including pre-Intent failure and completion.
+H. Exact max-width Intent categories, cap/count boundaries and malformed v2 body
+   tests precede production; no huge-fixture limits inferred from smaller copies.
+
+C2 NEXT, NOT INCLUDED
+Route v2 envelope kinds explicitly, retain mixed-version pending truth and no
+downgrade; durably reconcile ACK extra IDs/proofs/tombstones before peerComplete.
+Persist effective-ID expansion before completion, block unresolved unscoped raw,
+and resume reconciliation after crash. Then app drain/transfer and export budget
+packages complete the lifecycle. No physical/readiness claim follows C1 alone.

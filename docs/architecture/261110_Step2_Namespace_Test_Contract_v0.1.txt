@@ -1,0 +1,75 @@
+SHARED-NAMESPACE B — EXECUTABLE OFF-TREE TEST CANDIDATE
+10 November 2026. Astra Extra High assignment. No production or live edits,
+Swift/Xcode/test execution, Git action or subagent work by this author.
+Lifecycle audit/authorization files in the parent directory were not modified.
+
+SCOPE
+Two new Core test files, 554 lines; 15 declarations / 45 planned parameter cases.
+Use PadelCoreTests/RecordingNamespaceAdmissionTests and
+PadelCoreTests/RecordingNamespaceConnectivityTests as initial runner filters.
+Tests rely on existing real archiveFixture, RecordingDirectoryFixture,
+recordingMetadata and O8Fixture. Read identities are in read-source.sha256.
+Five eventual production files only: RecordingPaths, RecordingStore,
+RecordingArchive, RecordingLocalCopies and RecordingConnectivity.swift.
+<=2,500 total changed lines, two risk domains. Allow <=1,000 production,
+current tests 554, <=200 docs/evidence; substantial margin remains. Recount
+before release. Store A, E-Core, direct app producers and lifetime512 enforcement
+are excluded. No quota increase, eviction, fake counter or global lock registry.
+
+EXACT BOUNDARIES
+Archive immutable publication: oldN4094 passes (+2 peak);4095 rejects unchanged.
+New ledger:4094 passes,4095 rejects (durable+future replacement scratch).
+Replacement ledger:4095 passes,4096 rejects; explicit retry after owned filler removal.
+Raw create/new capture:4095 passes,4096 rejects; existing checked capture lock
+at4096 adds no name. Failed create preserves its UUID; explicit reuse rejects.
+Raw import:4094 passes stage+final;4095 rejects. Existing raw replay at4095 must
+use its actual stage-only growth, verify bytes and preserve all original names.
+Incoming copy: root-new-directory or existing per-ID child4095 passes/4096 rejects.
+Actual raw queue at4093 finishes archive+ledger using capture AND outbox ownership
+borrowing. Two independent actual connections race there: exactly one complete,
+one surfaced failure, final4095 names, old diagnostic/source bytes retained.
+Practice queue at4093 passes stage/final/ledger+future scratch;4094 rejects before
+new names and reports existing failure callback for the valid known practice.
+After actual stage at currentN4094, a real unrelated ledger consumes one name.
+Late queue commit must recount currentN4095+2 (new ledger+future scratch); rename
+is count-neutral. Reject, preserve diagnostic stage and unrelated ledger, no final
+bundle/ledger or false success. No reservation survives releasing the guard.
+Received practice copy: inbox4095 passes transient4096;4096 rejects. Actual
+publisher independently acquires inbox/outbox flocks, then durably publishes receipt.
+ACK new4094/4095 and replacement4095/4096 cases use real receive/publish/ACK path.
+Failed ACK must preserve original sender bytes and target durable private receipt,
+not send receipt or fabricate success; existing checked receive-copy cleanup is allowed.
+
+LOCK / FAILURE / PATH PROOF
+Independent directory fd flock blocks actual archive, ledger, raw-create, capture,
+raw-import, inbox-root and inbox-child producers. Each must fail within one second;
+deferred unlock plus five-second join protects against blocking regressions.
+The worker retains fixture/source lifetime; no test deletes active writer storage.
+Explicit retry only after independent owner release proves progress and guard release.
+Actual notes-root contention holds import in saveTimeline; raw namespace remains free.
+Actual per-ID transaction contention precedes raw/inbox namespace acquisition.
+Existing beforeAnnotations fault hook independently locks raw namespace; throw,
+real capture-lock growth, raw replacement, ancestor replacement and symlink cases
+require rejection/no receipt, diagnostic stage retained and replacement/source intact.
+No throwing read appears inside a Boolean expectation; stage read results first.
+Callback count observations are real directory scans, not fake reserved counters.
+With two producers, a callback may overlap ANOTHER owner's legitimate guard;
+only the single-owner variant asserts unlocked callback ordering. Boundaries and
+actual races establish peak discipline without claiming continuous filesystem sampling.
+
+ONE PROPOSED OBSERVER-ONLY SEAM (REQUIRES REVIEW)
+RecordingConnectivity internal initializer optional argument:
+  afterPracticeQueueInspection: (@Sendable () throws -> Void)? = nil
+Run only after the actual copied practice's prepareImport receipt inspection and
+prepared.cancel, OUTSIDE any namespace guard, before later retain/ledger commit.
+It observes/interferes through real writers; it supplies no receipt, count, admission,
+executor or alternative result. Normal default nil; retain existing test-only fixture
+restrictions and no native activation. The test uses it for deterministic late growth.
+No other new source API is referenced. Explicit missing-seam compile RED is expected
+until released; existing APIs also have genuine boundary/lock/runtime RED.
+
+REVIEW / RELEASE
+All five production hashes match the lifecycle audit when this draft was saved.
+Independent reviewer must check exact test diff, actual per-phase count deltas,
+callback split, safe borrowing and cleanup expectations before promotion/RED.
+Parent records every failed run and identities. No test or readiness pass claimed.

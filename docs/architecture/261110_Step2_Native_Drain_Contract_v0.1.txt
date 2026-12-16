@@ -1,0 +1,114 @@
+Step 2 native resource drain — bounded tests-first proposal
+10 November 2026. Astra Extra High. OFF-TREE ONLY; implementation held for
+independent test review, root's recorded RED and explicit director release.
+
+AUTHORITY / BOUNDARY
+Completion plan section 3, step 2; approved video/motion architecture. Live
+branch feature/watch-video-motion, reported HEAD d240f02cf73b15031c8512252329ba1e21216c96.
+Root reverified Xcode 27.0 (27A266a) and phone/Watch 27 device/simulator SDKs.
+No Git action, live edit, build, runtime test, UI or app-deletion activation.
+Core C1/Intent/ingress belongs to another agent and is not modified here.
+
+ALLOWLIST / SIZE
+1. PadelStrokeLab/PhoneVideoMotionCoordinator.swift
+2. PadelStrokeLab Watch App/WatchVideoMotionCoordinator.swift
+3. PadelStrokeLab Watch App/WatchRecorderModel.swift — director accepted only
+   an internal helper awaiting its EXISTING drain task and closure witnesses.
+Matching two coordinator test files; this contract/evidence only.
+Prefer <=1,500 changed lines; hard <=2,500 total and two Level-3 domains:
+native lifecycle/concurrency, local persistence/resource ownership.
+No capture/writer/store/transport/core changes, new lifecycle owner, framework,
+retries, deadline increase, feature, permission, codec or UI changes.
+
+ALLOWED INTERNAL API
+Both coordinators:
+    func drainForDeletion(practiceID: UUID) async throws
+WatchRecorderModel:
+    func drainVideoMotionForDeletion(_ scope: VideoMotionTransportScope) async throws
+No public Core API or claim that a Core fence closes native resources.
+
+CALLER CONTRACT
+The existing serialized app owner first fences admission for the exact practice
+using the same connectivity/deletion ingress and canonical RecordingPaths base.
+It then awaits these native drains and obtains Core's actual exclusive store
+and transaction resources before creating/executing the checked deletion.
+Admission remains fenced through durable Intent/tombstones/local cleanup and
+paired acknowledgment. A drain error/cancellation/busy result leaves deletion
+pending; it is never translated into successful cleanup or peer completion.
+This package supplies native APIs/tests only. Root ratifies later wiring.
+
+NATIVE POSTCONDITION AND LIMIT
+Success is a local closure fact: every matching capture request/accepted writer
+and native finalizer owned by this coordinator has completed its real closure,
+and this coordinator no longer owns the global VideoMotionStore lease.
+An unrelated owner can acquire that store after the method returns. Core's
+exclusive acquisition remains the final guard; contention stays pending.
+The reusable coordinator, capture instance, owner and connectivity handler live
+on. Ordinary deletion NEVER calls coordinator.close() or capture.close().
+
+PHONE
+Reuse the existing immediate-cutoff / awaitable stop path. Await actual writer
+finish/abort/close (including native verification/finalizers) before success.
+Verify no still-owned writer or active/stopping capture remains. Revoked owner
+authority may prevent saved evidence, but cannot prevent necessary local close.
+A partial/unverifiable recording is deletable once resources really close;
+saved/complete metadata is not itself a native-closure witness.
+An arm whose target practice is not yet knowable is busy, never an empty drain.
+An unrelated live scope or in-flight arm is preserved and may return busy.
+Late old network replies cannot touch a replacement scope; retain Step 1's
+generation checks and five-second default peer timeout unchanged.
+
+WATCH
+Stop matching native ingress immediately through the existing recorder, await
+the existing stop/finalization path, and ALSO await the recorder's existing
+drainTask. Require matching identity and its writerDrainComplete/native-source
+witnesses before success. Stale/missing closure remains resourcesOpen/pending.
+Concrete current gap: videoMotionFinalization() waits engine.snapshot() but not
+drainTask/writerDrainComplete/liveSourceWitness. Holding the already-existing
+beforeWriterDrain fixture can leave closure acknowledgment open even though
+engine finalization is terminal. A new test must demonstrate this boundary.
+On its existing serial queue, temporarily close/nil the sidecar store without
+setting the worker's permanent closed flag. Subsequent authorized work uses
+that same worker's lazy reacquisition; no second owner/delegate is created.
+Do not stop an unrelated live/armed scope to free the global lease. Return busy.
+Idle/terminal worker lease release is allowed without retiring an unrelated
+retained scope. Already queued publication is serialized before lease release;
+late work still follows existing identity and owner-ingress checks.
+
+TEST CONTRACT (state based, bounded cleanup, no timing-as-success)
+P1 Held phoneStarted reply + held real media verification: native Stop occurs
+   promptly; matching drain stays incomplete, active-writer read sees pending
+   finalizer and rearm fails; after release, drain closes lease with old reply
+   still pending. Independent reopen then succeeds. Late reply leaves fresh
+   replacement unchanged. Reuse active writer.performStore before closure.
+P2 Unrelated active phone practice: drain returns busy and leaves capture,
+   writer, binding, evidence and handler unchanged.
+P3 In-flight arm before writer publication: drain cannot claim empty success;
+   busy preserves its operation; explicit fixture release/cleanup always runs.
+W1 Existing beforeWriterDrain held: native motion stops and raw engine can
+   finalize, but matching drain does not complete and sidecar lease stays held;
+   premature failure/deadline is not closure. Release then completes real drain
+   and permits independent store open without removing handler.
+W2 Stop leaves Watch global store busy; drain releases it, is idempotent, and
+   the same worker/handler admits a fresh scope after the external lease closes.
+W3 Unrelated live practice stays running and drain returns busy; no extra native
+   stop or evidence mutation. Old callbacks cannot mutate a replacement.
+W4 Held old Start reply while no native set began: matching drain/rearm can
+   complete before release, and late reply cannot change replacement identity.
+Watch raw helper's failure/cancellation must not unlock sidecar lease. Tests
+hold its actual preexisting closure task; no production forwarding stub.
+
+Canonical fixture bases derive from existing RecordingPaths.rawRoot using
+rawRoot.deletingLastPathComponent().deletingLastPathComponent(), matching the
+production connectivity owner. RecordingPaths has no base property. Do not use
+standardizedFileURL: Foundation's /private/var normalization can change identity. No independent VideoMotionStore opens while phone writer
+owns it except an explicit expected-busy assertion. Fresh reads reopen only
+after the drain. Existing tests/assertions are preserved; additive seams only.
+
+RED / VERIFICATION
+Missing-new-API compilation RED is sufficient to release bounded implementation
+after independent test review; it is not runtime proof. Root alone runs Xcode27
+tests and records every result, exact source hashes and any fixture correction.
+Required post-implementation selections: all new cases, full phone coordinator
+suite, full Watch coordinator suite plus affected recorder closure regressions.
+No automatic retry, physical claim, CI/review/merge readiness or installation.

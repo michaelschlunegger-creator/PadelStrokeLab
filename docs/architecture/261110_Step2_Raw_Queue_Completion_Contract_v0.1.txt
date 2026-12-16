@@ -1,0 +1,24 @@
+RAW QUEUE COMPLETION PREREQUISITE — CONTRACT/TESTS ONLY, 2026-11-10
+Authoring model: assigned Astra Extra High. This is the smallest independent prerequisite; no production edit, build or test run by author.
+
+Allowed production file ONLY:
+Packages/PadelCore/Sources/PadelCore/RecordingConnectivity.swift
+Scope ONLY queue(recordingID:timeline:) optional exact-operation completion. No visibility, admission, ingress, lifetime-cap, facade, deletion, native, phone or export changes. The larger candidate contracts are not authorized by this package.
+
+Proposed source-compatible signature:
+public func queue(recordingID: UUID, timeline: CaptureTimeline, completion: (@Sendable () -> Void)? = nil)
+
+Invariant: optional completion fires exactly once when the submitted local queue operation has left its actual archive/ledger/initial-send body, including the existing verified-row early return and all caught errors. If submit rejects for capacity, completion fires exactly once synchronously after rejection. Enqueue return and onChange are not completion. Completion is not peer transport completion or verification. Existing callers without completion retain existing behavior and status reporting.
+
+Guard/order: no original archive, transaction, deletion or outbound validation moves/weakens. Put one completion defer on the accepted operation enclosing its do/catch, so transaction/local resources leave the operation body first; invoke the rejection callback only after submit has returned false. No completion invocation under the Connectivity mutex, no new worker/registry, and no new waits/cancellation behavior.
+
+Test file: RecordingRawOperationCompletionTests.swift, 1 declaration / 4 cases, 81 added lines.
+Modes: successful archive, verified-ledger early return, genuine invalid-timeline archive failure, actual 16-job capacity rejection. The actual Core serialized owner is held via existing submit; callback cannot fire before accepted local job runs. After release, check callback exactly once, drain completion, retained original metadata and expected archive/ledger results. No onChange correlation or fake busy state.
+
+Reviewer teardown correction included: RawCompletionProbe is an @unchecked Sendable lifetime holder for the actual RecordingDirectoryFixture. The accepted queue completion strongly captures the probe, keeping fixture storage alive through the actual queued body even if a test watchdog throws and cleanup releases the blocker. Original 5/10-second test deadlines unchanged.
+
+Baseline: exact live RecordingConnectivity.swift copied to baseline/ and hashed. No dependency on the frozen app candidate's Store facade or its public deletion guard. This package compiles against existing Core, apart from the deliberately missing optional completion parameter. Root may run in an isolated Core copy excluding only the already-documented unresolved B afterPracticeQueueInspection test; manifest must name that exclusion. Do not claim full-Core green while that unrelated missing API remains.
+
+Expected RED: current queue signature does not accept completion. This tests a new terminal callback API, not a new measurement of the already-proven app race. Root owns isolated compilation/RED, then source authoring authorization, exact-source review, GREEN and full affected regressions.
+
+Budget: one production file, estimated <=10 changed production lines; one 81-line test file. No broader Core prerequisite or app integration is included.

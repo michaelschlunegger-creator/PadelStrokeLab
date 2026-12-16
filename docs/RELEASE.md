@@ -1,3 +1,12 @@
+## 16 December 2026 · Court trial
+
+Both 1.0 (8) development products are signed. Local playback passed. CI
+and independent review are open. See the [evidence](testing/261215_Court_Review_v1.0.md).
+
+**Hold installation and court collection.** Version 1.0, build 8 is a local development candidate. Confirm the exact source, CI, independent review, signatures and both installed versions before the [indoor checks](261215_Court_Test_Readiness_v1.0.md). No public release or TestFlight distribution is planned for this milestone.
+
+## Earlier records
+
 Current deadline correction and phone fixture isolation are verified locally and source-reviewed in [build7 evidence](testing/261023_Practice_Deadline_Correction_v1.0.md). Full exact-head CI/committed review and separate installations remain pending. Earlier checkpoints below are historical.
 
 Current CI-only execution mitigation and retained cancellation evidence are documented in [verification](testing/261023_CI_Worker_Diagnostics_v1.0.md). Exact-head CI, final review and device gates remain pending their actual outcomes.

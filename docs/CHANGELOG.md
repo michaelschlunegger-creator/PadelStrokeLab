@@ -1,3 +1,9 @@
+## 15 December 2026 · Court trial
+
+Added iPhone playback of the original audio and video with timestamped wrist acceleration and rotation, gap-aware alignment, owner corrections and editable mixed stroke labels. Fixed export of fractional Watch times. Reduced duplicate clock data in retained evidence. [Verification and limitations](testing/261215_Court_Review_v1.0.md).
+
+## Earlier records
+
 # 23 October 2026 — show setup instructions only when relevant
 
 When the reported Watch wrist matches the racket hand, show the short confirmation

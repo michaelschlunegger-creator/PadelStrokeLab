@@ -1,0 +1,39 @@
+# Padel Master project correspondence and decisions
+
+**16 December 2026 · Build 8 · Owner trial · [Issue 4](https://github.com/michaelschlunegger-creator/PadelStrokeLab/issues/4) · [Draft PR 5](https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/5)**
+
+This record summarizes the product owner's requests, the team's responses and the evidence behind each delivery decision. It is a public project record. Personal messages, recordings, voices, health samples, signing material, device identifiers and raw diagnostic logs stay private.
+
+## Current decision
+
+The owner approved committing and pushing the court candidate to the existing draft PR. The owner wants routine Git work to proceed without repeated approval prompts and wants correspondence and project documents kept in Git. Maintain this record alongside the requirements, test evidence and release notes. Document each material decision, the reason, the result and the next action. Publication does not release the app or certify a court test.
+
+| Record | Source |
+| --- | --- |
+| Published starting point | [6861c30](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/6861c309e12df803d1cca9550bd765d3ce175ddd) on `feature/watch-video-motion`, stacked on `feature/guided-padel-setup` at `2e6e4df` |
+| Original staged changes | [deaf3fe](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/deaf3fe0857331d5ca960c778ec01a81324c56dc) preserves the original 14-file media writer checkpoint |
+| Tested code | [dc06e3e](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/dc06e3e030f652d3e885dd3e7fb22c05906a3518) · [191 input checksums](testing/261215_Court_Candidate_v1.0.sha256) · [local results](testing/261215_Court_Review_v1.0.md#local-verification-after-audio-recovery) |
+| Readiness | [Latest checkpoint](../GATE_CARD.md) · [installation and court protocol](261215_Court_Test_Readiness_v1.0.md) · [handover](HANDOVER.md) |
+
+## Decisions in order
+
+| Period | Owner request or concern | Response and limits |
+| --- | --- | --- |
+| 16 October | Build a personal padel companion with a later community. Avoid the cost of routine coaching. | Use owner-led practice and repeat labels on separate days. Use a coach only to resolve a specific question with an approved budget. See [App Specifications v1.1](product/261016_App_Specifications_PSL-SPEC-001_v1.1.txt) and [amendments](PRODUCT_AUTHORITY.md). |
+| October | Use Codex, Xcode, GitHub and both Apple devices from the start. Preview the interface before installing. | Use Swift and SwiftUI with iOS and watchOS 27. Xcode checks the apps and GitHub keeps the source and decisions. Simulator evidence and physical acceptance are separate. |
+| 20–23 October | Call the app Padel Master. Use black, turquoise and white. Let the phone handle setup and detailed results. | [Phone setup](architecture/261020_Phone_Led_Setup_Plan_v1.1.md) asks for racket hand and current Watch wrist. Guide a move only when needed. The Watch confirms placement, crown and fit for each set. |
+| 20–21 October | Explore motion, heart rate, recovery, distance, GPS and more. Separate borrowed-Watch players and a future small TestFlight group. | Prioritize wrist acceleration and rotation. Report optional owner heart-rate observations with coverage. [Sensor study](architecture/261021_Sensor_Feasibility_and_Implementation_Study_v1.0.md) and [guest study](architecture/261020_Guest_Motion_Feasibility_v1.0.md) explain the limits. Keep guests, additional sensors and the trial group outside this first owner test. |
+| 21–25 October | Compare forehands and backhands without tapping a phone after every shot. Use a wall and speak the contact assessment. | Film a short mixed or single-stroke set. Say clean, mishit or unsure. Manually review each attempt, including missing or uncertain examples. The label records how contact felt. It cannot establish technique quality or ball placement. |
+| 25 October | Start and stop iPhone video, original audio and Watch motion from the Watch. Keep everything on the devices. | [Capture design](architecture/261025_Watch_Controlled_Video_Motion_Plan_v1.0.md) requires an unlocked, foreground iPhone, both recording confirmations and timing checks before play. Show gaps and allow corrections. Use explicit local export only. |
+| 10 November | Finish storage safety without redesigning history for the first trial. | Respect the 512-practice history bound. Block unsafe admission and preserve earlier recordings. [Lifecycle evidence](testing/261109_Step2_Data_Lifecycle_Evidence_v1.0.md) covers receipt loss, interrupted operations, export and paired deletion. |
+| 14–15 December | Prioritize the court experiment. Use Astra Extra High for critical work and keep a visible plan. | [Development direction](261214_Development_Direction_v1.0.md) sets the seven delivery steps. [Development plan](PLAN.md) lists later features. The requested model and actual review settings must be distinguished. |
+| 16 December | Resolve the playback blocker and proceed to testing. | Mac audio output advanced after the lid was opened and the console unlocked. Native playback then passed twice. A separate deletion timing failure passed on an unchanged full run after load settled. Keep both failures and the hardware-only file protection check visible. |
+| 16 December | Proceed with Git publication and document the correspondence. | Preserve signed products and private evidence locally. Publish source, tests, plans, verification history and sanitized decisions to the existing feature branch. Keep the draft open for automated checks and an independent review. |
+
+## Next acceptance decision
+
+1. Check the exact submitted revision on GitHub. Record any failed or missing job and the independent review verdict against the same revision.
+2. After software clearance, verify both installed app versions and run the [indoor rehearsal](261215_Court_Test_Readiness_v1.0.md). Check speech, replay timing, file protection, transfer recovery and deletion before leaving home.
+3. Record ten forehands and ten backhands. Compare against another day before making a recognition claim. A negative or uncertain finding is useful.
+
+Automatic scoring, transcription of spoken labels, general-player claims, Apple Intelligence coaching, professional video comparison and community features remain future work. The [product scope](PRODUCT.md), [architecture](ARCHITECTURE.md), [change history](CHANGELOG.md), [testing](TESTING.md) and [release status](RELEASE.md) remain the detailed records.
