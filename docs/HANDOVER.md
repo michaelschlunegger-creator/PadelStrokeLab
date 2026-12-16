@@ -1,6 +1,6 @@
 ## 16 December 2026 · Court trial on hold
 
-The [candidate](testing/261216_Court_Watch_CI_Inputs_v1.0.sha256) is Padel Master
+The [candidate](testing/261216_Watch_27_2_Inputs_v1.0.sha256) is Padel Master
 1.0 (8), verification revision 10. The code checkpoint is `dc06e3e` on
 `feature/watch-video-motion`, stacked on `feature/guided-padel-setup` at `2e6e4df`.
 The earlier staged work is preserved at `deaf3fe`.
@@ -15,7 +15,7 @@ A device-only file protection check remains for the indoor rehearsal.
 
 The owner approved publication. [First CI attempts and revised coverage](testing/261216_Core_CI_Coverage_v1.0.md)
 record the runner acquisition failure and the single-worker timeout.
-Two hosted Watch workers later lost the selected runtime. See the [workflow change](testing/261216_Watch_CI_Runtime_v1.0.md). App inputs still match the signed products. Verify clean CI
+Two hosted Watch workers later lost the selected runtime. See the [workflow change](testing/261216_Watch_CI_Runtime_v1.0.md). Early boot then reached the two-hour job limit. See the [Watch-only 27.2 plan](testing/261216_Watch_27_2_CI_v1.0.md). App inputs still match the signed products. Verify clean CI
 and an independent review of the committed candidate. Check both signed
 apps and install separately. The [indoor and court protocol](261215_Court_Test_Readiness_v1.0.md)
 requires recoverable recordings before collecting strokes.

@@ -46,6 +46,13 @@ The [runtime evidence](testing/261216_Watch_CI_Runtime_v1.0.md) preserves both
 failures and the controlled checks of the new Watch boot order. The phone
 boot order stays unchanged. Check the PR for the next verified result.
 
+A fresh run on `68aa325` passed Core and iPhone. The hosted Watch simulator
+did not start within the two-hour job budget. The [next test environment](testing/261216_Watch_27_2_CI_v1.0.md)
+keeps the app and both deployment targets intact. The Watch job uses a
+verified 27.2 pair with limited startup time. Retain the missing hosted
+27.0 Watch coverage as a limitation. [Project records](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/README.md)
+include historical documents, public correspondence and the running evidence log.
+
 ## Next acceptance decision
 
 1. Check the exact submitted revision on GitHub. Record any failed or missing job and the independent review verdict against the same revision.

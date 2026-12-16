@@ -3,7 +3,7 @@
 [Plan](docs/261214_Development_Direction_v1.0.md) ·
 [Court checklist](docs/261215_Court_Test_Readiness_v1.0.md) ·
 [Results and failures](docs/testing/261215_Court_Review_v1.0.md) ·
-[Current CI inventory](docs/testing/261216_Court_Watch_CI_Inputs_v1.0.sha256) · [Core checks](docs/testing/261216_Core_CI_Coverage_v1.0.md) · [Watch runtime](docs/testing/261216_Watch_CI_Runtime_v1.0.md)
+[Current CI inventory](docs/testing/261216_Watch_27_2_Inputs_v1.0.sha256) · [Core checks](docs/testing/261216_Core_CI_Coverage_v1.0.md) · [Watch runtime](docs/testing/261216_Watch_27_2_CI_v1.0.md)
 
 [Correspondence and decisions](docs/261216_Project_Correspondence_v1.0.md) ·
 [Draft PR #5](https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/5)
@@ -25,7 +25,7 @@ High risks are inaccurate timing and false confirmation, interruption and
 sensitive data retention. No new upload, automated contact scoring or
 TestFlight release. Keep hardware off while software verification is open.
 
-**Next action.** Verify that the Watch runtime stays available through Release, Debug and the complete test suite on the new PR head. Require all jobs and independent review before bench installation.
+**Next action.** Verify the new 27.2 Watch simulator pair through Release, Debug and the complete Watch suite. The phone worker stays on 27.0. Require all jobs and independent review before bench installation.
 
 # Previous checkpoint — 15 December 2026
 
