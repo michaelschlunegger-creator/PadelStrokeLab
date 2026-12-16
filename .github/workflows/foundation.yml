@@ -41,8 +41,8 @@ jobs:
           exec > >(tee "$EVIDENCE/preflight.log") 2>&1
           git rev-parse HEAD
           git status --short
-          python3 tools/court_candidate.py | cmp - docs/testing/261216_Court_CI_Inputs_v1.0.sha256
-          shasum -a 256 -c docs/testing/261216_Court_CI_Inputs_v1.0.sha256
+          python3 tools/court_candidate.py | cmp - docs/testing/261216_Court_Watch_CI_Inputs_v1.0.sha256
+          shasum -a 256 -c docs/testing/261216_Court_Watch_CI_Inputs_v1.0.sha256
           test -d "$DEVELOPER_DIR"
           toolchain_version="$(xcodebuild -version)"
           printf '%s\n' "$toolchain_version"
@@ -155,8 +155,8 @@ jobs:
           exec > >(tee "$EVIDENCE/preflight.log") 2>&1
           git rev-parse HEAD
           git status --short
-          python3 tools/court_candidate.py | cmp - docs/testing/261216_Court_CI_Inputs_v1.0.sha256
-          shasum -a 256 -c docs/testing/261216_Court_CI_Inputs_v1.0.sha256
+          python3 tools/court_candidate.py | cmp - docs/testing/261216_Court_Watch_CI_Inputs_v1.0.sha256
+          shasum -a 256 -c docs/testing/261216_Court_Watch_CI_Inputs_v1.0.sha256
           test -d "$DEVELOPER_DIR"
           toolchain_version="$(xcodebuild -version)"
           printf '%s\n' "$toolchain_version"
@@ -323,10 +323,34 @@ jobs:
           (evidence / 'simulators-created.json').write_text(created)
           states = {device['udid']: device.get('state') for group in json.loads(created)['devices'].values() for device in group}
           if any(states.get(identifier) != 'Shutdown' for identifier in (phone, watch)):
-              raise SystemExit('Both newly paired simulator devices must remain Shutdown for builds')
+              raise SystemExit('Both newly paired simulator devices must be Shutdown after pairing')
           with open(os.environ['GITHUB_ENV'], 'a') as environment:
               environment.write(f'PHONE_ID={phone}\nWATCH_ID={watch}\n')
           PY
+
+          cat > "$RUNNER_TEMP/foundation-boot.py" <<'PY'
+          import json, os, runpy, subprocess
+          from pathlib import Path
+          evidence = Path(os.environ['EVIDENCE'])
+          selection = json.loads((evidence / 'simulator-selection.json').read_text())
+          platform = {'PHONE': 'iOS', 'WATCH': 'watchOS'}[os.environ['PLATFORM']]
+          capture_runtime_inventory = runpy.run_path(
+              str(Path(os.environ['RUNNER_TEMP']) / 'foundation-runtime-guard.py'))['capture_runtime_inventory']
+          inventory, _ = capture_runtime_inventory('before-selected-boot', platforms=(platform,),
+                                                   expected={platform: selection['runtimes'][platform]})
+          states = {device['udid']: device.get('state') for group in inventory['devices'].values() for device in group}
+          if any(states.get(selection[key]) != 'Shutdown' for key in ('PHONE', 'WATCH')):
+              raise SystemExit('Selected and companion simulators must remain Shutdown until this first boot')
+          selected = selection[os.environ['PLATFORM']]
+          subprocess.run(['xcrun', 'simctl', 'boot', selected], check=True)
+          subprocess.run(['xcrun', 'simctl', 'bootstatus', selected], check=True)
+          PY
+
+      - name: Validate and boot the selected Watch before Release
+        if: matrix.platform == 'WATCH'
+        run: |
+          set -euo pipefail
+          python3 "$RUNNER_TEMP/foundation-boot.py" 2>&1 | tee "$EVIDENCE/selected-simulator-boot.log"
 
       - name: Build iPhone Release
         if: matrix.platform == 'PHONE'
@@ -404,26 +428,11 @@ jobs:
                   environment.write(f'{platform}_RUNNER={destination}\n')
           PY
 
-      - name: Validate and boot only the selected simulator once
+      - name: Validate and boot the selected iPhone after runner isolation
+        if: matrix.platform == 'PHONE'
         run: |
           set -euo pipefail
-          python3 - <<'PY' 2>&1 | tee "$EVIDENCE/selected-simulator-boot.log"
-          import json, os, runpy, subprocess
-          from pathlib import Path
-          evidence = Path(os.environ['EVIDENCE'])
-          selection = json.loads((evidence / 'simulator-selection.json').read_text())
-          platform = {'PHONE': 'iOS', 'WATCH': 'watchOS'}[os.environ['PLATFORM']]
-          capture_runtime_inventory = runpy.run_path(
-              str(Path(os.environ['RUNNER_TEMP']) / 'foundation-runtime-guard.py'))['capture_runtime_inventory']
-          inventory, _ = capture_runtime_inventory('before-selected-boot', platforms=(platform,),
-                                                   expected={platform: selection['runtimes'][platform]})
-          states = {device['udid']: device.get('state') for group in inventory['devices'].values() for device in group}
-          if any(states.get(selection[key]) != 'Shutdown' for key in ('PHONE', 'WATCH')):
-              raise SystemExit('Selected and companion simulators must remain Shutdown until this first boot')
-          selected = selection[os.environ['PLATFORM']]
-          subprocess.run(['xcrun', 'simctl', 'boot', selected], check=True)
-          subprocess.run(['xcrun', 'simctl', 'bootstatus', selected, '-b'], check=True)
-          PY
+          python3 "$RUNNER_TEMP/foundation-boot.py" 2>&1 | tee "$EVIDENCE/selected-simulator-boot.log"
 
       - name: Run full existing iPhone simulator suite
         if: matrix.platform == 'PHONE'

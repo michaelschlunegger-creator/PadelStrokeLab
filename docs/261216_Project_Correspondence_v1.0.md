@@ -40,6 +40,12 @@ attempt reached the shared test time limit. The [CI evidence](testing/261216_Cor
 records both failures, the four required groups and the isolated child-process
 reporting fix. The signed app inputs did not change.
 
+All four Core groups and the iPhone job passed on `5b56d58`. Two different
+Watch workers lost the selected 27.0 simulator after a successful Release build.
+The [runtime evidence](testing/261216_Watch_CI_Runtime_v1.0.md) preserves both
+failures and the controlled checks of the new Watch boot order. The phone
+boot order stays unchanged. Check the PR for the next verified result.
+
 ## Next acceptance decision
 
 1. Check the exact submitted revision on GitHub. Record any failed or missing job and the independent review verdict against the same revision.

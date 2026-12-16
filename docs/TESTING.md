@@ -1,7 +1,7 @@
 ## 16 December 2026 · Court trial
 
-[Shared test coverage and GitHub diagnostics](testing/261216_Core_CI_Coverage_v1.0.md) ·
-[Current inventory](testing/261216_Court_CI_Inputs_v1.0.sha256)
+[Watch runtime evidence](testing/261216_Watch_CI_Runtime_v1.0.md) · [Shared test coverage and GitHub diagnostics](testing/261216_Core_CI_Coverage_v1.0.md) ·
+[Current inventory](testing/261216_Court_Watch_CI_Inputs_v1.0.sha256)
 
 **Hold physical testing.** Xcode reports 30 iPhone UI and 8 Watch UI cases passed.
 The final iPhone suite passed 168 tests, including native playback,
