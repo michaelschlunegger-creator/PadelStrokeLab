@@ -88,3 +88,22 @@ times and exclude compilation.
 Both platform workers started. The iPhone job passed Release, built the
 Debug tests and entered the simulator suite. The Watch job reached the
 new pre-build boot check. Neither platform has a final verdict at this point.
+
+### Result at 68aa325
+
+The [iPhone job](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49815295872/job/153493336717) passed Release,
+Debug, 33 UI executions and the app suite with one physical-only skip.
+The [Watch job](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49815295872/job/153493336860) ran out of time
+during startup. The job annotation confirms the two-hour limit. No Watch
+tests ran. A temporary network timeout while querying status was resolved
+by reading the completed job. The aggregate check failed.
+
+The three retained Watch inventories all contained two registrations of
+watchOS 27.0 build 24R362. One was Ready and one Unusable. The latest
+preboot check still showed valid paths. Both simulators were shut down
+after cancellation. The underlying cause remains unconfirmed.
+
+An independent design review supports pinning the Watch worker to one
+known compatible 27.2 pair and limiting the two boot commands separately.
+Keep the phone worker on 27.0. Keep the Xcode and SDK versions, deployment
+targets and app unchanged. The next candidate must repeat full verification.
