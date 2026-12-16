@@ -117,6 +117,13 @@ final class WatchRecorderModel {
     private var completed: Set<UUID> = []
     private var deletedRecordings: Set<UUID> = []
     private var pauseGate = WatchPauseGate()
+    private(set) var videoMotion: WatchVideoMotionCoordinator?
+    private var videoMotionBinding: VideoMotionBinding?
+    private var videoMotionGeneration: UUID?
+    private var videoMotionInitialBridge: VideoMotionClockBridge?
+    var isVideoMotion: Bool { preparation.accepted?.draft.preferences.captureMode == .videoMotionMixedReferenceV1 }
+    var allowsVideoMotionTestSeams: Bool { services.environment.isCoherentFixture }
+
 
     init(preparationSettingsProvider: (@MainActor () -> WatchPreparationSettings)? = nil,
          initialState: MotionCaptureState = .ready, preferences: UserDefaults? = nil,
@@ -169,12 +176,14 @@ final class WatchRecorderModel {
             for await snapshot in stream { self?.update(snapshot) }
         }
         refreshRetained()
+        _ = services.makeVideoMotionCoordinator(recorder: self)
     }
     isolated deinit {
         observationTask?.cancel(); startupTask?.cancel(); drainTask?.cancel(); drainDeadline?.cancel(); changes?.finish()
     }
     var canPrepare: Bool { state == .ready && hasAcceptedPreparation && coordinator?.canBeginNextSet == true }
-    var canStart: Bool {
+    var canStart: Bool { canStartLocally && (!isVideoMotion || videoMotion?.canStart == true) }
+    private var canStartLocally: Bool {
         canPrepare && preparation.isComplete && preparation.arm == configuredWrist &&
             configuredWrist != nil && capabilityIssue == nil && paths != nil && practice?.canStartSet == true
     }
@@ -245,14 +254,19 @@ final class WatchRecorderModel {
         return nil
     }
     func start() {
+        if isVideoMotion { videoMotion?.requestStart(); return }
+        startLocal()
+    }
+    private func startLocal(recordingID: UUID? = nil) {
         guard state == .ready else { return }
         refreshPreparation()
-        guard canStart, let coordinator, let paths, let changes else { return }
+        guard canStartLocally, !isVideoMotion || recordingID == videoMotionBinding?.recordingID,
+              let coordinator, let paths, let changes else { return }
         do {
             guard let practice else { throw OwnerCaptureFailure.unavailable }
             try practice.setWillStart()
             let rawBefore = ProcessInfo.processInfo.systemUptime
-            let metadata = try makeMetadata()
+            let metadata = try makeMetadata(recordingID: recordingID ?? UUID())
             let calibrationInstant = try practice.now()
             let rawAfter = ProcessInfo.processInfo.systemUptime
             let confirmation = coordinator.confirmPhysical(wrist: configuredWrist, crown: crownDescription,
@@ -289,15 +303,15 @@ final class WatchRecorderModel {
             }
         } catch { shutdown(reason: "Setup failed: \(error.localizedDescription)") }
     }
-    func makeMetadata() throws -> RecordingMetadata {
-        guard canStart, let arm = preparation.arm, let handedness = preparation.usualHand,
+    func makeMetadata(recordingID: UUID = UUID()) throws -> RecordingMetadata {
+        guard canStartLocally, let arm = preparation.arm, let handedness = preparation.usualHand,
               let configuredWrist, let selectedDrill else { throw OwnerCaptureFailure.unprepared }
         let device = WKInterfaceDevice.current()
-        return try RecordingMetadata(recordingID: UUID(),
+        return try RecordingMetadata(recordingID: recordingID,
             clock: RecordingClock(domainID: UUID(), monotonicAnchorSeconds: ProcessInfo.processInfo.systemUptime,
                 wallAnchorUnixSeconds: Date().timeIntervalSince1970),
             appBuild: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown"))",
-            protocolVersion: RecordingDrill.protocolVersion, deviceModel: hardwareModel(device: device),
+            protocolVersion: preparation.accepted?.draft.preferences.recordingProtocolVersion ?? RecordingDrill.protocolVersion, deviceModel: hardwareModel(device: device),
             operatingSystem: "\(device.systemName) \(device.systemVersion)", handedness: handedness,
             playingArm: arm, watchWrist: configuredWrist, watchOrientation: crownDescription,
             playingArmConfirmed: preparation.finalConfirmed, drill: selectedDrill.rawValue,
@@ -305,15 +319,19 @@ final class WatchRecorderModel {
             streams: syntheticMotion?.configurations ?? source.configurations)
     }
     func pause() {
-        guard state == .recording else { return }
+        guard !isVideoMotion, state == .recording else { return }
         state = .pausing; pauseGate.request()
         engine?.pause(at: ProcessInfo.processInfo.systemUptime); stopMotion()
     }
     func resume() {
-        guard state == .paused, pauseGate.canResume, let attempt, coordinator?.isAdmitted(attempt) == true else { return }
+        guard !isVideoMotion, state == .paused, pauseGate.canResume, let attempt, coordinator?.isAdmitted(attempt) == true else { return }
         pauseGate.reset(); state = .resuming; practice?.resume()
     }
     func stop() {
+        if isVideoMotion, let videoMotion {
+            stopVideoMotion(reason: nil)
+            Task { await videoMotion.stop() }; return
+        }
         guard [.starting, .recording, .pausing, .paused, .resuming].contains(state) else { return }
         shutdown(reason: nil)
     }
@@ -370,6 +388,7 @@ final class WatchRecorderModel {
         guard canBeginNextSet || (state.isTerminal && practice?.canBeginPractice == true && writerDrainComplete && liveSourceWitness != nil) else { return }
         rawStopTime = nil; drainRequestID = nil; writerDrainComplete = false
         engine = nil; attempt = nil; snapshot = nil; activeRecordingID = nil; drainingAttemptID = nil
+        videoMotionBinding = nil; videoMotionGeneration = nil; videoMotionInitialBridge = nil
         state = .ready; preparation.reset(); capturedMetadata = nil; message = nil; pauseGate.reset()
         ownerChanged()
     }
@@ -443,6 +462,12 @@ final class WatchRecorderModel {
     }
     private func startMotion(engine: MotionCaptureEngine, generation: UUID) {
         do {
+            if let binding = videoMotionBinding, let scope = videoMotion?.scope, let metadata = capturedMetadata {
+                guard scope.binding == binding else { throw OwnerCaptureFailure.stale }
+                videoMotionInitialBridge = try WatchVideoMotionCoordinator.measureClockBridge(
+                    runtimeEpoch: scope.watchEpoch, sourceClockDomainID: metadata.clock.domainID)
+                videoMotionGeneration = generation
+            }
             if let syntheticMotion { try syntheticMotion.start(engine: engine, generation: generation) }
             else {
                 guard allowsMotionInput else { throw OwnerCaptureFailure.unavailable }
@@ -451,6 +476,7 @@ final class WatchRecorderModel {
         } catch { shutdown(reason: "Motion acquisition failed: \(error.localizedDescription)") }
     }
     private func stopMotion() {
+        videoMotionGeneration = nil
         if let syntheticMotion { syntheticMotion.stop() }
         else if allowsMotionInput { stopEpoch = source.stop() }
     }
@@ -470,6 +496,114 @@ final class WatchRecorderModel {
             state = value.state; message = value.detail
             if value.hasLocalRecording, !deletedRecordings.contains(value.recordingID), completed.insert(value.recordingID).inserted {
                 refreshRetained(); services.queueRecording(value.recordingID, timeline: value.timeline)
+            }
+        }
+    }
+
+    func attachVideoMotion(_ value: WatchVideoMotionCoordinator) {
+        videoMotion = value
+        services.attachedVideoMotion = value
+    }
+    func canStartVideoMotion(_ scope: VideoMotionTransportScope) -> Bool {
+        canStartLocally && isVideoMotion && preparation.accepted == scope.binding.preparation
+            && coordinator?.generations.runtimeGeneration == scope.watchEpoch
+    }
+    func startVideoMotion(_ scope: VideoMotionTransportScope) throws {
+        guard canStartVideoMotion(scope) else { throw OwnerCaptureFailure.physicalCheck }
+        videoMotionBinding = scope.binding
+        startLocal(recordingID: scope.binding.recordingID)
+        guard state == .starting else { throw OwnerCaptureFailure.unavailable }
+    }
+    func stopVideoMotion(reason: String?) {
+        guard videoMotionBinding != nil else { return }
+        shutdown(reason: reason)
+    }
+    func videoMotionReadiness(_ scope: VideoMotionTransportScope,
+                              afterInspection: (@MainActor () async -> Void)?) async throws -> VideoMotionMotionReady? {
+        guard videoMotionBinding == scope.binding, let metadata = capturedMetadata,
+              metadata.recordingID == scope.binding.recordingID, let engine, let paths,
+              let attempt, coordinator?.isAdmitted(attempt) == true,
+              let generation = videoMotionGeneration, let initial = videoMotionInitialBridge,
+              state == .recording else { return nil }
+        let rawRoot = paths.rawRoot, recordingID = metadata.recordingID
+        let report = try await Task.detached(priority: .userInitiated) {
+            try RecordingStore.inspect(root: rawRoot, recordingID: recordingID)
+        }.value
+        guard report.metadata == metadata, report.issues.isEmpty, let digest = report.verifiedManifestDigest,
+              report.finalization == nil else { return nil }
+        let acceleration = report.chunks.filter { $0.stream == .accelerometer }
+        let motion = report.chunks.filter { $0.stream == .deviceMotion }
+        guard !acceleration.isEmpty, !motion.isEmpty,
+              let first = report.chunks.map(\.firstTimestamp).min(), let last = report.chunks.map(\.lastTimestamp).max() else { return nil }
+        if allowsVideoMotionTestSeams { await afterInspection?() }
+        // Inspection can observe rename before a writer subsequently fails. This barrier is AFTER inspection.
+        let completed = await engine.snapshot()
+        guard self.engine === engine, self.attempt == attempt, state == .recording,
+              completed.state == .recording, completed.recordingID == recordingID,
+              completed.chunks >= report.chunks.count, videoMotionGeneration == generation,
+              coordinator?.isAdmitted(attempt) == true, videoMotionBinding == scope.binding else { return nil }
+        let bridge = try WatchVideoMotionCoordinator.measureClockBridge(runtimeEpoch: scope.watchEpoch,
+            sourceClockDomainID: metadata.clock.domainID)
+        guard initial.offsetRange.overlaps(bridge.offsetRange) else { throw VideoMotionError.invalid("Motion source clock changed") }
+        return try VideoMotionMotionReady(captureGeneration: generation, clockDomainID: metadata.clock.domainID,
+            firstTimestamp: first, lastTimestamp: last, accelerationChunks: acceleration.count,
+            deviceMotionChunks: motion.count, completedChunkCount: completed.chunks,
+            manifestDigest: digest, clockBridge: bridge)
+    }
+    func videoMotionFinalization(_ scope: VideoMotionTransportScope) async throws -> VideoMotionFinalization? {
+        guard videoMotionBinding == scope.binding, let engine, let paths else { return nil }
+        let completed = await engine.snapshot()
+        guard completed.state.isTerminal, completed.recordingID == scope.binding.recordingID else { throw OwnerCaptureFailure.resourcesOpen }
+        let rawRoot = paths.rawRoot, recordingID = scope.binding.recordingID
+        let report = try await Task.detached(priority: .userInitiated) {
+            try RecordingStore.inspect(root: rawRoot, recordingID: recordingID)
+        }.value
+        let barrier = await engine.snapshot()
+        guard self.engine === engine, videoMotionBinding == scope.binding, barrier.state.isTerminal,
+              barrier.chunks >= report.chunks.count, report.metadata?.recordingID == recordingID,
+              let digest = report.verifiedManifestDigest, let finalization = report.finalization else { return nil }
+        return try VideoMotionFinalization(manifestDigest: digest,
+            interrupted: finalization.reason != .userStopped || completed.state != .saved)
+    }
+
+    /// Join the existing native closure owner; raw finalization alone does not
+    /// acknowledge writer/source closure. A replacement set is never stopped.
+    func drainVideoMotionForDeletion(_ scope: VideoMotionTransportScope) async throws {
+        try Task.checkCancellation()
+        guard videoMotionBinding == scope.binding else {
+            guard videoMotionBinding == nil, engine == nil, attempt == nil,
+                  pendingAdmissionID == nil, state == .ready,
+                  !allowsMotionInput || liveSourceWitness != nil else {
+                throw OwnerCaptureFailure.resourcesOpen
+            }
+            return // Reserved combined scope; native acquisition never began.
+        }
+        stopVideoMotion(reason: nil)
+        // Cancelled preparation can still publish an attempt while unwinding.
+        // Join it before capturing the closure task shutdown actually installed.
+        await startupTask?.value
+        try Task.checkCancellation()
+        guard videoMotionBinding == scope.binding else { throw OwnerCaptureFailure.resourcesOpen }
+        let retainedEngine = engine, retainedAttempt = attempt, request = drainRequestID
+        await drainTask?.value
+        try Task.checkCancellation()
+        guard videoMotionBinding == scope.binding, engine === retainedEngine,
+              attempt == retainedAttempt, drainRequestID == request, pendingAdmissionID == nil,
+              liveSourceWitness != nil, retainedAttempt == nil || writerDrainComplete else {
+            throw OwnerCaptureFailure.resourcesOpen
+        }
+        if let retainedEngine {
+            let completed = await retainedEngine.snapshot()
+            try Task.checkCancellation()
+            guard engine === retainedEngine, attempt == retainedAttempt,
+                  videoMotionBinding == scope.binding, drainRequestID == request,
+                  writerDrainComplete, liveSourceWitness != nil,
+                  completed.recordingID == scope.binding.recordingID, completed.state.isTerminal else {
+                throw OwnerCaptureFailure.resourcesOpen
+            }
+        } else {
+            guard state.isTerminal || (state == .ready && attempt == nil && activeRecordingID == nil) else {
+                throw OwnerCaptureFailure.resourcesOpen
             }
         }
     }

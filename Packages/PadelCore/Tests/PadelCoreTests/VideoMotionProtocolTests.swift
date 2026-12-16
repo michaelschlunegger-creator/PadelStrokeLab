@@ -16,23 +16,128 @@ import Testing
             phoneEpoch: videoTestPhoneRun, watchEpoch: videoTestWatchRun, device: device)
     }
 
-    private func phoneFact() throws -> VideoMotionPhoneStart {
+    private func phoneFact(at time: Double = 6) throws -> VideoMotionPhoneStart {
         let domain = UUID()
+        let milliseconds = Int64(time * 1_000)
         return try VideoMotionPhoneStart(writerGeneration: UUID(), clockDomainID: domain,
-            firstVideoPTS: .init(value: 6_000, timescale: 1_000, epoch: 0),
-            firstAudioPTS: .init(value: 5_990, timescale: 1_000, epoch: 0), firstHostTime: 6,
+            firstVideoPTS: .init(value: milliseconds, timescale: 1_000, epoch: 0),
+            firstAudioPTS: .init(value: milliseconds - 10, timescale: 1_000, epoch: 0), firstHostTime: time,
             clockBridge: VideoMotionClockBridge(device: .phone, sourceClockDomainID: domain, runtimeEpoch: videoTestPhoneRun,
                 source: .coreMediaHost, sourceBeforeSeconds: 0, sourceAfterSeconds: 0,
                 runtimeBeforeSeconds: 0, runtimeAfterSeconds: 0, roundingUncertaintySeconds: 0.000_000_001))
     }
 
-    private func motionFact() throws -> VideoMotionMotionReady {
+    private func motionFact(first: Double = 6.3, last: Double = 8.3) throws -> VideoMotionMotionReady {
         try VideoMotionMotionReady(captureGeneration: UUID(), clockDomainID: recordingTestClockID,
-            firstTimestamp: 6.3, lastTimestamp: 8.3, accelerationChunks: 1, deviceMotionChunks: 1,
+            firstTimestamp: first, lastTimestamp: last, accelerationChunks: 1, deviceMotionChunks: 1,
             completedChunkCount: 2, manifestDigest: String(repeating: "a", count: 64),
             clockBridge: VideoMotionClockBridge(device: .watch, sourceClockDomainID: recordingTestClockID, runtimeEpoch: videoTestWatchRun,
                 source: .machAbsolute(ticks: 0, numerator: 1, denominator: 1), sourceBeforeSeconds: 0, sourceAfterSeconds: 0,
                 runtimeBeforeSeconds: 0, runtimeAfterSeconds: 0, roundingUncertaintySeconds: 0.000_000_001))
+    }
+
+    @Test(arguments: [VideoMotionDevice.phone, .watch])
+    func longArmExpiresBeforeStartWithoutSpendingStopCapacity(device: VideoMotionDevice) throws {
+        let binding = try videoTestBinding()
+        for asymmetric in [false, true] {
+            var state = try reducer(binding, device: device)
+            // Independent two-second clocks. A slow peer misses some deliveries,
+            // but the next sequence still accounts for operations at the sender.
+            for index in 1...128 {
+                for source in [VideoMotionDevice.phone, .watch] {
+                    if asymmetric && source != device && index.isMultiple(of: 3) { continue }
+                    let time = Double(index * 2)
+                    let beat = try envelope(.heartbeat, binding: binding, sender: source, sequence: index)
+                    let initial = try state.receive(beat, at: time)
+                    let replay = try state.receive(beat, at: time)
+                    try #require(replay.receipt == initial.receipt && replay.effects.isEmpty)
+                    if index < 128 { try #require(state.phase == .armed) }
+                }
+            }
+            try #require(state.phase == .terminal)
+            #expect(throws: (any Error).self) {
+                try state.receive(envelope(.start, binding: binding, sequence: 129), at: 257)
+            }
+            #expect(throws: (any Error).self) {
+                try state.receive(envelope(.heartbeat, binding: binding, sequence: 129), at: 258)
+            }
+            let late = try state.receive(envelope(.stop, binding: binding, sequence: 129), at: 400)
+            #expect(late.receipt.phase == .terminal && !late.effects.contains(.beginLocalCapture))
+            let fresh = try VideoMotionProtocol(binding: binding, armGeneration: UUID(),
+                phoneEpoch: videoTestPhoneRun, watchEpoch: videoTestWatchRun, device: device, armedAt: 401)
+            #expect(fresh.phase == .armed)
+        }
+    }
+
+    @Test(arguments: [VideoMotionDevice.phone, .watch])
+    func lastAdmissibleStartRetainsFullCaptureAndBothFinalizations(device: VideoMotionDevice) throws {
+        let binding = try videoTestBinding()
+        var state = try reducer(binding, device: device)
+        let mapping = try videoTestClockMapping()
+        _ = try state.receive(envelope(.clockMapping(mapping), binding: binding, sender: .phone), at: 10.1)
+        for index in 1...127 {
+            let time = 10 + Double(index * 2)
+            _ = try state.receive(envelope(.heartbeat, binding: binding, sender: .phone, sequence: index + 1), at: time)
+            _ = try state.receive(envelope(.heartbeat, binding: binding, sequence: index), at: time)
+        }
+        // 255 unique operations, then Start. Keep both heartbeats and the
+        // complete set of remaining five-second timing revisions in budget.
+        let start = try state.receive(envelope(.start, binding: binding, sequence: 128), at: 265)
+        #expect(start.effects.contains(device == .phone ? .beginLocalCapture : .requestPhoneStart))
+        _ = try state.receive(envelope(.phoneStarted(phoneFact(at: 265)), binding: binding,
+            sender: .phone, sequence: 129), at: 265.1)
+        _ = try state.receive(envelope(.motionReady(motionFact(first: 265.4, last: 265.6)),
+            binding: binding, sequence: 129), at: 265.5)
+        var phone = 129, watch = 129, clocks = mapping.exchanges
+        for second in 1...132 {
+            let time = 265 + Double(second)
+            if second.isMultiple(of: 2) {
+                phone += 1
+                _ = try state.receive(envelope(.heartbeat, binding: binding, sender: .phone, sequence: phone), at: time)
+                watch += 1
+                _ = try state.receive(envelope(.heartbeat, binding: binding, sequence: watch), at: time)
+            }
+            if second.isMultiple(of: 5) {
+                clocks.append(try videoTestClockExchange(at: time))
+                phone += 1
+                _ = try state.receive(envelope(.clockMapping(.init(exchanges: clocks)), binding: binding,
+                    sender: .phone, sequence: phone), at: time + 0.03)
+            }
+            if second == 5 { try #require(state.canCountdown) }
+            if second < 120 { try #require(state.phase == .capturing) }
+        }
+        #expect(state.phase == .stopping)
+        let final = try VideoMotionFinalization(manifestDigest: String(repeating: "b", count: 64), interrupted: false)
+        for source in [VideoMotionDevice.phone, .watch] {
+            let sequence = source == .phone ? phone : watch
+            _ = try state.receive(envelope(.stop, binding: binding, sender: source, sequence: sequence + 1), at: 398)
+        }
+        for source in [VideoMotionDevice.phone, .watch] {
+            let sequence = source == .phone ? phone : watch
+            _ = try state.receive(envelope(.finalized(final), binding: binding, sender: source, sequence: sequence + 2), at: 399)
+        }
+        #expect(state.phase == .terminal && state.localFinalization == final && state.peerFinalization == final)
+        #expect(VideoMotionProtocol.maximumOperations == 512)
+    }
+
+    @Test func unexpectedControlBurstCannotConsumeStopAndFinalizationReserve() throws {
+        let binding = try videoTestBinding()
+        var state = try reducer(binding, device: .phone)
+        _ = try state.receive(envelope(.start, binding: binding), at: 0)
+        _ = try state.receive(envelope(.phoneStarted(phoneFact()), binding: binding, sender: .phone), at: 6)
+        for sequence in 2...503 {
+            _ = try state.receive(envelope(.heartbeat, binding: binding, sequence: sequence), at: 7)
+        }
+        #expect(throws: VideoMotionError.capacity) {
+            try state.receive(envelope(.heartbeat, binding: binding, sequence: 504), at: 8)
+        }
+        let stop = try state.receive(envelope(.stop, binding: binding, sequence: 505), at: 9)
+        #expect(stop.effects.contains(.stopLocalCapture))
+        let final = try VideoMotionFinalization(manifestDigest: String(repeating: "c", count: 64), interrupted: false)
+        _ = try state.receive(envelope(.finalized(final), binding: binding, sequence: 506), at: 10)
+        _ = try state.receive(envelope(.stop, binding: binding, sender: .phone, sequence: 2), at: 11)
+        _ = try state.receive(envelope(.finalized(final), binding: binding, sender: .phone, sequence: 3), at: 12)
+        #expect(state.phase == .terminal && state.localFinalization == final && state.peerFinalization == final)
     }
 
     @Test func exactEnvelopeRoundTripAndStrictVersionIdentityLimits() throws {

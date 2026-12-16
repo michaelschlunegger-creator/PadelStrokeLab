@@ -65,6 +65,7 @@ final class PadelStrokeLabUITests: XCTestCase {
         reveal(setupGuide, in: practiceGuide)
         XCTAssertTrue(setupGuide.label.contains("Set up on iPhone"))
         XCTAssertTrue(setupGuide.label.contains("Start on Watch"))
+        XCTAssertTrue(setupGuide.label.contains("Ready for Watch"))
         for title in ["Review owner consent on iPhone", "Choose forehand or backhand", "Wear Watch on your racket arm",
                       "Check wrist, crown and fit", "Review and start on Watch"] {
             let step = app.staticTexts[title]
@@ -74,6 +75,8 @@ final class PadelStrokeLabUITests: XCTestCase {
         let intent = app.staticTexts["trainingSetGuidance"]
         reveal(intent, in: practiceGuide)
         XCTAssertTrue(intent.label.contains("one intended shot type per short set"))
+        XCTAssertTrue(intent.label.contains("Motion only"))
+        XCTAssertTrue(intent.label.contains("Video + Motion"))
         for title in ["Forehand groundstroke", "Backhand groundstroke"] {
             let choice = app.staticTexts[title]
             reveal(choice, in: practiceGuide)
@@ -82,6 +85,9 @@ final class PadelStrokeLabUITests: XCTestCase {
         let firstTest = app.staticTexts["firstAttemptGuidance"]
         reveal(firstTest, in: practiceGuide)
         XCTAssertTrue(firstTest.label.contains("one attempt per set"))
+        XCTAssertTrue(firstTest.label.contains("clean, mishit or unsure"))
+        XCTAssertTrue(firstTest.label.contains("Stop and save"))
+        XCTAssertTrue(firstTest.label.contains("Review video and motion"))
         XCTAssertTrue(firstTest.label.contains("No automatic contact score"))
         let uncertainty = app.staticTexts["trainingUncertaintyGuidance"]
         reveal(uncertainty, in: practiceGuide)
@@ -123,6 +129,13 @@ final class PadelStrokeLabUITests: XCTestCase {
         XCTAssertTrue(library.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Record your first set on your Watch"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["refreshRecordings"].exists)
+        // SwiftUI propagates the enclosing card identifier to its three labels.
+        let guidance = library.staticTexts.matching(identifier: "recordingsEmptyState")
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Wear your Watch on your racket arm."))
+            .element
+        XCTAssertTrue(guidance.exists)
+        XCTAssertTrue(guidance.label.contains("Video + Motion"))
+        XCTAssertTrue(guidance.label.contains("several strokes"))
         capture(app, name: "05-Sessions-empty")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(home.waitForExistence(timeout: 5))

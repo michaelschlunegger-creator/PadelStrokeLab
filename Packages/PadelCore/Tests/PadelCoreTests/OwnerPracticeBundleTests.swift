@@ -26,7 +26,7 @@ struct O8Fixture {
 
     init(_ base: URL, count: Int = 2, heartRate: Bool = true,
          samples: Bool = true, interrupted: Bool = false, finalized: Bool = true,
-         withLabels: Bool = true) throws {
+         withLabels: Bool = true, clockFraction: Double = 0) throws {
         self.base = base
         paths = try RecordingPaths(base: base)
         let authority = try o6Authority(heartRate: heartRate)
@@ -38,7 +38,8 @@ struct O8Fixture {
         var contexts: [OwnerRecordingContext] = [], timelines: [CaptureTimeline] = []
         var labels: [[RecordingAttemptLabel]] = []
         for index in 0..<count {
-            let number = 10 + index, start = Double(10 + index * 40), raw = Double(100 + index * 100)
+            let number = 10 + index, start = Double(10 + index * 40) + clockFraction
+            let raw = Double(100 + index * 100) + clockFraction
             let stroke: RecordingDrill = index.isMultiple(of: 2) ? .forehandGroundstroke : .backhandGroundstroke
             let metadata = try RecordingMetadata(recordingID: o6ID(number),
                 clock: RecordingClock(domainID: o6ID(100_000 + number), monotonicAnchorSeconds: raw,
@@ -249,6 +250,67 @@ func o8ReplaceRawSamples(_ source: O8Fixture, index: Int = 0,
 }
 
 @Suite struct OwnerPracticeBundleTests {
+    @Test func legacyWholeSecondProjectionRemainsByteIdentical() throws {
+        try o6WithDirectory { base in
+            let source = try O8Fixture(o8Directory(base, "source"))
+            // Digest captured with the original v1 encoder and the fixed O8 inputs.
+            let bytes = try OwnerBundleEvidence.project(source.telemetry)
+            #expect(o6SHA(bytes) == "6a58be7be5feb532d9ce8459d410ea41df9203ff3c5f20ad1d4f0d47ffb0f32c")
+            let decoded = try OwnerPracticeTelemetry.decode(bytes)
+            #expect(try OwnerBundleEvidence.project(decoded) == bytes)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func fractionalSetClocksSurviveBundleReadback(excludeHeartRate: Bool) throws {
+        try o6WithDirectory { base in
+            let source = try O8Fixture(o8Directory(base, "source"), clockFraction: 0.35)
+            let before = try source.telemetry.encoded()
+            let (url, sent) = try source.write(heartRate: excludeHeartRate ? .excludedByOwner : .asRecorded)
+            let target = try o8Directory(base, "target")
+            let received = try o8Publish(url, to: target)
+            #expect(received == sent)
+            let checked = try OwnerPracticeReceiptStore(base: target).open(practiceID: o6Practice, revision: 1)
+            #expect(checked.sets.count == 2 && checked.sets == source.telemetry.sets)
+            #expect(checked.scope.includesHeartRate == !excludeHeartRate)
+            if excludeHeartRate {
+                #expect(checked.telemetry == nil && checked.heartRate == .excluded)
+                let wire = try o8Wire(Data(contentsOf: url))
+                #expect(!wire.components.values.contains(where: { o8HasHR($0) }))
+            } else {
+                let original = try #require(checked.telemetry)
+                #expect(try original.encoded() == before)
+                #expect(original.sampleRecords.count == 2 && checked.heartRate == .included)
+            }
+            #expect(try source.telemetry.encoded() == before)
+        }
+    }
+
+    @Test func fractionalSetClocksSurviveEvidenceProjectionWithoutHeartRate() throws {
+        var original = try o6Telemetry()
+        _ = try o6Admit(10, start: 9.35, stop: 13.8, to: &original, rawAnchor: 200)
+        _ = try o6Admit(11, start: 24.35, stop: 28.8, to: &original, rawAnchor: 200)
+        try o6Append([o6Sample(300, end: 10, arrival: 11)], to: &original)
+        try original.recordEvent(.init(id: o6ID(301), at: o6Instant(12.35), reason: .userEntered, count: 2))
+        try original.recordObservation(o6Observation(304, kind: .baseline, start: 1.35, end: 2.8, closure: .setStarted))
+        let kept = try [OwnerTelemetryEvent(id: o6ID(302), at: o6Instant(16.35), reason: .clockDiscontinuity),
+                        OwnerTelemetryEvent(id: o6ID(303), at: o6Instant(27.35), reason: .interrupted),
+                        OwnerTelemetryEvent(id: o6ID(305), at: o6Instant(29.35), reason: .durationLimit)]
+        for event in kept { try original.recordEvent(event) }
+        try original.finalize(status: .ended, at: o6Instant(30.35), absenceReasons: [])
+        let before = try original.encoded()
+        let bytes = try OwnerBundleEvidence.project(original)
+        let checked = try OwnerPracticeTelemetry.decode(bytes)
+        #expect(checked.sets == original.sets)
+        #expect(checked.finalization?.endedAt == original.finalization?.endedAt)
+        #expect(checked.events == kept)
+        #expect(checked.exclusionCounts == [.clockDiscontinuity: 1, .interrupted: 1, .durationLimit: 1])
+        #expect(checked.sampleRecords.isEmpty && checked.observations.isEmpty)
+        #expect(checked.finalization?.sampleCount == 0 && checked.finalization?.eventCount == 4)
+        #expect(try OwnerBundleEvidence.project(checked) == bytes)
+        #expect(try original.encoded() == before)
+    }
+
     @Test(arguments: [true, false])
     func realTwoStrokeRoundTripPreservesEveryJoinAndHistoricalRetirement(heartRate: Bool) throws {
         try o6WithDirectory { base in

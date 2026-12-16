@@ -44,7 +44,7 @@ import Testing
             let exported = try #require(f.library.exportURL)
             let external = f.root.appendingPathComponent("independent-export.pslpractice")
             try FileManager.default.copyItem(at: exported, to: external)
-            let externalBytes = try Data(contentsOf: external), unrelated = try f.unrelatedBytes()
+            let externalBytes = try Data(contentsOf: external), unrelated = try await f.unrelatedBytes()
             try await f.withdraw()
             #expect(f.setup.channel?.authority?.isCollectionAllowed == false)
             await f.library.deletePractice(f.practiceID).value
@@ -52,7 +52,7 @@ import Testing
             #expect(!FileManager.default.fileExists(atPath: exported.path))
             let remainingExternal = try Data(contentsOf: external)
             #expect(remainingExternal == externalBytes)
-            let remainingUnrelated = try f.unrelatedBytes()
+            let remainingUnrelated = try await f.unrelatedBytes()
             #expect(remainingUnrelated == unrelated)
             let observed = try f.status()
             let status = try #require(observed)
@@ -153,9 +153,10 @@ import Testing
             #expect(afterRemote.isEmpty)
             let repeated = try f.remote.delete(command)
             #expect(repeated == ack)
-            f.connection.receiveUserInfo(["kind": "PSLOwnerPracticeDeleteAck1", "payload": try ack.encoded()])
+            let ackKind = command.schemaVersion == 2 ? "PSLOwnerPracticeDeleteAck2" : "PSLOwnerPracticeDeleteAck1"
+            f.connection.receiveUserInfo(["kind": ackKind, "payload": try ack.encoded()])
             try await o9pEventually { (try? f.status()?.peerComplete) == true }
-            f.connection.receiveUserInfo(["kind": "PSLOwnerPracticeDeleteAck1", "payload": try ack.encoded()])
+            f.connection.receiveUserInfo(["kind": ackKind, "payload": try ack.encoded()])
             try await f.drainConnection()
             let finalCommand = try f.status()?.command
             let finalMatches = try finalCommand == command && f.status()?.peerComplete == true
@@ -239,15 +240,22 @@ import Testing
         }
         #expect(drained, "Counted deletion/receipt handlers must finish before observation")
     }
-    func restart() async {
+    func restart(beforeLoad: ((RecordingConnectivity) -> Void)? = nil) async {
         await setup.closeForTesting()
         connection = Self.makeConnection(paths, link: link, remote: remote)
         library = RecordingLibraryModel(paths: paths, activateConnectivity: false, injectedConnectivity: connection)
+        beforeLoad?(connection)
         await setup.load()
     }
-    func unrelatedBytes() throws -> Data {
+    func unrelatedBytes() async throws -> Data {
+        // Receipt verification acquires an exclusive telemetry lease. Use the
+        // app's existing serial reader alongside outstanding onChange refreshes.
         let other = try #require(unrelated)
-        return try OwnerPracticeReceiptStore(base: phone).open(practiceID: other.telemetry.header.practiceID, revision: 1).receipt.encoded()
+        let entry = try #require(other.contexts.first)
+        let verified = try await library.repository?.ownerPractice(entry.recordingID)
+        let snapshot = try #require(verified)
+        try #require(snapshot.receipt.practiceID == other.telemetry.header.practiceID && snapshot.receipt.revision == 1)
+        return try snapshot.receipt.encoded()
     }
     func assertGone() throws {
         let snapshots = try OwnerPracticeTransferInventory.snapshots(base: phone)
@@ -271,8 +279,10 @@ private nonisolated final class O9PhoneRemote: @unchecked Sendable {
     private let queue = DispatchQueue(label: "PadelStrokeLab.tests.o9-peer")
     private let base: URL
     private var channel: PracticeSetupChannel?
+    private let deletionConnection: RecordingConnectivity
     init(base: URL, authority: OwnerPracticeIdentity) throws {
         self.base = base
+        deletionConnection = RecordingConnectivity(paths: try RecordingPaths(base: base), backgroundStateProvider: nil, backgroundTimeout: 2)
         channel = try PracticeSetupChannel(base: base, localInstallationEpoch: authority.watchInstallationEpoch, device: .watch, intent: .createNew)
     }
     func enroll(_ value: OwnerAuthorityMutation) throws -> OwnerAuthorityTransition { try queue.sync { try channel!.sequence(value) } }
@@ -291,7 +301,12 @@ private nonisolated final class O9PhoneRemote: @unchecked Sendable {
         return try channel!.sequence(.withdraw(from: owner, decisionID: UUID(), confirmedAtUnixSeconds: 1_800_000_100))
     } }
     func delete(_ command: OwnerPracticeDeletionCommand) throws -> OwnerPracticeDeletionAcknowledgment { try queue.sync {
-        try OwnerPracticeDeletion.perform(command: command, base: base, device: .watch, channel: #require(channel))
+        let current = try #require(channel)
+        if command.schemaVersion == 2 {
+            return try OwnerPracticeDeletion.performWholePractice(command: command, base: base, device: .watch,
+                channel: current, connectivity: deletionConnection)
+        }
+        return try OwnerPracticeDeletion.perform(command: command, base: base, device: .watch, channel: current)
     } }
     func close() { queue.sync { channel = nil } }
 }
@@ -430,3 +445,213 @@ private nonisolated enum O9PhoneFailure: Error { case injected, timeout }
 }
 private nonisolated enum O9AppFixtureFailure: Error { case invariant, timeout }
 
+
+// Step 2 app activation: actual library, serialized setup owner and WC handlers.
+// Native producer/admission readiness remains a separate gate; no fake drain.
+@Suite(.serialized) @MainActor struct WholePracticeAppActivationPhoneTests {
+    @Test func appOriginUsesCompleteV2InventoryAndSameOwnerAcknowledgment() async throws {
+        try await o9pFixture { f in
+            let binding = try a1pBinding(f), store = try VideoMotionStore(base: f.phone)
+            _ = try store.create(binding, authority: f.authority); store.close()
+            await f.library.deletePractice(f.practiceID).value
+            let loaded = try f.status(), local = try #require(loaded)
+            #expect(local.command.schemaVersion == 2 && local.localComplete && !local.peerComplete)
+            #expect(Set(local.effectiveRecordingIDs) == Set(f.receipts[0].recordingIDs + [binding.recordingID]))
+            #expect(local.command.recordingIDs == local.effectiveRecordingIDs)
+            let callback = f.connection.onPracticeDeletionAcknowledgment
+            #expect(callback != nil, "Typed ACK owner must be registered before activation/resume")
+            let extra = UUID(), ack = try OwnerPracticeDeletionAcknowledgment(command: local.command,
+                device: .watch, additionalRecordingIDs: [extra])
+            f.connection.receiveUserInfo(["kind": "PSLOwnerPracticeDeleteAck2", "payload": try ack.encoded()])
+            try await f.drainConnection()
+            let completed = try f.status()
+            #expect(completed?.localComplete == true && completed?.peerComplete == true)
+            #expect(completed?.effectiveRecordingIDs == ack.effectiveRecordingIDs)
+            f.setup.beforePracticeDeletion = { Issue.record("Completed replay must not reenter removal") }
+            await f.library.deletePractice(f.practiceID).value
+            #expect(f.library.practiceDeletionMessage?.contains("iPhone and Watch") == true)
+            #expect(FileManager.default.fileExists(atPath: a1pTombstone(f.paths, extra).path))
+            #expect(f.library.exportURL == nil)
+            #expect(!f.library.recordings.contains { ack.effectiveRecordingIDs.contains($0.id) })
+            try f.assertGone()
+        }
+    }
+
+    @Test func ackAddsScopedArchiveIDsAndRestartUsesPersistedAcknowledgment() async throws {
+        try await o9pFixture { f in
+            await f.library.deletePractice(f.practiceID).value
+            let loaded = try f.status(), local = try #require(loaded)
+            #expect(local.command.schemaVersion == 2)
+            let added = try O9HistoricalSource(base: f.root.appendingPathComponent("ack-extra"),
+                authority: f.authority, practiceID: f.practiceID, samples: false)
+            let bundle = try added.write(heartRate: .excludedByOwner).0
+            let retained = f.paths.inboxRoot.appendingPathComponent(UUID().uuidString + ".pslpractice")
+            try FileManager.default.copyItem(at: bundle, to: retained)
+            for context in added.contexts {
+                try FileManager.default.copyItem(at: added.paths.rawRoot.appendingPathComponent(context.recordingID.uuidString),
+                    to: f.paths.rawRoot.appendingPathComponent(context.recordingID.uuidString))
+                try FileManager.default.copyItem(at: added.paths.notesRoot.appendingPathComponent(context.recordingID.uuidString),
+                    to: f.paths.notesRoot.appendingPathComponent(context.recordingID.uuidString))
+            }
+            let extras = added.contexts.map(\.recordingID), selectedExtra = try #require(extras.first)
+            await f.library.refresh(); await f.library.open(selectedExtra)
+            #expect(extras.allSatisfy { id in f.library.recordings.contains { $0.id == id } })
+            #expect(f.library.selected?.id == selectedExtra)
+            let ack = try OwnerPracticeDeletionAcknowledgment(command: local.command, device: .watch, additionalRecordingIDs: extras)
+            let bytes = try ack.encoded(), unchanged = try await f.unrelatedBytes()
+            f.setup.practiceDeletionFault = { if $0 == .intentPersisted { throw O9PhoneFailure.injected } }
+            f.connection.receiveUserInfo(["kind": "PSLOwnerPracticeDeleteAck2", "payload": bytes])
+            try await f.drainConnection()
+            let interrupted = try f.status()
+            #expect(interrupted?.peerAcknowledgmentBytes == bytes && interrupted?.peerComplete == false)
+            #expect(interrupted?.effectiveRecordingIDs == ack.effectiveRecordingIDs)
+            #expect(FileManager.default.fileExists(atPath: retained.path))
+            for id in extras { #expect(!FileManager.default.fileExists(atPath: a1pTombstone(f.paths, id).path)) }
+            let resume = O9PAsyncBarrier()
+            defer { Task { await resume.release() } }
+            await f.restart(beforeLoad: { connection in
+                guard let original = connection.onPracticeDeletionAcknowledgment else { return }
+                connection.onPracticeDeletionAcknowledgment = { value in
+                    await resume.hold(); try await original(value)
+                }
+            })
+            #expect(f.connection.onPracticeDeletionAcknowledgment != nil)
+            try await o9pEventually { await resume.entered }
+            // Startup has dispatched the exact persisted ACK, but its real app
+            // callback is held so the fresh library can hold a real extra selection.
+            await f.library.refresh(); await f.library.open(selectedExtra)
+            #expect(extras.allSatisfy { id in f.library.recordings.contains { $0.id == id } })
+            #expect(f.library.selected?.id == selectedExtra)
+            await resume.release(); try await f.drainConnection()
+            let completed = try f.status()
+            #expect(completed?.peerComplete == true && completed?.effectiveRecordingIDs == ack.effectiveRecordingIDs)
+            #expect(completed?.peerAcknowledgmentBytes == bytes)
+            #expect(!f.library.recordings.contains { extras.contains($0.id) })
+            #expect(f.library.selected == nil && f.library.selectedPractice == nil)
+            #expect(!FileManager.default.fileExists(atPath: retained.path))
+            for id in extras { #expect(FileManager.default.fileExists(atPath: a1pTombstone(f.paths, id).path)) }
+            let after = try await f.unrelatedBytes(); #expect(after == unchanged)
+            #expect(f.link.commands.isEmpty, "Persisted ACK resume cannot resend the obsolete command")
+        }
+    }
+
+    @Test(arguments: ["owner", "phone", "watch"])
+    func onlyV2DefinitiveForeignTokenRetiresWithoutFencingValidPhonePractice(change: String) async throws {
+        try await o9pFixture { f in
+            let foreign = try OwnerPracticeIdentity.enrolled(ownerID: change == "owner" ? UUID() : f.authority.ownerID,
+                phoneInstallationEpoch: change == "phone" ? UUID() : f.authority.phoneInstallationEpoch,
+                watchInstallationEpoch: change == "watch" ? UUID() : f.authority.watchInstallationEpoch,
+                attestsWatchAccountOwner: true, acceptsMotionStudy: true, includesHeartRate: true,
+                decisionID: UUID(), confirmedAtUnixSeconds: 1_800_000_000, policyDigest: OwnerPracticePolicy.digest)
+            let command = try OwnerPracticeDeletionCommand.wholePractice(operationID: UUID(), authority: foreign,
+                practiceID: f.practiceID, recordingIDs: f.receipts[0].recordingIDs, requester: .watch)
+            f.connection.receiveUserInfo(["kind": "PSLOwnerPracticeDelete2", "payload": try command.encoded()])
+            try await f.drainConnection()
+            let status = try f.status(); #expect(status == nil)
+            try f.connection.requireRecordingNotDeleted(UUID())
+            #expect(f.connection.practiceDeletionIngress.allows(f.authority, practiceID: f.practiceID))
+            let (url, receipt) = try f.source.write(revision: 3)
+            let received = try await f.receive(url, receipt)
+            #expect(received == receipt, "Foreign preflight must precede permanent app publication fences")
+        }
+    }
+
+    @Test func retainedLegacyOriginRetriesExplicitV1WithoutSilentUpgrade() async throws {
+        try await o9pFixture { f in
+            let command = try OwnerPracticeDeletionCommand(operationID: UUID(), authority: f.authority,
+                practiceID: f.practiceID, recordingIDs: f.receipts[0].recordingIDs, revisions: f.receipts, requester: .phone)
+            let trace = O9PDeletionTrace()
+            f.setup.practiceDeletionFault = { trace.record($0) }
+            let initial: OwnerPracticeDeletionAcknowledgment
+            do { initial = try await f.setup.deletePractice(f.practiceID, command: command) }
+            catch {
+                Issue.record("Explicit v1 failed at \(trace.summary) with \(String(reflecting: error))")
+                throw error
+            }
+            let bytes = try initial.command.encoded()
+            await f.restart(); await f.library.deletePractice(f.practiceID).value
+            let loaded = try f.status(), status = try #require(loaded)
+            let retainedBytes = try status.command.encoded()
+            #expect(status.command.schemaVersion == 1 && retainedBytes == bytes)
+            #expect(status.localComplete && !status.peerComplete)
+            try f.assertGone()
+        }
+    }
+
+    @Test(arguments: ["video", "reservation", "writer", "receipt", "ingress", "legacy"])
+    func unassignedRowRequiresPositiveLegacyProofAtExportAndDelete(mode: String) async throws {
+        try await o9pFixture { f in
+            let source = try O9HistoricalSource(base: f.root.appendingPathComponent("late-practice"), authority: f.authority)
+            let id = source.contexts[0].recordingID
+            for (from, to) in [(source.paths.rawRoot, f.paths.rawRoot), (source.paths.notesRoot, f.paths.notesRoot)] {
+                try FileManager.default.copyItem(at: from.appendingPathComponent(id.uuidString),
+                    to: to.appendingPathComponent(id.uuidString))
+            }
+            let metadata = f.paths.rawRoot.appendingPathComponent(id.uuidString).appendingPathComponent("metadata.json")
+            let before = try Data(contentsOf: metadata)
+            var held: VideoMotionStore?, pending: OwnerPracticePreparedPublication?
+            defer { held?.close(); pending?.cancel() }
+            if ["video", "reservation", "writer"].contains(mode) {
+                let binding = try a1pBinding(f, recordingID: id)
+                let store = try VideoMotionStore(base: f.phone)
+                _ = try store.create(binding, authority: f.authority)
+                if mode == "writer" { held = store } else { store.close() }
+                if mode == "reservation" {
+                    try FileManager.default.removeItem(at: f.phone.appendingPathComponent(VideoMotionStore.directoryName)
+                        .appendingPathComponent(binding.sessionID.uuidString.lowercased()))
+                }
+            }
+            if mode == "receipt" {
+                pending = try OwnerPracticeBundle.prepareImport(from: source.write().0, destinationBase: f.phone)
+            }
+            if mode == "ingress" {
+                let command = try OwnerPracticeDeletionCommand.wholePractice(operationID: UUID(), authority: f.authority,
+                    practiceID: UUID(), recordingIDs: [], requester: .watch)
+                _ = try f.connection.beginWholePracticeDeletion(command, effectiveRecordingIDs: [])
+            }
+            await f.library.open(id)
+            try #require(f.library.selected?.id == id)
+            await f.library.prepareExport(id)
+            let legacy = mode == "legacy"
+            #expect((f.library.exportURL != nil) == legacy)
+            f.library.requestDeletion(id)
+            let removed = await f.library.confirmDeletion(id)
+            #expect(removed == legacy)
+            #expect(FileManager.default.fileExists(atPath: a1pTombstone(f.paths, id).path) == legacy)
+            if !legacy {
+                #expect(try Data(contentsOf: metadata) == before)
+                let names = try FileManager.default.contentsOfDirectory(atPath: f.paths.outboxRoot.path)
+                #expect(!names.contains { $0.hasSuffix(".pslrecording") })
+            }
+        }
+    }
+
+    @Test func busyRealVideoStorePreservesDataAndReleasesTransientRepositoryBracket() async throws {
+        try await o9pFixture { f in
+            let binding = try a1pBinding(f), store = try VideoMotionStore(base: f.phone)
+            defer { store.close() }
+            _ = try store.create(binding, authority: f.authority)
+            let before = try await f.unrelatedBytes()
+            await f.library.deletePractice(f.practiceID).value
+            let blocked = try f.status(); #expect(blocked == nil)
+            #expect(f.library.practiceDeletionMessage?.contains("incomplete") == true)
+            let retained = try store.read(binding); #expect(retained.binding == binding)
+            store.close()
+            await f.library.deletePractice(f.practiceID).value
+            let complete = try f.status(); #expect(complete?.localComplete == true)
+            let after = try await f.unrelatedBytes(); #expect(after == before)
+        }
+    }
+}
+
+@MainActor private func a1pBinding(_ f: O9PhoneFixture, recordingID: UUID = UUID()) throws -> VideoMotionBinding {
+    let draft = try PracticeSetupDraft(originInstallationEpoch: f.authority.phoneInstallationEpoch,
+        preparationID: UUID(), revision: 1, preferences: .init(currentRacketArm: .right, usualHand: .right,
+            intendedDrill: .otherUnclassified, captureMode: .videoMotionMixedReferenceV1))
+    return try VideoMotionBinding(sessionID: UUID(), recordingID: recordingID,
+        preparation: OwnerPreparation(authority: f.authority, practiceID: f.practiceID, draft: draft),
+        createdAtUnixSeconds: 1_800_000_000, appBuild: "app-activation-test")
+}
+private func a1pTombstone(_ paths: RecordingPaths, _ id: UUID) -> URL {
+    paths.notesRoot.appendingPathComponent(".transactions").appendingPathComponent(id.uuidString + ".deleted.json")
+}

@@ -197,6 +197,8 @@ extension PhoneVideoCaptureHardware {
     private(set) var lastError: String?
     private(set) var busy = false
     var isStopping: Bool { closuresInFlight > 0 }
+    // Reading the launch policy never requests permission or creates a capture session.
+    var isHardwareAvailable: Bool { hardware.isAvailable }
     var previewSession: AVCaptureSession? { hardware.previewSession }
     private let hardware: any PhoneVideoCaptureHardware
     private let idleTimer: any PhoneVideoIdleTimer
@@ -344,11 +346,14 @@ extension PhoneVideoCaptureHardware {
     }
 }
 
-@MainActor private final class NativePhoneVideoHardware: PhoneVideoCaptureHardware {
-    private let worker = NativePhoneVideoPipeline()
+@MainActor final class NativePhoneVideoHardware: PhoneVideoCaptureHardware {
+    private var worker: NativePhoneVideoPipeline?
+    #if DEBUG && targetEnvironment(simulator)
+    var hasPipeline: Bool { worker != nil }
+    #endif
     func makeWriter(base: URL, binding: VideoMotionBinding, authority: OwnerPracticeIdentity,
                     configuration: VideoMotionMediaConfiguration, generation: UUID) async throws -> PhoneVideoWriter {
-        guard isAvailable else { throw PhoneVideoCaptureError.unavailable }
+        guard isAvailable, let worker else { throw PhoneVideoCaptureError.unavailable }
         return try await worker.perform {
             try PhoneVideoWriter(base: base, binding: binding, authority: authority,
                                  configuration: configuration, generation: generation, queue: $0.queue)
@@ -356,7 +361,7 @@ extension PhoneVideoCaptureHardware {
     }
     private var runID: UUID?
     let isAvailable: Bool
-    var previewSession: AVCaptureSession? { isAvailable ? worker.session : nil }
+    var previewSession: AVCaptureSession? { worker?.session }
     var onInterruption: (@MainActor @Sendable (String) -> Void)?
     var onAcquisition: (@MainActor @Sendable (PhoneVideoCaptureSnapshot) -> Void)?
     var onStopped: (@MainActor @Sendable (PhoneVideoStopReason) -> Void)?
@@ -369,6 +374,14 @@ extension PhoneVideoCaptureHardware {
         #endif
         isAvailable = PhoneVideoCaptureHardwarePolicy.allowsCamera(arguments: ProcessInfo.processInfo.arguments,
             environment: ProcessInfo.processInfo.environment, isSimulator: simulated)
+    }
+
+    // Only an explicit preview can allocate an AVCaptureSession. Keep the same
+    // serial queue for capture, writer callbacks and subsequent previews.
+    private func pipelineForPreview() throws -> NativePhoneVideoPipeline {
+        guard isAvailable else { throw PhoneVideoCaptureError.unavailable }
+        if let worker { return worker }
+        let worker = NativePhoneVideoPipeline()
         worker.setEventHandler { [weak self] event in
             // At most the first-both-streams and terminal events cross to the UI.
             Task { @MainActor [weak self] in
@@ -380,8 +393,10 @@ extension PhoneVideoCaptureHardware {
                 }
             }
         }
+        self.worker = worker
+        return worker
     }
-    deinit { worker.shutdown() }
+    isolated deinit { worker?.shutdown() }
     func authorizationStatus(for mediaType: AVMediaType) -> AVAuthorizationStatus {
         isAvailable ? AVCaptureDevice.authorizationStatus(for: mediaType) : .denied
     }
@@ -390,20 +405,25 @@ extension PhoneVideoCaptureHardware {
         return await AVCaptureDevice.requestAccess(for: mediaType)
     }
     func startPreview() async throws -> PhoneVideoFormat {
-        guard isAvailable else { throw PhoneVideoCaptureError.unavailable }
+        let worker = try pipelineForPreview()
         let runID = UUID(); self.runID = runID
         return try await worker.perform { try $0.preparePreview(runID: runID) }
     }
     func startCapture(generation: UUID, maximumDuration: Double,
                       sampleSink: @escaping @Sendable (PhoneVideoSample) -> Void) async throws {
-        guard isAvailable else { throw PhoneVideoCaptureError.unavailable }
+        guard isAvailable, let worker else { throw PhoneVideoCaptureError.unavailable }
         runID = generation
         try await worker.perform { try $0.begin(generation: generation, duration: maximumDuration, sink: sampleSink) }
     }
     func snapshot() async -> PhoneVideoCaptureSnapshot {
-        (try? await worker.perform { $0.gate?.snapshot ?? $0.lastSnapshot }) ?? .init()
+        guard let worker else { return .init() }
+        return (try? await worker.perform { $0.gate?.snapshot ?? $0.lastSnapshot }) ?? .init()
     }
-    func stop() async { runID = nil; _ = try? await worker.perform { $0.stop() } }
+    func stop() async {
+        runID = nil
+        guard let worker else { return }
+        _ = try? await worker.perform { $0.stop() }
+    }
 }
 
 nonisolated private enum PhoneVideoNativeEvent: Sendable {

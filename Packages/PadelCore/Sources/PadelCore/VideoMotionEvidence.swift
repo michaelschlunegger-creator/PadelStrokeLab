@@ -114,7 +114,92 @@ public struct VideoMotionEvidence: Codable, Equatable, Sendable {
         schemaVersion = 1; self.scope = scope; facts = []; try validate()
     }
     private init(scope: VideoMotionTransportScope, facts: [VideoMotionEvidenceFact]) throws {
-        schemaVersion = 1; self.scope = scope; self.facts = facts; try validate()
+        schemaVersion = facts.contains(where: { if case .clockMapping = $0 { true } else { false } }) ? 2 : 1
+        self.scope = scope; self.facts = facts; try validate()
+    }
+
+    // Local evidence only. The Watch retains the accepted mapping and its
+    // original control/receipt. Both can refer to the same observations.
+    // Session readers still see complete immutable facts in original order.
+    private enum CodingKeys: String, CodingKey { case schemaVersion, scope, facts }
+    private enum StoredFact: Codable {
+        case original(VideoMotionEvidenceFact)
+        case mapping(id: UUID, count: Int)
+        case mappedControl(id: UUID, count: Int, operationID: UUID, sequence: Int,
+                           receipt: VideoMotionControlReceipt, observer: VideoMotionDevice)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(schemaVersion, forKey: .schemaVersion)
+        try container.encode(scope, forKey: .scope)
+        guard schemaVersion == 2 else {
+            // Historical bytes also form the predecessor hash of later sessions.
+            try container.encode(facts, forKey: .facts)
+            return
+        }
+        var items = container.nestedUnkeyedContainer(forKey: .facts)
+        var exchanges: [VideoMotionClockExchange] = []
+        for fact in facts {
+            let stored: StoredFact
+            switch fact {
+            case .clockExchange(let exchange):
+                exchanges.append(exchange)
+                stored = .original(fact)
+            case .clockMapping(let mapping) where exchanges.starts(with: mapping.exchanges):
+                stored = .mapping(id: mapping.id, count: mapping.exchanges.count)
+            case let .control(control, receipt, observer):
+                if case .clockMapping(let mapping) = control.message, exchanges.starts(with: mapping.exchanges) {
+                    // validate() checks sender, scope, receipt ID and the exact
+                    // original envelope digest before this compact encoding.
+                    stored = .mappedControl(id: mapping.id, count: mapping.exchanges.count,
+                        operationID: control.operationID, sequence: control.sequence, receipt: receipt, observer: observer)
+                } else { stored = .original(fact) }
+            default: stored = .original(fact)
+            }
+            try items.encode(stored)
+        }
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try container.decode(Int.self, forKey: .schemaVersion)
+        scope = try container.decode(VideoMotionTransportScope.self, forKey: .scope)
+        guard schemaVersion == 1 || schemaVersion == 2 else { throw VideoMotionError.integrity }
+        var items = try container.nestedUnkeyedContainer(forKey: .facts)
+        var expanded: [VideoMotionEvidenceFact] = [], exchanges: [VideoMotionClockExchange] = []
+        func mapping(_ id: UUID, _ count: Int) throws -> VideoMotionClockMapping {
+            guard count > 0, count <= VideoMotionClockMapping.maximumExchanges, count <= exchanges.count else {
+                throw VideoMotionError.integrity
+            }
+            return try VideoMotionClockMapping(id: id, exchanges: Array(exchanges.prefix(count)))
+        }
+        while !items.isAtEnd {
+            guard expanded.count < Self.maximumFacts else { throw VideoMotionError.capacity }
+            if schemaVersion == 1 {
+                expanded.append(try items.decode(VideoMotionEvidenceFact.self))
+                continue
+            }
+            switch try items.decode(StoredFact.self) {
+            case .original(let fact):
+                if case .clockExchange(let exchange) = fact {
+                    guard exchanges.count < VideoMotionClockMapping.maximumExchanges else { throw VideoMotionError.capacity }
+                    exchanges.append(exchange)
+                }
+                expanded.append(fact)
+            case .mapping(let id, let count):
+                expanded.append(.clockMapping(try mapping(id, count)))
+            case let .mappedControl(id, count, operationID, sequence, receipt, observer):
+                let control = try VideoMotionControlEnvelope(operationID: operationID, binding: scope.binding,
+                    armGeneration: scope.armGeneration, phoneEpoch: scope.phoneEpoch, watchEpoch: scope.watchEpoch,
+                    sender: .phone, sequence: sequence, message: .clockMapping(mapping(id, count)))
+                expanded.append(.control(control, receipt, observer: observer))
+            }
+        }
+        facts = expanded
+        // Revalidate reconstructed control digests, receipt identity, scope,
+        // observations, phase transitions and ordering before exposing facts.
+        try validate()
     }
     public func appending(_ fact: VideoMotionEvidenceFact) throws -> Self {
         try validate()
@@ -141,14 +226,28 @@ public struct VideoMotionEvidence: Codable, Equatable, Sendable {
     }
     func validate() throws {
         try scope.validate()
-        guard schemaVersion == 1, facts.count <= Self.maximumFacts else { throw VideoMotionError.capacity }
+        guard schemaVersion == 1 || schemaVersion == 2, facts.count <= Self.maximumFacts else { throw VideoMotionError.capacity }
+        if schemaVersion == 2 {
+            guard facts.contains(where: { if case .clockMapping = $0 { true } else { false } }) else {
+                throw VideoMotionError.integrity
+            }
+        }
         var keys = Set<String>(), phases: [VideoMotionDevice: VideoMotionPhase] = [:]
         var times: [VideoMotionDevice: Double] = [:], sequences: [String: Int] = [:]
         var exchanges: [VideoMotionClockExchange] = [], mapping: VideoMotionClockMapping?
+        var mappingsByID: [UUID: VideoMotionClockMapping] = [:]
+        func checkMappingIdentity(_ value: VideoMotionClockMapping) throws {
+            // V2 independently reconstructs mapping and control references.
+            // A valid but shorter prefix must not change the meaning of an
+            // already observed ID, regardless of which reference came first.
+            guard schemaVersion == 2 else { return }
+            if let original = mappingsByID[value.id], original != value { throw VideoMotionError.integrity }
+            mappingsByID[value.id] = value
+        }
         var bridges: [VideoMotionClockBridge] = []
         var phoneStart: VideoMotionPhoneStart?, motionReady: VideoMotionMotionReady?
         var countdown = Set<VideoMotionDevice>(), went = Set<VideoMotionDevice>(), finalized = Set<VideoMotionDevice>()
-        for fact in facts {
+        for (index, fact) in facts.enumerated() {
             guard keys.insert(fact.key).inserted else { throw VideoMotionError.conflict }
             switch fact {
             case let .control(control, receipt, observer):
@@ -159,7 +258,11 @@ public struct VideoMotionEvidence: Codable, Equatable, Sendable {
                 if case .start = control.message, phases[observer] == .terminal { throw VideoMotionError.retired }
                 let sequenceKey = observer.rawValue + ":" + control.sender.rawValue
                 guard control.sequence > (sequences[sequenceKey] ?? 0) else { throw VideoMotionError.conflict }
-                try Self.advance(observer, phase: receipt.phase, at: receipt.acceptedAt, phases: &phases, times: &times)
+                let motionAfterLostStart = observer == .phone && receipt.phase == .capturing &&
+                    (phases[.phone] ?? .armed) == .armed && phases[.watch] == .capturing &&
+                    Self.matchesWatchCapture(control, receipt: receipt, phoneStart: phoneStart, earlier: facts[..<index])
+                try Self.advance(observer, phase: receipt.phase, at: receipt.acceptedAt, phases: &phases,
+                                 times: &times, motionAfterLostStart: motionAfterLostStart)
                 sequences[sequenceKey] = control.sequence
                 switch control.message {
                 case .phoneStarted(let value):
@@ -168,6 +271,7 @@ public struct VideoMotionEvidence: Codable, Equatable, Sendable {
                 case .motionReady(let value):
                     guard motionReady == nil || motionReady == value else { throw VideoMotionError.conflict }; motionReady = value
                     if let bridge = value.clockBridge { try retainBridge(bridge, in: &bridges) }
+                case .clockMapping(let value): try checkMappingIdentity(value)
                 case .finalized: finalized.insert(control.sender)
                 default: break
                 }
@@ -183,6 +287,7 @@ public struct VideoMotionEvidence: Codable, Equatable, Sendable {
                 exchanges.append(value)
             case .clockMapping(let value):
                 try value.validate()
+                try checkMappingIdentity(value)
                 guard value.phoneEpoch == scope.phoneEpoch, value.watchEpoch == scope.watchEpoch,
                       value.exchanges.allSatisfy({ exchanges.contains($0) }),
                       mapping.map({ value.exchanges.starts(with: $0.exchanges) }) ?? true else { throw VideoMotionError.integrity }
@@ -254,13 +359,43 @@ public struct VideoMotionEvidence: Codable, Equatable, Sendable {
         guard offsetLower <= offsetUpper, VideoMotionTime.valid(lower), VideoMotionTime.valid(upper) else { return nil }
         return lower...upper
     }
+    // The phone may have received Start even if its reply never reached the Watch.
+    // Check only the already-validated prefix. A later receipt can attest to its
+    // own command, never to a missing receipt or to countdown eligibility.
+    private static func matchesWatchCapture(_ control: VideoMotionControlEnvelope, receipt: VideoMotionControlReceipt,
+                                            phoneStart: VideoMotionPhoneStart?, earlier: ArraySlice<VideoMotionEvidenceFact>) -> Bool {
+        guard control.sender == .watch, case .motionReady(let ready) = control.message,
+              ready.clockBridge != nil, let phoneStart, phoneStart.clockBridge != nil else { return false }
+        var started = false, confirmed = false, matched = false
+        for case let .control(command, accepted, observer) in earlier {
+            switch command.message {
+            case .start:
+                guard !started, observer == .watch, accepted.phase == .starting else { return false }
+                started = true
+            case .phoneStarted(let proof):
+                guard started, !confirmed, observer == .watch, accepted.phase == .starting,
+                      proof == phoneStart else { return false }
+                confirmed = true
+            case .motionReady:
+                guard confirmed, !matched, observer == .watch, accepted.phase == .capturing,
+                      command == control, accepted.messageDigest == receipt.messageDigest else { return false }
+                matched = true
+            case .cancel, .stop, .finalized: return false
+            case .heartbeat, .clockMapping: break
+            }
+        }
+        return matched
+    }
     private static func advance(_ device: VideoMotionDevice, phase: VideoMotionPhase, at time: Double,
-                                phases: inout [VideoMotionDevice: VideoMotionPhase], times: inout [VideoMotionDevice: Double]) throws {
+                                phases: inout [VideoMotionDevice: VideoMotionPhase], times: inout [VideoMotionDevice: Double],
+                                motionAfterLostStart: Bool = false) throws {
         guard time >= (times[device] ?? 0) else { throw VideoMotionError.invalid("reordered device observations") }
         let old = phases[device] ?? .armed
         let allowed: Bool
         switch old {
-        case .armed: allowed = phase == .armed || phase == .starting || phase == .stopping || phase == .terminal
+        case .armed:
+            allowed = phase == .armed || phase == .starting || phase == .stopping || phase == .terminal ||
+                (device == .phone && phase == .capturing && motionAfterLostStart)
         case .starting: allowed = phase != .armed
         case .capturing: allowed = phase == .capturing || phase == .stopping || phase == .terminal
         case .stopping: allowed = phase == .stopping || phase == .terminal

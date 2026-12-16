@@ -41,7 +41,35 @@ nonisolated enum OwnerPracticeRecoveryReader {
             throw OwnerTelemetryError.integrity
         }
         // Establish the complete entry/practice budget before decoding or invoking any visitor.
-        let entries = try names(in: namespaceFD)
+        var entries = try names(in: namespaceFD)
+        var pins: [(name: String, fd: Int32, node: Node, bytes: Data)] = []
+        defer { pins.forEach { Darwin.close($0.fd) } }
+        func pin(_ name: String) throws -> Data {
+            let fd = openat(namespaceFD, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+            guard fd >= 0 else { throw OwnerTelemetryError.integrity }
+            do {
+                let identity = try node(fd)
+                guard identity.regular, (1...4096).contains(identity.size),
+                      try named(name, in: namespaceFD) == identity else { throw OwnerTelemetryError.integrity }
+                let bytes = try read(fd, size: Int(identity.size))
+                pins.append((name, fd, identity, bytes))
+                return bytes
+            } catch { Darwin.close(fd); throw error }
+        }
+        func verifyPins() throws {
+            for pin in pins {
+                try verifyBytes(pin.fd, bytes: pin.bytes)
+                guard try node(pin.fd) == pin.node,
+                      try named(pin.name, in: namespaceFD) == pin.node else { throw OwnerTelemetryError.integrity }
+            }
+        }
+        if let pending = entries.first(where: { $0.hasPrefix(".pending-") }) {
+            let bytes = try pin(pending)
+            let id = try OwnerTelemetryStore.verifiedRecoveryWitness(base: base, pending: pending, bytes: bytes)
+            guard try pin(".used-" + id.uuidString.lowercased()) == bytes else { throw OwnerTelemetryError.integrity }
+            entries.remove(pending)
+            try verifyPins()
+        }
         var practices: [String] = []
         for name in entries {
             let practice = name.hasPrefix(".used-") ? String(name.dropFirst(6)) : name
@@ -98,6 +126,7 @@ nonisolated enum OwnerPracticeRecoveryReader {
                   try named(OwnerTelemetryStore.directoryName, in: baseFD) == namespaceNode else {
                 throw OwnerTelemetryError.integrity
             }
+            try verifyPins()
             try visit(candidate)
         }
     }
@@ -151,7 +180,8 @@ nonisolated enum OwnerPracticeRecoveryReader {
             let name = withUnsafeBytes(of: entry.pointee.d_name) { String(bytes: $0.prefix(count), encoding: .utf8) }
             guard let name else { throw OwnerTelemetryError.integrity }
             if name == "." || name == ".." { continue }
-            guard result.count < 1024, result.insert(name).inserted else { throw OwnerTelemetryError.capacity }
+            // A single exact witness replacement may coexist with 512 pairs.
+            guard result.count < 1025, result.insert(name).inserted else { throw OwnerTelemetryError.capacity }
         }
     }
     private static func read(_ fd: Int32, size: Int) throws -> Data {

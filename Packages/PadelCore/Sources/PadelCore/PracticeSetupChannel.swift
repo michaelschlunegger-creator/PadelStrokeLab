@@ -234,7 +234,9 @@ var candidate = journal
 candidate.phonePractice = OwnerPhonePracticeLifecycle(practiceID: practiceID, preparationID: preparationID,
 ownerID: owner.ownerID, phoneEpoch: owner.phoneInstallationEpoch, watchEpoch: owner.watchInstallationEpoch, endRequestID: nil)
 guard normalCapacity(candidate, bytes: try encode(candidate).count, authority: owner) else { throw OwnerChannelError.capacity }
-try commit(candidate)
+let admission = try PracticeHistoryAdmission(base: files.base, practiceID: practiceID, capacity: OwnerChannelError.capacity)
+defer { admission.release() }
+try commit(candidate, admission: admission)
 }
 
 /// A local End survives an occupied authority intent without withdrawing consent or claiming a remote stop.
@@ -457,12 +459,25 @@ return
         } catch { isPoisoned = true; throw error }
     }
 
-    private func commit(_ candidate: OwnerChannelJournal) throws {
+    static func admissionPractices(_ root: Int32, owed: inout PracticeHistoryAdmission.Obligations) throws {
+        for name in ["journal.pending", "journal.json"] {
+            guard let bytes = try AnnotationFiles.read(name, directory: root, limit: maximumBytes) else {
+                guard name == "journal.pending" else { throw OwnerTelemetryError.integrity }
+                continue
+            }
+            let state: OwnerChannelJournal = try OwnerCanonical.decode(bytes, domain: "PSLOwnerChannel2", limit: maximumBytes)
+            if let practice = state.phonePractice {
+                _ = try derive(state)
+                owed.ids.insert(practice.practiceID)
+            }
+        }
+    }
+    private func commit(_ candidate: OwnerChannelJournal, admission: PracticeHistoryAdmission? = nil) throws {
         _ = try Self.derive(candidate)
 let bytes = try encode(candidate)
         guard bytes != expectedBytes else { return }
         do {
-            try files.replace(bytes, expected: expectedBytes.isEmpty ? nil : expectedBytes, fault: writeFault)
+            try files.replace(bytes, expected: expectedBytes.isEmpty ? nil : expectedBytes, admission: admission, fault: writeFault)
             journal = candidate; expectedBytes = bytes
         } catch { isPoisoned = true; throw error }
     }
@@ -604,7 +619,7 @@ private struct OwnerChannelView {
 
 /// Descriptor-relative, bounded, exclusive journal file. Uncommitted temporaries are preserved and block reopening.
 private final class OwnerJournalFiles {
-    private let base: URL
+    let base: URL
     private let baseFD: Int32
     private let rootFD: Int32
     private let lockFD: Int32
@@ -647,13 +662,15 @@ private final class OwnerJournalFiles {
         return result
     }
 
-    func replace(_ bytes: Data, expected: Data?, fault: ((OwnerChannelStage) throws -> Void)?) throws {
+    func replace(_ bytes: Data, expected: Data?, admission: PracticeHistoryAdmission? = nil,
+                 fault: ((OwnerChannelStage) throws -> Void)?) throws {
         guard try read(allowsMissing: expected == nil) == expected else { throw OwnerChannelError.integrity("journal changed before write") }
         let descriptor = openat(rootFD, "journal.pending", O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard descriptor >= 0 else { throw AnnotationFiles.error("create journal temporary") }
         defer { close(descriptor) }
         try AnnotationFiles.write(bytes, fd: descriptor)
         try AnnotationFiles.sync(descriptor)
+        try admission?.reserved()
         try fault?(.temporarySynced)
         try ownership()
         let (namedTemporary, _) = try AnnotationFiles.openFile("journal.pending", directory: rootFD)

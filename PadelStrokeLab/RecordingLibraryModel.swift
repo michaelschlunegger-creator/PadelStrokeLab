@@ -87,12 +87,18 @@ nonisolated enum PhoneRecordingError: LocalizedError {
 /// One exclusive owner for bounded file work. No sensor samples are retained in view state.
 actor RecordingLibraryRepository {
     let paths: RecordingPaths
-    init(paths: RecordingPaths) { self.paths = paths }
+    private let connectivity: RecordingConnectivity?
+    init(paths: RecordingPaths, connectivity: RecordingConnectivity? = nil) {
+        self.paths = paths
+        self.connectivity = connectivity
+    }
 
-    private var base: URL { paths.rawRoot.deletingLastPathComponent().deletingLastPathComponent() }
+    var base: URL { paths.rawRoot.deletingLastPathComponent().deletingLastPathComponent() }
+    var copyStorage: VideoMotionCopyStorage?
+    var reviewStorage: VideoMotionReviewStorage?
     private var deletingPractice: UUID?
     func beginPracticeDeletion(_ id: UUID) throws {
-        guard deletingPractice == nil else { throw OwnerPracticeBundleError.unavailable }
+        guard deletingPractice == nil, copyStorage == nil, reviewStorage == nil else { throw OwnerPracticeBundleError.unavailable }
         // This actor turn drains an active inspection. Later queued readers cannot reopen
         // the immutable revision's exclusive telemetry lease while cleanup owns it.
         deletingPractice = id
@@ -285,7 +291,7 @@ actor RecordingLibraryRepository {
         }
     }
 
-    private func readChunk(id: UUID, descriptor: RecordingChunkDescriptor, rawRoot: URL) throws -> Data {
+    func readChunk(id: UUID, descriptor: RecordingChunkDescriptor, rawRoot: URL) throws -> Data {
         let directory = open(rawRoot.appendingPathComponent(id.uuidString).path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard directory >= 0 else { throw RecordingError.io(operation: "open review directory", code: errno) }
         defer { close(directory) }
@@ -439,21 +445,22 @@ actor RecordingLibraryRepository {
     }
 
     func export(_ id: UUID) throws -> URL {
-        let current = try review(id, includeStatistics: false)
-        guard current.annotationWarning == nil, let timeline = current.timeline else {
-            throw PhoneRecordingError.invalid("A valid original timeline is required to export this recording.")
+        guard deletingPractice == nil else { throw OwnerPracticeBundleError.unavailable }
+        return try RecordingLocalCopies.withLegacyRecording(recordingID: id, paths: paths, connectivity: connectivity) {
+            let current = try review(id, includeStatistics: false)
+            guard current.annotationWarning == nil, let timeline = current.timeline else {
+                throw PhoneRecordingError.invalid("A valid original timeline is required to export this recording.")
+            }
+            let destination = paths.outboxRoot.appendingPathComponent("export-\(id.uuidString)-\(UUID().uuidString).pslrecording")
+            _ = try RecordingArchive.write(recordingID: id, rawRoot: paths.rawRoot, timeline: timeline,
+                                           destination: destination, labels: current.labels)
+            return destination
         }
-        let destination = paths.outboxRoot.appendingPathComponent("export-\(id.uuidString)-\(UUID().uuidString).pslrecording")
-        _ = try RecordingArchive.write(recordingID: id, rawRoot: paths.rawRoot, timeline: timeline,
-                                       destination: destination, labels: current.labels)
-        return destination
     }
 
     func deletePhoneCopy(_ id: UUID) throws {
-        guard try ownerPractice(id) == nil else {
-            throw PhoneRecordingError.invalid("This recording belongs to a complete practice. Whole-practice deletion is not available yet.")
-        }
-        try RecordingLocalCopies.deletePhoneCopy(recordingID: id, paths: paths)
+        guard deletingPractice == nil else { throw OwnerPracticeBundleError.unavailable }
+        try RecordingLocalCopies.deleteLegacyPhoneCopy(recordingID: id, paths: paths, connectivity: connectivity)
     }
 }
 
@@ -461,6 +468,7 @@ actor RecordingLibraryRepository {
 final class RecordingLibraryModel {
     #if DEBUG
     private(set) var isSyntheticUIReview = false
+    @ObservationIgnored private var syntheticReplay: Task<Void, any Error>?
     // Tests may hold a real completed review before the unchanged publication guards.
     var detailReviewDidComplete: (@MainActor @Sendable (UUID) async -> Void)?
     #endif
@@ -469,19 +477,30 @@ final class RecordingLibraryModel {
     private(set) var selectedPractice: OwnerPracticeReview?
     private(set) var practiceExportPreview: OwnerPracticeBundleSnapshot?
     private(set) var loading = false
-    private(set) var busy = false
+    let videoCopy = VideoMotionCopy()
+    let videoReview = VideoMotionReviewModel()
+    private var otherWork = false
+    private var deletionReserved = false
+    @ObservationIgnored private var deletionQueue: [CheckedContinuation<Void, Never>] = []
+    private(set) var busy: Bool {
+        get { otherWork || deletionReserved || videoCopy.phase != .idle || videoReview.reserved }
+        set { otherWork = newValue }
+    }
     var error: String?
     private(set) var transferMessage = "Waiting for a verified Watch recording."
     private(set) var exportURL: URL?
     private(set) var pendingDeletion: UUID?
     private(set) var practiceDeletionMessage: String?
-    private let repository: RecordingLibraryRepository?
+    let repository: RecordingLibraryRepository?
     private(set) var connectivity: RecordingConnectivity?
     private(set) var practiceSetup: PracticeSetupModel?
+    private(set) var videoMotion: PhoneVideoMotionCoordinator?
     private var generation = UUID()
     private var libraryGeneration = UUID()
     var ownerAnalysisAvailable: Bool { practiceSetup?.allowsOwnerAnalysis == true }
     private func invalidateOwnerAnalysis() {
+        videoReview.close()
+        videoCopy.cancel()
         exportURL = nil; practiceExportPreview = nil
         if let practice = selectedPractice {
             generation = UUID(); loading = false
@@ -491,13 +510,16 @@ final class RecordingLibraryModel {
         }
     }
 
-    init(paths: RecordingPaths? = nil, activateConnectivity: Bool = true, injectedConnectivity: RecordingConnectivity? = nil) {
+    init(paths: RecordingPaths? = nil, activateConnectivity: Bool = true, injectedConnectivity: RecordingConnectivity? = nil,
+         injectedVideoCapture: PhoneVideoCapture? = nil, videoMotionUptime: (() -> Double)? = nil,
+         automaticallyPollVideoMotion: Bool = true) {
         do {
             var supplied = paths
             var shouldConnect = activateConnectivity
             #if DEBUG
             if supplied == nil, let fixture = try OwnerPracticeReviewFixture.make(arguments: ProcessInfo.processInfo.arguments) {
-                supplied = fixture; shouldConnect = false
+                supplied = fixture.paths; shouldConnect = false
+                syntheticReplay = fixture.replay
                 isSyntheticUIReview = true; transferMessage = "SYNTHETIC UI REVIEW"
             } else if supplied == nil, ProcessInfo.processInfo.arguments.contains("--owner-setup-fixture=offline") {
                 let fixture = try RecordingPaths(base: FileManager.default.temporaryDirectory
@@ -524,27 +546,53 @@ final class RecordingLibraryModel {
             }
             #endif
             let resolved = try supplied ?? RecordingPaths()
+            if injectedVideoCapture != nil || videoMotionUptime != nil || !automaticallyPollVideoMotion {
+                guard injectedConnectivity != nil else { throw OwnerPracticeBundleError.unavailable }
+            }
             if let injectedConnectivity {
                 let base = resolved.rawRoot.deletingLastPathComponent().deletingLastPathComponent()
                 let temporary = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().path + "/"
                 guard paths != nil, !activateConnectivity, base.path.hasPrefix(temporary),
                       injectedConnectivity.isBound(to: resolved) else { throw OwnerPracticeBundleError.unavailable }
             }
-            repository = RecordingLibraryRepository(paths: resolved)
+            #if DEBUG && targetEnvironment(simulator)
+            let offlineReview = supplied != nil && paths == nil && !shouldConnect
+                && RecordingConnectivity.usesOfflineReviewPeer
+            let connection = injectedConnectivity ?? ((shouldConnect || offlineReview) ? RecordingConnectivity(paths: resolved) : nil)
+            #else
             let connection = injectedConnectivity ?? (shouldConnect ? RecordingConnectivity(paths: resolved) : nil)
+            #endif
+            repository = RecordingLibraryRepository(paths: resolved, connectivity: connection)
             let setup = PracticeSetupModel(base: resolved.rawRoot.deletingLastPathComponent().deletingLastPathComponent(),
                 connectivity: connection)
             practiceSetup = setup
+            let combined = PhoneVideoMotionCoordinator(
+                base: resolved.rawRoot.deletingLastPathComponent().deletingLastPathComponent(),
+                capture: injectedVideoCapture ?? PhoneVideoCapture(), connectivity: connection,
+                admission: { [weak setup] in
+                    guard let setup else { throw OwnerPracticeError.staleAuthority }
+                    return try await setup.videoMotionAdmission()
+                }, currentAuthority: { [weak setup] binding in
+                    guard let setup else { throw OwnerPracticeError.staleAuthority }
+                    return try await setup.videoMotionAuthority(for: binding)
+                }, uptime: videoMotionUptime ?? { ProcessInfo.processInfo.systemUptime },
+                automaticallyPoll: automaticallyPollVideoMotion)
+            videoMotion = combined
+            combined.onPreparationLockChanged = { [weak setup] locked in setup?.setVideoMotionPreparationLocked(locked) }
+            setup.onVideoMotionAuthorityChanged = { [weak combined] in combined?.ownerAuthorityChanged() }
             setup.onOwnerAnalysisInvalidated = { [weak self] in self?.invalidateOwnerAnalysis() }
+            setup.awaitReviewRelease = { [weak videoReview] in await videoReview?.waitForCleanup() }
             connection?.onOwnerPracticePublication = { [weak setup] prepared in
                 guard let setup else { throw OwnerPracticeBundleError.closed }
                 return try await setup.publishVerifiedPractice(scope: prepared.scope, preparedPublication: prepared)
             }
             connection?.onPracticeDeletion = { [weak self, weak setup] command in
                 guard let self, setup != nil else { throw OwnerPracticeBundleError.closed }
-                let acknowledgment = try await self.performPracticeDeletion(command.practiceID, command: command)
-                await self.practiceDeleted(acknowledgment)
-                return acknowledgment
+                return try await self.performPracticeDeletion(.incoming(command))
+            }
+            connection?.onPracticeDeletionAcknowledgment = { [weak self] ack in
+                guard let self else { throw OwnerPracticeBundleError.closed }
+                _ = try await self.performPracticeDeletion(.peer(ack))
             }
             if connection != nil {
                 guard let connection else { return }
@@ -565,6 +613,9 @@ final class RecordingLibraryModel {
         let request = UUID(); libraryGeneration = request; loading = true; error = nil
         defer { if libraryGeneration == request { loading = false } }
         do {
+            #if DEBUG
+            if isSyntheticUIReview { try await syntheticReplay?.value }
+            #endif
             await practiceSetup?.load()
             let owner = practiceSetup?.channel?.authority
             let values = try await repository.list(owner: owner)
@@ -577,6 +628,8 @@ final class RecordingLibraryModel {
 
     func open(_ id: UUID) async {
         guard let repository else { return }
+        videoReview.close()
+        videoCopy.leaveDetail()
         let request = UUID(); generation = request; loading = true; selected = nil; selectedPractice = nil; practiceExportPreview = nil; exportURL = nil; error = nil
         defer { if generation == request { loading = false } }
         do {
@@ -601,7 +654,26 @@ final class RecordingLibraryModel {
         }
     }
 
-    func closeDetail() { generation = UUID(); selected = nil; selectedPractice = nil; practiceExportPreview = nil; loading = false; exportURL = nil }
+    func closeDetail() {
+        videoReview.close()
+        videoCopy.leaveDetail()
+        generation = UUID(); selected = nil; selectedPractice = nil; practiceExportPreview = nil; loading = false; exportURL = nil
+    }
+
+    func openVideoReview(_ id: UUID) async {
+        guard !busy, selected?.id == id, let snapshot = selectedPractice?.snapshot,
+              let repository, let practiceSetup, ownerAnalysisAvailable else { return }
+        exportURL = nil; practiceExportPreview = nil; error = nil
+        await videoReview.open(recordingID: id, snapshot: snapshot, repository: repository, setup: practiceSetup)
+    }
+
+    func prepareVideoCopy(_ id: UUID, options: VideoMotionCopyOptions) async {
+        guard !busy, selected?.id == id, let snapshot = selectedPractice?.snapshot,
+              let repository, let practiceSetup, ownerAnalysisAvailable else { return }
+        exportURL = nil; practiceExportPreview = nil; error = nil
+        await videoCopy.prepare(recordingID: id, snapshot: snapshot, options: options,
+                                repository: repository, setup: practiceSetup)
+    }
 
     func save(_ draft: RecordingLabelDraft, recordingID: UUID) async -> Bool {
         guard let repository, !busy, selected?.id == recordingID else { return false }
@@ -670,6 +742,8 @@ final class RecordingLibraryModel {
     func requestDeletion(_ id: UUID) { guard !busy else { return }; pendingDeletion = id }
     @discardableResult func deletePractice(_ practiceID: UUID) -> Task<Void, Never> {
         practiceSetup?.fencePracticeDeletion(practiceID)
+        videoReview.close()
+        videoCopy.cancel(for: practiceID)
         generation = UUID(); libraryGeneration = UUID(); exportURL = nil; practiceExportPreview = nil
         selected = nil; selectedPractice = nil
         busy = true; practiceDeletionMessage = "Deleting this practice…"
@@ -677,33 +751,68 @@ final class RecordingLibraryModel {
             guard let self else { return }
             defer { busy = false }
             do {
-                let acknowledgment = try await performPracticeDeletion(practiceID)
-                practiceDeleted(acknowledgment)
+                _ = try await performPracticeDeletion(.local(practiceID))
+                connectivity?.resumePracticeDeletions()
             } catch {
                 practiceDeletionMessage = "Deletion incomplete. Retry to finish removing this practice."
                 self.error = error.localizedDescription
             }
         }
     }
-    private func performPracticeDeletion(_ id: UUID, command: OwnerPracticeDeletionCommand? = nil) async throws -> OwnerPracticeDeletionAcknowledgment {
-        guard let repository, let practiceSetup else { throw OwnerPracticeBundleError.unavailable }
-        practiceSetup.fencePracticeDeletion(id)
+    private func performPracticeDeletion(_ request: OwnerPracticeDeletionRequest) async throws -> OwnerPracticeDeletionAcknowledgment {
+        guard let repository, let practiceSetup, connectivity != nil else { throw OwnerPracticeBundleError.unavailable }
+        let id = request.practiceID
+        if case .local = request {
+            if let result = try await practiceSetup.completedLocalReplay(request) {
+                practiceDeleted(result.acknowledgment, reconciled: result.peerComplete)
+                return result.acknowledgment
+            }
+        } else {
+            try await practiceSetup.preflightDeletion(request)
+            practiceSetup.fencePracticeDeletion(id)
+        }
+        videoReview.close()
+        videoCopy.cancel(for: id)
+        // The Store lease is global. Reserve the next library operation for
+        // verified deletion callbacks, including those for a different practice.
+        // Only the matching practice above can interrupt the Files interaction.
+        if deletionReserved {
+            if case .local = request { throw OwnerPracticeBundleError.unavailable }
+            await withCheckedContinuation { deletionQueue.append($0) }
+        } else {
+            deletionReserved = true
+        }
+        defer {
+            if deletionQueue.isEmpty { deletionReserved = false }
+            else { deletionQueue.removeFirst().resume() }
+        }
+        await videoReview.waitForCleanup()
+        await videoCopy.waitForCleanup()
+        switch request {
+        case .local: break
+        case .incoming, .peer:
+            await videoCopy.drainForIncomingDeletion()
+        }
         try await repository.beginPracticeDeletion(id)
         do {
-            let acknowledgment = try await practiceSetup.deletePractice(id, command: command)
+            try await videoMotion?.drainForDeletion(practiceID: id)
+            let result = try await practiceSetup.executeDeletion(request)
             await repository.endPracticeDeletion(id)
-            return acknowledgment
+            practiceDeleted(result.acknowledgment, reconciled: result.peerComplete)
+            return result.acknowledgment
         } catch {
             await repository.endPracticeDeletion(id)
             throw error
         }
     }
-    private func practiceDeleted(_ acknowledgment: OwnerPracticeDeletionAcknowledgment) {
-        let ids = Set(acknowledgment.command.recordingIDs)
+    private func practiceDeleted(_ acknowledgment: OwnerPracticeDeletionAcknowledgment, reconciled: Bool) {
+        let ids = Set(acknowledgment.effectiveRecordingIDs)
         generation = UUID(); libraryGeneration = UUID(); exportURL = nil; practiceExportPreview = nil
         recordings.removeAll { ids.contains($0.id) }
         if let selected, ids.contains(selected.id) { closeDetail() }
-        practiceDeletionMessage = "Deleted on this iPhone. Watch cleanup pending."
+        if let pendingDeletion, ids.contains(pendingDeletion) { self.pendingDeletion = nil }
+        practiceDeletionMessage = reconciled ? "Practice deleted on iPhone and Watch." :
+            "Deleted on this iPhone. Watch cleanup pending."
     }
     func cancelDeletion() { pendingDeletion = nil }
     func confirmDeletion(_ id: UUID) async -> Bool {
@@ -769,10 +878,19 @@ enum RecordingMotionUIFixture {
 /// Every launch uses real codecs in a fresh synthetic namespace before default storage resolves.
 @MainActor private enum OwnerPracticeReviewFixture {
     static let recordingID = UUID(uuidString: "A6201022-0010-4000-8000-000000000001")!
-    static func make(arguments: [String]) throws -> RecordingPaths? {
-        guard let mode = ["included", "absent", "excluded", "legacy"].first(where: {
+    static func make(arguments: [String]) throws -> (paths: RecordingPaths, replay: Task<Void, any Error>?)? {
+        let reviewModes = ["included", "absent", "excluded", "legacy"]
+        #if targetEnvironment(simulator)
+        let modes = reviewModes + ["mixed", "replay"]
+        var movie: VideoMotionReviewFixture?
+        #else
+        let modes = reviewModes
+        #endif
+        guard let mode = modes.first(where: {
             arguments.contains("--owner-practice-review-fixture=" + $0)
         }) else { return nil }
+        let mixed = mode == "mixed" || mode == "replay"
+        let duration = mode == "replay" ? 5.0 : 2.0
         let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
             .appendingPathComponent("OwnerPracticeReview-" + UUID().uuidString)
         let phone = root.appendingPathComponent("phone"), base = root.appendingPathComponent("source")
@@ -783,7 +901,7 @@ enum RecordingMotionUIFixture {
         let epoch = try bootstrap.withStores { setup, _ in try setup.checkedSnapshot().localInstallationEpoch }
         let authority = try OwnerPracticeIdentity.enrolled(ownerID: UUID(), phoneInstallationEpoch: epoch,
             watchInstallationEpoch: UUID(), attestsWatchAccountOwner: true, acceptsMotionStudy: true,
-            includesHeartRate: true, decisionID: UUID(), confirmedAtUnixSeconds: 1_800_000_000,
+            includesHeartRate: !mixed, decisionID: UUID(), confirmedAtUnixSeconds: 1_800_000_000,
             policyDigest: OwnerPracticePolicy.digest)
         let remote = root.appendingPathComponent("remote")
         try FileManager.default.createDirectory(at: remote, withIntermediateDirectories: true)
@@ -806,20 +924,36 @@ enum RecordingMotionUIFixture {
         try original.enroll(authority)
         let notes = try SessionAnnotationsStore(root: paths.notesRoot)
         var contexts: [OwnerRecordingContext] = []
-        for index in 0..<2 {
+        for index in 0..<(mixed ? 1 : 2) {
             let raw = Double(100 + index * 100), seconds = Double(10 + index * 40)
             let drill: RecordingDrill = index == 0 ? .forehandGroundstroke : .backhandGroundstroke
+            let preferences = PracticeSetupPreferences(currentRacketArm: .right, usualHand: .right,
+                intendedDrill: mixed ? .otherUnclassified : drill,
+                captureMode: mixed ? .videoMotionMixedReferenceV1 : nil)
             let metadata = try RecordingMetadata(recordingID: index == 0 ? recordingID : UUID(),
                 clock: RecordingClock(domainID: UUID(), monotonicAnchorSeconds: raw, wallAnchorUnixSeconds: wall + seconds),
-                appBuild: "7", protocolVersion: RecordingDrill.protocolVersion, deviceModel: "synthetic-watch",
+                appBuild: "7", protocolVersion: preferences.recordingProtocolVersion, deviceModel: "synthetic-watch",
                 operatingSystem: "watchOS 27", handedness: .right, playingArm: .right, watchWrist: .right,
-                watchOrientation: "Crown right", playingArmConfirmed: true, drill: drill.rawValue,
+                watchOrientation: "Crown right", playingArmConfirmed: true, drill: preferences.intendedDrill.rawValue,
                 capabilityReport: "synthetic supported", streams: try RecordingStream.allCases.map {
                     try RecordingStreamConfiguration(stream: $0, supported: true, requestedRateHz: nil, knownSensorLimit: nil)
                 })
             let draft = try PracticeSetupDraft(originInstallationEpoch: authority.phoneInstallationEpoch,
-                preparationID: UUID(), revision: Int64(index + 1),
-                preferences: .init(currentRacketArm: .right, usualHand: .right, intendedDrill: drill))
+                preparationID: UUID(), revision: Int64(index + 1), preferences: preferences)
+            #if targetEnvironment(simulator)
+            if mode == "mixed" {
+                // An interrupted phone recording with retained Watch motion only.
+                // No media or playback evidence is manufactured for the Files test.
+                let video = try VideoMotionBinding(sessionID: UUID(), recordingID: metadata.recordingID,
+                    preparation: OwnerPreparation(authority: authority, practiceID: practiceID, draft: draft),
+                    createdAtUnixSeconds: wall + seconds, appBuild: "7")
+                let store = try VideoMotionStore(base: phone)
+                defer { store.close() }
+                let session = try store.create(video, authority: authority)
+                let partial = try session.next(retention: .partial, interruptionReason: "Synthetic interruption before media")
+                try store.publish(partial, expectedDigest: session.digest, authority: authority)
+            }
+            #endif
             let binding = try OwnerRecordingContext.bind(rawMetadataBytes: RecordingChunkCodec.encodeMetadata(metadata),
                 authority: authority, practiceID: practiceID, acceptedSetup: draft,
                 generations: .init(runtimeGeneration: runtime, preparationGeneration: UUID()))
@@ -832,20 +966,29 @@ enum RecordingMotionUIFixture {
             try value.admitSet(context: context, mapping: SetClockMapping(context: context, header: header, calibration: calibration),
                 consentSegmentID: consent, rawStartSeconds: raw,
                 at: OwnerTelemetryInstant(wallUnixSeconds: wall + seconds, monotonicSeconds: mono + seconds))
-            try value.stopSet(recordingID: metadata.recordingID, rawStopSeconds: raw + 2,
-                at: OwnerTelemetryInstant(wallUnixSeconds: wall + seconds + 2, monotonicSeconds: mono + seconds + 2))
+            try value.stopSet(recordingID: metadata.recordingID, rawStopSeconds: raw + duration,
+                at: OwnerTelemetryInstant(wallUnixSeconds: wall + seconds + duration, monotonicSeconds: mono + seconds + duration))
             let rawStore = try RecordingStore.create(root: paths.rawRoot, metadata: metadata)
-            for stream in RecordingStream.allCases {
-                try rawStore.append(RecordingChunk(recordingID: metadata.recordingID, clockDomainID: metadata.clock.domainID,
-                    stream: stream, sequence: 0, samples: [
-                        .init(timestamp: raw + 0.5, values: Array(repeating: 0.25, count: stream.componentCount)),
-                        .init(timestamp: raw + 1, values: Array(repeating: 0.5, count: stream.componentCount))
-                    ]))
+            #if targetEnvironment(simulator)
+            if mode == "replay" {
+                movie = try VideoMotionReviewFixture(phone: phone, rawStore: rawStore, rawRoot: paths.rawRoot,
+                    preparation: OwnerPreparation(authority: authority, practiceID: practiceID, draft: draft),
+                    watchEpoch: runtime)
             }
-            try rawStore.finalize(stopRequestTimestamp: raw + 2, reason: .userStopped)
+            #endif
+            if mode != "replay" {
+                for stream in RecordingStream.allCases {
+                    try rawStore.append(RecordingChunk(recordingID: metadata.recordingID, clockDomainID: metadata.clock.domainID,
+                        stream: stream, sequence: 0, samples: [
+                            .init(timestamp: raw + 0.5, values: Array(repeating: 0.25, count: stream.componentCount)),
+                            .init(timestamp: raw + 1, values: Array(repeating: 0.5, count: stream.componentCount))
+                        ]))
+                }
+            }
+            try rawStore.finalize(stopRequestTimestamp: raw + duration, reason: .userStopped)
             try notes.saveTimeline(CaptureTimeline(recordingID: metadata.recordingID, clockDomainID: metadata.clock.domainID,
                 events: [try .init(kind: .start, timestamp: raw, id: UUID()),
-                         try .init(kind: .stopped, timestamp: raw + 2, id: UUID())]))
+                         try .init(kind: .stopped, timestamp: raw + duration, id: UUID())]))
             try notes.saveLabels([], recordingID: metadata.recordingID)
             if samples && authority.heartRateConsent {
                 let provenance = try OwnerHeartRateProvenance(sourceBundleIdentifier: "com.synthetic.o8",
@@ -874,7 +1017,7 @@ enum RecordingMotionUIFixture {
 
         let bundle = root.appendingPathComponent("synthetic.pslpractice")
         _ = try OwnerPracticeBundle.write(telemetry: telemetry, rawRoot: paths.rawRoot, notesRoot: paths.notesRoot,
-            revision: 1, heartRate: mode == "excluded" ? .excludedByOwner : .asRecorded, destination: bundle)
+            revision: 1, heartRate: mode == "excluded" || mixed ? .excludedByOwner : .asRecorded, destination: bundle)
         if mode == "legacy" {
             let raw = root.appendingPathComponent("legacy.pslrecording")
             guard let timeline = try notes.loadTimeline(recordingID: recordingID) else { throw OwnerPracticeBundleError.integrity }
@@ -885,7 +1028,10 @@ enum RecordingMotionUIFixture {
             defer { pending.cancel() }
             try pending.renameForPublication(); _ = try pending.confirmPublication()
         }
-        return destinationPaths
+        #if targetEnvironment(simulator)
+        if let movie { return (destinationPaths, Task.detached { try await movie.write() }) }
+        #endif
+        return (destinationPaths, nil)
     }
 }
 #endif

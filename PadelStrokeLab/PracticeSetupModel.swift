@@ -7,6 +7,19 @@ final class PracticeSetupModel {
     enum Status { case reviewRequired, saved, pending, offline, acceptedCurrent, acceptedNext, endPending, withdrawn, failed }
     private(set) var status = Status.reviewRequired
     private(set) var choices = PracticeSetupPreferences(currentRacketArm: .right, usualHand: .right, intendedDrill: .forehandGroundstroke)
+    private var ordinaryDrill: RecordingDrill = .forehandGroundstroke
+    var videoSelected: Bool { choices.captureMode == .videoMotionMixedReferenceV1 }
+    var canOpenCamera: Bool {
+        guard !busy, status == .acceptedCurrent, let preparation = acceptedCurrent,
+              preparation.draft.preferences == choices, videoSelected, choices.isValidOwnerCaptureIntent,
+              let observed = observation, observed.acceptedCurrent == preparation.identity,
+              observed.authority == preparation.authority, observed.capability == .supported, observed.storage == .available,
+              ![.unavailable, .recording, .paused, .stopping].contains(observed.state),
+              channel?.phonePractice?.practiceID == preparation.practiceID, channel?.admissionBlocked == false,
+              ownerConfirmed, motionConsent, !endRequested, !withdrawalRequested, analysisIngressRestrictions.isEmpty
+        else { return false }
+        return true
+    }
     private(set) var ownerConfirmed = false
     private(set) var motionConsent = false
     private(set) var heartRateConsent = false
@@ -35,6 +48,10 @@ final class PracticeSetupModel {
     private var withdrawalRequested = false
     private var analysisIngressRestrictions: Set<UUID> = []
     var onOwnerAnalysisInvalidated: (@MainActor () -> Void)?
+    var awaitReviewRelease: (@MainActor () async -> Void)?
+    var onVideoMotionAuthorityChanged: (@MainActor () -> Void)?
+    private(set) var videoMotionPreparationLocked = false
+    private let videoMotionFence = PhoneVideoMotionPermissionFence()
     private var mutationInFlight = false
     private var statusRequest: UUID?
     private var requests: [UUID: PhoneSetupRequest] = [:]
@@ -62,7 +79,49 @@ final class PracticeSetupModel {
         return { fence.matches(current) }
     }
 
-    var canPrepare: Bool { loaded && !busy && ownerConfirmed && motionConsent && !endRequested && !withdrawalRequested }
+    /// A retained set can outlive the current practice. Check the serialized, durable
+    /// channel and keep the synchronous consent and receive-side deletion fences live.
+    func videoCopyPermission(for scope: OwnerPracticePublicationScope) async throws -> VideoCopyPermission {
+        guard allowsOwnerAnalysis else { throw OwnerPracticeError.staleAuthority }
+        let live = fence, token = live.current
+        let snapshot = try await worker.read()
+        publish(snapshot)
+        let state = snapshot.channel
+        guard allowsOwnerAnalysis, let owner = state.authority, owner == channel?.authority,
+              owner.isCollectionAllowed, !state.motionAccessBlocked, scope.ownerID == owner.ownerID,
+              scope.phoneInstallationEpoch == owner.phoneInstallationEpoch,
+              scope.watchInstallationEpoch == owner.watchInstallationEpoch else {
+            throw OwnerPracticeError.staleAuthority
+        }
+        let permission = VideoCopyPermission(current: {
+            try Task.checkCancellation()
+            return try live.withCurrent(token, scope: scope) { state }
+        }, claim: { handoff in
+            try Task.checkCancellation()
+            // Commit exactly this operation under both the setup lock and the
+            // connectivity ingress lock. Never call UIKit or an observer here.
+            try live.withCurrent(token, scope: scope) {
+                try handoff.commit(scope: scope)
+            }
+        })
+        _ = try permission()
+        return permission
+    }
+
+    /// A fresh checked channel plus the same setup and Watch ingress fence
+    /// used by Files. Only a final in-memory handoff or rename is inside it.
+    func reviewPermission(for scope: OwnerPracticePublicationScope) async throws -> VideoReviewPermission {
+        let live = fence, token = live.current
+        let checked = try await videoCopyPermission(for: scope)
+        let permission = VideoReviewPermission(current: checked.current, authorize: { operation in
+            try Task.checkCancellation()
+            try live.withCurrent(token, scope: scope, operation: operation)
+        })
+        try permission.authorize {}
+        return permission
+    }
+
+    var canPrepare: Bool { loaded && !busy && !videoMotionPreparationLocked && ownerConfirmed && motionConsent && !endRequested && !withdrawalRequested }
     var canEnd: Bool { channel?.phonePractice != nil && !endRequested }
     var needsResolution: Bool { channel?.pending?.requiresResolution == true || (channel?.unqueuedRestriction ?? .none) != .none }
     var statusText: String {
@@ -73,7 +132,9 @@ final class PracticeSetupModel {
         case .offline: stored?.preferences == nil
             ? "Watch unavailable. Review your choices and retry when connected."
             : "Watch unavailable. Your choices are saved on iPhone; preparation is still pending."
-        case .acceptedCurrent: "Watch accepted this setup. Complete the physical check and Start on Watch."
+        case .acceptedCurrent: videoSelected
+            ? "Watch accepted Video + Motion. Frame the camera before starting on Watch."
+            : "Watch accepted this setup. Complete the physical check and Start on Watch."
         case .acceptedNext: "Watch accepted the next set. The current set keeps its original selection."
         case .endPending: "End pending. Watch may still be recording until it confirms End."
         case .withdrawn: "Motion consent withdrawn. Watch shutdown may still be pending while disconnected."
@@ -98,8 +159,21 @@ final class PracticeSetupModel {
         } catch { fail(error) }
     }
 
+    func setVideoMode(_ enabled: Bool) {
+        guard !videoMotionPreparationLocked, videoSelected != enabled else { return }
+        if enabled { ordinaryDrill = choices.intendedDrill }
+        updateChoices(.init(currentRacketArm: choices.currentRacketArm, usualHand: choices.usualHand,
+            intendedDrill: enabled ? .otherUnclassified : ordinaryDrill,
+            captureMode: enabled ? .videoMotionMixedReferenceV1 : nil))
+    }
+
+    func changeHands(racket: PlayingArm, usual: PlayingArm) {
+        updateChoices(.init(currentRacketArm: racket, usualHand: usual, intendedDrill: choices.intendedDrill,
+                            captureMode: choices.captureMode))
+    }
+
     func updateChoices(_ value: PracticeSetupPreferences) {
-        guard [.forehandGroundstroke, .backhandGroundstroke].contains(value.intendedDrill), value != choices else { return }
+        guard !videoMotionPreparationLocked, value.isValidOwnerCaptureIntent, value != choices else { return }
         choices = value; invalidate(keepRunning: true)
         let token = input
         let expected = fence.current, liveFence = fence
@@ -110,7 +184,9 @@ final class PracticeSetupModel {
                     return try PhoneSetupStores(setup, channel)
                 }
                 publish(snapshot)
-                if token == input && !endRequested && !withdrawalRequested { status = .saved }
+                if token == input && !busy && status == .reviewRequired && !endRequested && !withdrawalRequested {
+                    status = .saved
+                }
             } catch { if token == input { fail(error) } }
         }
     }
@@ -213,7 +289,11 @@ final class PracticeSetupModel {
         invalidate(keepRunning: false); status = .pending
         let restriction = fence.restrict(.all, owner: channel?.authority)
         onOwnerAnalysisInvalidated?()
-        return Task { await restrictCollection(motion: true, token: restriction) }
+        return Task {
+            // Persist the restriction without waiting on an AVFoundation callback.
+            await restrictCollection(motion: true, token: restriction)
+            await awaitReviewRelease?()
+        }
     }
 
     func retryPending() async {
@@ -353,6 +433,8 @@ final class PracticeSetupModel {
         let restriction = fence.restrict(message)
         if let restriction, Self.withdrawsAnalysis(message) {
             analysisIngressRestrictions.insert(restriction)
+            // Stop playback synchronously. Native cleanup continues under the
+            // library lease without consuming the Watch command's commit deadline.
             onOwnerAnalysisInvalidated?()
         }
         await beforeReplyCommit?(message)
@@ -415,13 +497,55 @@ final class PracticeSetupModel {
             guard let request, fence.matches(request.fence), !endRequested, !withdrawalRequested,
                   case let .prepare(_, preparation) = request.message else { return nil }
             observation = observed
-            if disposition == .acceptedCurrent { acceptedCurrent = preparation; acceptedNext = nil; status = .acceptedCurrent }
+            if disposition == .acceptedCurrent {
+                if let previous = acceptedCurrent, previous != preparation { invalidateVideoMotionAuthority() }
+                acceptedCurrent = preparation; acceptedNext = nil; status = .acceptedCurrent
+            }
             else { acceptedNext = preparation; status = .acceptedNext }
             lastError = nil
         case let .error(_, _, code): throw PhoneSetupFailure.rejected(code.rawValue)
         default: break
         }
         return nil
+    }
+
+    func setVideoMotionPreparationLocked(_ locked: Bool) { videoMotionPreparationLocked = locked }
+
+    func videoMotionAdmission() async throws -> PhoneVideoMotionAdmission {
+        guard canOpenCamera, let preparation = acceptedCurrent, let observed = observation,
+              preparation.draft.preferences.captureMode == .videoMotionMixedReferenceV1,
+              observed.authority == preparation.authority, observed.state != .unavailable else {
+            throw OwnerPracticeError.staleAuthority
+        }
+        let permission = try await videoMotionAuthority(preparation: preparation)
+        guard canOpenCamera, acceptedCurrent == preparation, observation?.generations == observed.generations else {
+            throw OwnerPracticeError.staleAuthority
+        }
+        return PhoneVideoMotionAdmission(preparation: preparation, watchRuntimeEpoch: observed.generations.runtimeGeneration,
+                                         authority: permission)
+    }
+    func videoMotionAuthority(for binding: VideoMotionBinding) async throws -> PhoneVideoMotionAuthority {
+        // A lost status reply can clear acceptedCurrent. That is not a local consent withdrawal.
+        if let acceptedCurrent, acceptedCurrent != binding.preparation { throw OwnerPracticeError.staleAuthority }
+        return try await videoMotionAuthority(preparation: binding.preparation)
+    }
+    private func videoMotionAuthority(preparation: OwnerPreparation) async throws -> PhoneVideoMotionAuthority {
+        guard loaded, ownerConfirmed, motionConsent, !endRequested, !withdrawalRequested,
+              analysisIngressRestrictions.isEmpty else { throw OwnerPracticeError.staleAuthority }
+        let token = videoMotionFence.current, permissionFence = videoMotionFence, practiceID = preparation.practiceID
+        let snapshot = try await worker.read(); publish(snapshot)
+        guard permissionFence.matches(token, practiceID: practiceID), !endRequested, !withdrawalRequested,
+              snapshot.channel.authority == preparation.authority,
+              snapshot.channel.phonePractice?.practiceID == practiceID,
+              snapshot.channel.phonePractice?.endRequestID == nil,
+              !snapshot.channel.admissionBlocked, !snapshot.channel.motionAccessBlocked else {
+            throw OwnerPracticeError.staleAuthority
+        }
+        return PhoneVideoMotionAuthority(current: snapshot.channel,
+            isCurrent: { permissionFence.matches(token, practiceID: practiceID) })
+    }
+    private func invalidateVideoMotionAuthority() {
+        videoMotionFence.advance(); onVideoMotionAuthorityChanged?()
     }
 
     /// Historical evidence uses the retained checked worker, independently of capture admission.
@@ -445,24 +569,52 @@ final class PracticeSetupModel {
     }
 
     func fencePracticeDeletion(_ practiceID: UUID) {
+        videoMotionFence.delete(practiceID)
+        if channel?.phonePractice?.practiceID == practiceID || acceptedCurrent?.practiceID == practiceID {
+            onVideoMotionAuthorityChanged?()
+        }
         fence.delete(practiceID); connectivity?.fencePracticeDeletion(practiceID)
     }
-    func deletePractice(_ practiceID: UUID, command: OwnerPracticeDeletionCommand? = nil) async throws -> OwnerPracticeDeletionAcknowledgment {
-        if let command, let authority = channel?.authority { try command.requireOwner(authority) }
-        fencePracticeDeletion(practiceID)
+    func completedLocalReplay(_ request: OwnerPracticeDeletionRequest) async throws -> OwnerPracticeDeletionRequest.Result? {
+        guard let connectivity else { throw OwnerPracticeBundleError.unavailable }
+        let base = self.base
+        let result = try await worker.run { setup, channel in
+            let value = try request.completedLocalReplay(base: base, device: .phone, channel: channel, connectivity: connectivity)
+            return try PhoneSetupValue(snapshot: PhoneSetupStores(setup, channel), value: value)
+        }
+        publish(result.snapshot)
+        return result.value
+    }
+
+    func preflightDeletion(_ request: OwnerPracticeDeletionRequest) async throws {
+        guard let connectivity else { throw OwnerPracticeBundleError.unavailable }
+        let base = self.base
+        let result = try await worker.run { setup, channel in
+            try request.preflight(base: base, channel: channel, connectivity: connectivity)
+            return try PhoneSetupValue(snapshot: PhoneSetupStores(setup, channel), value: true)
+        }
+        publish(result.snapshot)
+    }
+
+    func deletePractice(_ id: UUID, command: OwnerPracticeDeletionCommand) async throws -> OwnerPracticeDeletionAcknowledgment {
+        guard id == command.practiceID, command.schemaVersion == 1 else { throw OwnerPracticeBundleError.integrity }
+        // Explicit legacy replay must enter the same repository bracket and
+        // producer drain as an incoming command, even on a local retry.
+        guard let handler = connectivity?.onPracticeDeletion else { throw OwnerPracticeBundleError.unavailable }
+        return try await handler(command)
+    }
+
+    func executeDeletion(_ request: OwnerPracticeDeletionRequest) async throws -> OwnerPracticeDeletionRequest.Result {
+        guard let connectivity else { throw OwnerPracticeBundleError.unavailable }
         await beforePracticeDeletion?()
         try Task.checkCancellation()
         let base = self.base, fault = practiceDeletionFault
         let result = try await worker.run { setup, channel in
-            guard let authority = try channel.readSnapshot().authority else { throw PhoneSetupFailure.reviewRequired }
-            let selected = try command ?? OwnerPracticeDeletion.makeCommand(base: base, authority: authority, practiceID: practiceID, requester: .phone)
-            guard selected.practiceID == practiceID else { throw OwnerPracticeBundleError.integrity }
-            try selected.requireOwner(authority)
-            let acknowledgment = try OwnerPracticeDeletion.perform(command: selected, base: base, device: .phone, channel: channel, fault: fault)
+            let acknowledgment = try request.execute(base: base, device: .phone, channel: channel,
+                connectivity: connectivity, fault: fault)
             return try PhoneSetupValue(snapshot: PhoneSetupStores(setup, channel), value: acknowledgment)
         }
         publish(result.snapshot)
-        connectivity?.resumePracticeDeletions()
         return result.value
     }
 
@@ -478,16 +630,20 @@ final class PracticeSetupModel {
     private func publish(_ snapshot: PhoneSetupStores) {
         guard snapshot.serial > published else { return }
         if channel?.authority != snapshot.channel.authority {
+            invalidateVideoMotionAuthority()
             fence.advance(); acceptedCurrent = nil; acceptedNext = nil
             if !endRequested && !withdrawalRequested { status = .reviewRequired }
         }
         published = snapshot.serial; stored = snapshot.stores; channel = snapshot.channel
-        if snapshot.channel.motionAccessBlocked || !analysisIngressRestrictions.isEmpty { onOwnerAnalysisInvalidated?() }
+        if snapshot.channel.motionAccessBlocked || !analysisIngressRestrictions.isEmpty {
+            invalidateVideoMotionAuthority(); onOwnerAnalysisInvalidated?()
+        }
         if snapshot.channel.phonePractice?.endRequestID != nil { endRequested = true }
         if snapshot.channel.admissionBlocked { acceptedNext = nil }
     }
 
     private func invalidate(keepRunning: Bool) {
+        if !keepRunning { invalidateVideoMotionAuthority() }
         input = UUID(); fence.advance(); acceptedNext = nil
         if !keepRunning || observation.map({ ![.recording, .paused].contains($0.state) }) != false { acceptedCurrent = nil }
         lastError = nil
@@ -515,6 +671,7 @@ final class PracticeSetupModel {
         else { fail(error) }
     }
     private func fail(_ error: any Error) {
+        invalidateVideoMotionAuthority()
         lastError = error.localizedDescription; status = .failed
         onOwnerAnalysisInvalidated?()
         acceptedCurrent = nil; acceptedNext = nil; fence.advance()
@@ -676,5 +833,18 @@ private nonisolated final class PhoneSetupWorker: @unchecked Sendable {
             preparationID: preparation, revision: previous + 1, preferences: choices)
         try setup.savePreferences(choices)
         _ = try setup.recordExplicitPreparation(draft)
+    }
+}
+
+
+/// Separate from the setup/status request fence: transient connectivity never revokes live local capture.
+private nonisolated final class PhoneVideoMotionPermissionFence: @unchecked Sendable {
+    private let lock = NSLock()
+    private var token = UUID(), deletedPractices = Set<UUID>()
+    var current: UUID { lock.withLock { token } }
+    func advance() { lock.withLock { token = UUID() } }
+    func delete(_ practiceID: UUID) { lock.withLock { _ = deletedPractices.insert(practiceID) } }
+    func matches(_ expected: UUID, practiceID: UUID) -> Bool {
+        lock.withLock { expected == token && !deletedPractices.contains(practiceID) }
     }
 }

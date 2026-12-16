@@ -1359,16 +1359,26 @@ final class OwnerLifecycleFixture {
          afterPublication: (@MainActor (OwnerContextPublication) async -> Void)? = nil,
          beforeWriterDrain: (@MainActor () async -> Void)? = nil,
          beforeTelemetryPublication: (@MainActor (OwnerPracticeTelemetry) async throws -> Void)? = nil,
-         baselineInstant: OwnerTelemetryInstant? = nil) async throws {
+         baselineInstant: OwnerTelemetryInstant? = nil, injectDeletionConnectivity: Bool = false,
+         connectivityFactory: (@MainActor (RecordingPaths) -> RecordingConnectivity)? = nil) async throws {
         try requireOwnerLifecycleHost()
         let environment = try WatchRuntimeEnvironment.resolve(arguments: ["--owner-watch-fixture=\(UUID().uuidString)"], environment: [:])
         let clock = OwnerLifecycleClock(baselineInstant: baselineInstant), workout = OwnerLifecycleWorkoutBackend()
         let driver = WatchWorkoutDriver(backend: workout, allowsHardware: false)
         let heart = OwnerLifecycleHeartHardware()
         let heartRate = try OwnerHeartRateSource(hardware: heart, environment: environment)
+        let deletionConnection: RecordingConnectivity?
+        try #require(!injectDeletionConnectivity || connectivityFactory == nil, "Use one retained fixture connection")
+        if injectDeletionConnectivity || connectivityFactory != nil {
+            try environment.prepareFixtureDirectory()
+            let fixtureBase = try #require(environment.base), paths = try RecordingPaths(base: fixtureBase)
+            deletionConnection = connectivityFactory?(paths) ?? RecordingConnectivity(paths: paths,
+                backgroundStateProvider: { .init(activated: true, hasContentPending: false) },
+                backgroundTimeout: 5, enableNativeVideoTransport: false)
+        } else { deletionConnection = nil }
         let services = WatchRecordingServices(environment: environment, afterPublication: afterPublication,
             workout: injectWorkout ? driver : nil, heartRate: heartRate, practiceClock: { try clock.now },
-            beforeTelemetryPublication: beforeTelemetryPublication)
+            beforeTelemetryPublication: beforeTelemetryPublication, injectedConnectivity: deletionConnection)
         let owner = try #require(services.coordinator)
         try await owner.load()
         let authority = try OwnerPracticeIdentity.enrolled(ownerID: UUID(), phoneInstallationEpoch: UUID(),

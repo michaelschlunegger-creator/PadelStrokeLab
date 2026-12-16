@@ -95,19 +95,24 @@ public struct VideoMotionSession: Codable, Equatable, Sendable {
     public let interruptionReason: String?
     public let annotations: [VideoMotionAnnotation]
     public let evidence: VideoMotionEvidence?
+    // Omit the key until the first edit. Historical snapshots must keep
+    // their exact canonical bytes and parent digest.
+    private let alignmentRevisions: [VideoMotionAlignmentRevision]?
+    public var alignmentHistory: [VideoMotionAlignmentRevision] { alignmentRevisions ?? [] }
 
     public init(binding: VideoMotionBinding) throws {
         schemaVersion = 1; self.binding = binding; revision = 1; previousDigest = nil
-        retention = .reserved; interruptionReason = nil; annotations = []; evidence = nil
+        retention = .reserved; interruptionReason = nil; annotations = []; evidence = nil; alignmentRevisions = nil
         try validate()
     }
 
     private init(binding: VideoMotionBinding, revision: Int, previousDigest: String,
                  retention: VideoMotionRetention, interruptionReason: String?,
-                annotations: [VideoMotionAnnotation], evidence: VideoMotionEvidence?) throws {
+                 annotations: [VideoMotionAnnotation], evidence: VideoMotionEvidence?,
+                 alignmentRevisions: [VideoMotionAlignmentRevision]?) throws {
         schemaVersion = 1; self.binding = binding; self.revision = revision; self.previousDigest = previousDigest
         self.retention = retention; self.interruptionReason = interruptionReason; self.annotations = annotations
-        self.evidence = evidence
+        self.evidence = evidence; self.alignmentRevisions = alignmentRevisions
         try validate()
     }
 
@@ -115,7 +120,16 @@ public struct VideoMotionSession: Codable, Equatable, Sendable {
                      annotations: [VideoMotionAnnotation]? = nil, evidence: VideoMotionEvidence? = nil) throws -> Self {
         let value = try Self(binding: binding, revision: revision + 1, previousDigest: digest,
             retention: retention ?? self.retention, interruptionReason: interruptionReason ?? self.interruptionReason,
-                             annotations: annotations ?? self.annotations, evidence: evidence ?? self.evidence)
+            annotations: annotations ?? self.annotations, evidence: evidence ?? self.evidence,
+            alignmentRevisions: alignmentRevisions)
+        try value.requireSuccessor(of: self)
+        return value
+    }
+
+    func appendingAlignment(_ alignment: VideoMotionAlignmentRevision) throws -> Self {
+        let value = try Self(binding: binding, revision: revision + 1, previousDigest: digest,
+            retention: retention, interruptionReason: interruptionReason, annotations: annotations,
+            evidence: evidence, alignmentRevisions: alignmentHistory + [alignment])
         try value.requireSuccessor(of: self)
         return value
     }
@@ -146,6 +160,11 @@ public struct VideoMotionSession: Codable, Equatable, Sendable {
             _ = try evidence.encoded()
         }
         let expected = try binding.digest
+        if let alignmentRevisions {
+            guard !alignmentRevisions.isEmpty, alignmentRevisions.count < revision,
+                  retention != .reserved, let evidence else { throw VideoMotionError.integrity }
+            try VideoMotionAlignmentRevision.validate(alignmentRevisions, evidence: evidence, bindingDigest: expected)
+        }
         var latest: [UUID: VideoMotionAnnotation] = [:]
         for value in annotations {
             try value.validate()
@@ -166,6 +185,10 @@ public struct VideoMotionSession: Codable, Equatable, Sendable {
         guard binding == previous.binding, revision == previous.revision + 1,
               try previousDigest == previous.digest,
               annotations.starts(with: previous.annotations),
+              alignmentHistory.starts(with: previous.alignmentHistory),
+              alignmentHistory.count <= previous.alignmentHistory.count + 1,
+              alignmentHistory == previous.alignmentHistory || (evidence == previous.evidence &&
+                  annotations == previous.annotations && retention == previous.retention),
               previous.interruptionReason == nil || interruptionReason == previous.interruptionReason,
               previous.retention != .closed || retention == .closed,
               previous.retention != .partial || retention != .reserved else { throw VideoMotionError.conflict }

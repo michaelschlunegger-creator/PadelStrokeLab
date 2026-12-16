@@ -2,7 +2,7 @@ name: Foundation checks
 
 on:
   pull_request:
-    branches: [main, chore/project-governance, feature/watch-recording-storage]
+    branches: [main, chore/project-governance, feature/watch-recording-storage, feature/guided-padel-setup]
   workflow_dispatch:
 
 permissions:
@@ -37,7 +37,8 @@ jobs:
           exec > >(tee "$EVIDENCE/preflight.log") 2>&1
           git rev-parse HEAD
           git status --short
-          shasum -a 256 -c docs/testing/261022_Owner_First_Final_Code_State.sha256
+          python3 tools/court_candidate.py | cmp - docs/testing/261215_Court_Candidate_v1.0.sha256
+          shasum -a 256 -c docs/testing/261215_Court_Candidate_v1.0.sha256
           test -d "$DEVELOPER_DIR"
           toolchain_version="$(xcodebuild -version)"
           printf '%s\n' "$toolchain_version"
@@ -140,7 +141,8 @@ jobs:
           exec > >(tee "$EVIDENCE/preflight.log") 2>&1
           git rev-parse HEAD
           git status --short
-          shasum -a 256 -c docs/testing/261022_Owner_First_Final_Code_State.sha256
+          python3 tools/court_candidate.py | cmp - docs/testing/261215_Court_Candidate_v1.0.sha256
+          shasum -a 256 -c docs/testing/261215_Court_Candidate_v1.0.sha256
           test -d "$DEVELOPER_DIR"
           toolchain_version="$(xcodebuild -version)"
           printf '%s\n' "$toolchain_version"

@@ -21,7 +21,26 @@ import Testing
             if mode == "preview" {
                 await model.previewPracticeExport(id); try #require(model.practiceExportPreview != nil)
             } else {
-                await model.prepareExport(id); try #require(model.exportURL != nil)
+                let publication = O10ExportTrace()
+                f.setup.beforePracticeRename = { publication.mark("before rename") }
+                f.setup.afterPracticeRename = { publication.mark("after rename") }
+                await model.prepareExport(id)
+                f.setup.beforePracticeRename = nil
+                f.setup.afterPracticeRename = nil
+                // Keep the first failure. Inspect only synthetic state and counts,
+                // without retrying, reopening a receipt or changing any authority.
+                var diagnostic = ""
+                if model.exportURL == nil {
+                    let staged = await model.repository?.paths.outboxRoot
+                    let files = staged.flatMap { try? FileManager.default.contentsOfDirectory(atPath: $0.path) }
+                    diagnostic = "O10 \(mode), \(publication.stage), exports \(files?.filter { $0.hasSuffix(".pslpractice") }.count ?? -1), " +
+                        "selected \(model.selected?.id == id), receipt \(model.selectedPractice?.snapshot.receipt == receipt), " +
+                        "busy \(model.busy), loading \(model.loading), cancelled \(Task.isCancelled), " +
+                        "analysis \(model.ownerAnalysisAvailable), motion blocked \(String(describing: f.setup.channel?.motionAccessBlocked)), " +
+                        "HR blocked \(String(describing: f.setup.channel?.heartRateAccessBlocked)), " +
+                        "library \(model.error ?? "no error"), setup \(f.setup.lastError ?? "no error")"
+                }
+                try #require(model.exportURL != nil, "\(diagnostic)")
             }
             let gap = O10ReviewBarrier()
             f.setup.beforeConsentPersistence = { await gap.hold() }
@@ -113,7 +132,16 @@ import Testing
             try await f.deliver(f.remote.restrict(heartRateOnly: false))
             #expect(f.setup.channel?.authority?.isCollectionAllowed == false)
             await f.setup.closeForTesting()
-            let reopened = RecordingLibraryModel(paths: try RecordingPaths(base: f.phone), activateConnectivity: false)
+            let paths = try RecordingPaths(base: f.phone)
+            // Losing the transport owner must preserve the practice. The
+            // offline second launch retains a bound fixture owner without
+            // activating a physical WCSession.
+            let disconnected = RecordingLibraryModel(paths: paths, activateConnectivity: false)
+            await disconnected.deletePractice(receipt.practiceID).value
+            #expect(disconnected.practiceDeletionMessage?.contains("incomplete") == true)
+            #expect(try OwnerPracticeDeletion.status(base: f.phone, practiceID: receipt.practiceID) == nil)
+            await disconnected.practiceSetup?.closeForTesting()
+            let reopened = RecordingLibraryModel(paths: paths, activateConnectivity: false, injectedConnectivity: f.connection)
             await reopened.open(id)
             #expect(reopened.selected?.id == id && reopened.selected?.motionStatistics == nil)
             #expect(reopened.selectedPractice?.snapshot.receipt == receipt)
@@ -402,6 +430,13 @@ import Testing
             #expect(deletion.localComplete && !deletion.peerComplete)
         }
     }
+}
+
+private nonisolated final class O10ExportTrace: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = "before publication"
+    var stage: String { lock.withLock { value } }
+    func mark(_ value: String) { lock.withLock { self.value = value } }
 }
 
 @MainActor private func o10Fixture(_ body: (O10PhoneFixture, RecordingLibraryModel) async throws -> Void) async throws {

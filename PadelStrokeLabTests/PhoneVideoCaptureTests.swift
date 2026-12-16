@@ -9,6 +9,62 @@ import Testing
 /// Core Media buffers and the production gate used by the native callback path.
 @Suite(.serialized) @MainActor
 struct PhoneVideoCaptureTests {
+    @Test func cameraSetupRequiresUsageDescriptionsAndBlocksSyntheticLaunches() throws {
+        for key in ["NSCameraUsageDescription", "NSMicrophoneUsageDescription"] {
+            let text = try #require(Bundle.main.object(forInfoDictionaryKey: key) as? String)
+            #expect(!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+        for argument in ["--owner-setup-fixture=offline", "--owner-practice-review-fixture=replay", "--uitest"] {
+            #expect(!PhoneVideoCaptureHardwarePolicy.allowsCamera(arguments: [argument],
+                environment: [:], isSimulator: false))
+        }
+        for key in ["XCTestConfigurationFilePath", "XCInjectBundleInto", "XCODE_RUNNING_FOR_PREVIEWS"] {
+            #expect(!PhoneVideoCaptureHardwarePolicy.allowsCamera(arguments: [],
+                environment: [key: "1"], isSimulator: false))
+        }
+    }
+
+    @Test func checkingSetupAvailabilityNeverRequestsAccessOrStartsTheCamera() async throws {
+        let hardware = CaptureHardwareFixture()
+        hardware.permissions = [.video: .notDetermined, .audio: .notDetermined]
+        let capture = PhoneVideoCapture(hardware: hardware, idleTimer: CaptureIdleFixture())
+        await capture.setSceneActive(true)
+        hardware.isAvailable = false
+        #expect(!capture.isHardwareAvailable)
+        await #expect(throws: PhoneVideoCaptureError.unavailable) { try await capture.preparePreview() }
+        hardware.isAvailable = true
+        #expect(capture.isHardwareAvailable)
+        #expect(hardware.requestedPermissions.isEmpty)
+        #expect(hardware.previewStarts == 0 && hardware.captureStarts == 0)
+        try await capture.preparePreview()
+        #expect(hardware.requestedPermissions == [.video, .audio])
+        #expect(hardware.previewStarts == 1 && hardware.captureStarts == 0)
+        await capture.close()
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    @Test func disabledNativeCameraNeverConstructsPipeline() async throws {
+        let hardware = NativePhoneVideoHardware()
+        try #require(!hardware.isAvailable)
+        #expect(!hardware.hasPipeline)
+        let capture = PhoneVideoCapture(hardware: hardware, idleTimer: CaptureIdleFixture())
+        await capture.setSceneActive(true)
+        #expect(!capture.isHardwareAvailable)
+        #expect(capture.previewSession == nil)
+        let snapshot = await capture.snapshot()
+        #expect(!snapshot.hasBothTracks && snapshot.generation == nil)
+        #expect(!hardware.hasPipeline)
+        await #expect(throws: PhoneVideoCaptureError.unavailable) { try await capture.preparePreview() }
+        await #expect(throws: PhoneVideoCaptureError.unavailable) { try await hardware.startPreview() }
+        #expect(!hardware.hasPipeline && !capture.isPreviewReady)
+        await capture.close()
+        // An idle capture can skip the hardware stop. Exercise teardown directly too.
+        await hardware.stop()
+        #expect(hardware.previewSession == nil)
+        #expect(!hardware.hasPipeline)
+    }
+    #endif
+
     @Test func permissionsDeniedNeverStartPreviewOrMicrophone() async {
         for denied in [AVMediaType.video, .audio] {
             let hardware = CaptureHardwareFixture()

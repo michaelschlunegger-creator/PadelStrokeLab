@@ -4,6 +4,39 @@ import UIKit
 final class OwnerPracticeSetupUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
+    @MainActor func testOfflineMixedModePreservesWristGuidanceAndRestoresOrdinaryDrill() {
+        let app = openSetup()
+        let scroll = app.scrollViews["practiceSetupScreen"]
+        choose("setupRacketArm", value: "Right", app: app, scroll: scroll)
+        choose("setupCurrentWrist", value: "Left", app: app, scroll: scroll)
+        let backhand = app.buttons["setupBackhand"]
+        reveal(backhand, in: scroll); backhand.tap()
+        let video = app.buttons["setupVideoMotion"]
+        reveal(video, in: scroll); video.tap()
+        XCTAssertEqual(video.value as? String, "Selected")
+        let mixed = app.staticTexts["mixedReferenceNotice"]
+        reveal(mixed, in: scroll)
+        XCTAssertTrue(mixed.label.contains("Mixed forehand + backhand"))
+        XCTAssertFalse(backhand.exists)
+        XCTAssertTrue(app.staticTexts["phoneWatchOrientationGuidance"].exists)
+        XCTAssertTrue(app.staticTexts["phoneWatchFitGuidance"].exists)
+        let frame = app.buttons["openPracticeCamera"]
+        XCTAssertTrue(frame.waitForExistence(timeout: 5))
+        XCTAssertFalse(frame.isEnabled)
+        let unavailable = app.staticTexts["setupCameraUnavailable"]
+        XCTAssertTrue(unavailable.exists)
+        XCTAssertTrue(unavailable.label.contains("Motion only"))
+        XCTAssertFalse(app.buttons["phoneCameraPrepare"].exists)
+        let motion = app.buttons["setupMotionOnly"]
+        reveal(motion, in: scroll); motion.tap()
+        reveal(backhand, in: scroll)
+        XCTAssertEqual(backhand.value as? String, "Selected")
+        XCTAssertEqual(motion.value as? String, "Selected")
+        XCTAssertFalse(frame.exists)
+        XCTAssertFalse(unavailable.exists)
+        XCTAssertFalse(mixed.exists)
+    }
+
     @MainActor func testEveryHandAndWristPairRequiresExplicitAnswersAndMirrorsGuidance() {
         let app = openSetup()
         let scroll = app.scrollViews["practiceSetupScreen"]
@@ -233,20 +266,22 @@ final class OwnerPracticeSetupUITests: XCTestCase {
         let app = openSetup(largeText: true, orientation: orientation)
         try app.performAccessibilityAudit(for: [.contrast, .sufficientElementDescription, .hitRegion, .textClipped, .trait])
         let scroll = app.scrollViews["practiceSetupScreen"]
-        checkLabeledChoices(app, in: scroll, orientation: orientation)
-        // The choice checks end on Right/Right. Keep detailed guidance coverage at largest text.
-        choose("setupCurrentWrist", value: "Left", app: app, scroll: scroll)
+        // Follow the screen order so we examine each page of the expanded wrist guide
+        // before reaching the recording modes at the largest accessibility size.
         for identifier in ["ownerAttestation", "motionStudyConsent", "optionalHeartRateConsent"] {
             let toggle = app.switches[identifier]
             reveal(toggle, in: scroll); XCTAssertTrue(toggle.isHittable)
         }
-        for identifier in ["setupForehand", "setupBackhand", "reviewAndPrepare"] {
-            let button = app.buttons[identifier]
-            reveal(button, in: scroll); XCTAssertTrue(button.exists)
-        }
+        checkLabeledChoices(app, in: scroll, orientation: orientation)
+        // The choice checks end on Right/Right. Keep detailed guidance coverage at largest text.
+        choose("setupCurrentWrist", value: "Left", app: app, scroll: scroll)
         for identifier in ["watchPlacementGuidance", "phoneWatchOrientationGuidance", "phoneWatchFitGuidance"] {
             let text = app.staticTexts[identifier]
             reveal(text, in: scroll); assertHorizontallyContained(text, in: scroll, app: app)
+        }
+        for identifier in ["setupMotionOnly", "setupVideoMotion", "setupForehand", "setupBackhand", "reviewAndPrepare"] {
+            let button = app.buttons[identifier]
+            reveal(button, in: scroll); XCTAssertTrue(button.exists)
         }
         capture("SYNTHETIC-owner-setup-largest-text-\(orientation.rawValue)", app: app, orientation: orientation)
         app.navigationBars.buttons.firstMatch.tap()

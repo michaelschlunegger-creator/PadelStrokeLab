@@ -6,6 +6,47 @@ import Testing
 /// All phone writes use the real bootstrap, P1 and owner journal in an owned temporary root.
 /// The existing transport adapter substitutes only the remote Watch and framework delivery.
 @Suite(.serialized) @MainActor struct OwnerPracticeSetupTests {
+    @Test func cameraRequiresTheExactAcceptedMixedChoicesAndRechecksCurrentWatch() async throws {
+        let f = try SetupFixture(); defer { f.remove() }
+        let model = try await prepared(f)
+        let first = try #require(model.acceptedCurrent)
+        model.updateChoices(.init(currentRacketArm: .left, usualHand: .right, intendedDrill: .forehandGroundstroke,
+                                  captureMode: .videoMotionMixedReferenceV1))
+        #expect(model.choices == first.draft.preferences && !model.canOpenCamera)
+        model.setVideoMode(true)
+        #expect(model.choices.intendedDrill == .otherUnclassified && !model.canOpenCamera)
+        model.changeHands(racket: .left, usual: .right)
+        #expect(model.choices.captureMode == .videoMotionMixedReferenceV1)
+        await model.reviewAndPrepare()
+        let accepted = try #require(model.acceptedCurrent)
+        #expect(accepted.practiceID == first.practiceID && accepted.draft.identity != first.draft.identity)
+        #expect(accepted.draft.preferences == model.choices && model.canOpenCamera)
+        let admission = try await model.videoMotionAdmission()
+        #expect(admission.preparation == accepted)
+        f.rotateGeneration(runtime: true)
+        await model.refreshWatch()
+        #expect(!model.canOpenCamera)
+        await #expect(throws: (any Error).self) { _ = try await model.videoMotionAdmission() }
+        model.setVideoMode(false)
+        #expect(model.choices.captureMode == nil && model.choices.currentRacketArm == .left && model.choices.usualHand == .right)
+        await model.closeForTesting()
+    }
+
+    @Test func queuedMixedSetupCannotArmAndOrdinaryBackhandRemainsAvailable() async throws {
+        let f = try SetupFixture(); defer { f.remove() }
+        let model = try await prepared(f)
+        model.updateChoices(backhand)
+        await model.reviewAndPrepare()
+        f.setWatchState(.recording); await model.refreshWatch()
+        model.setVideoMode(true); await model.reviewAndPrepare()
+        #expect(model.acceptedNext?.draft.preferences.captureMode == .videoMotionMixedReferenceV1)
+        #expect(!model.canOpenCamera)
+        await #expect(throws: (any Error).self) { _ = try await model.videoMotionAdmission() }
+        model.setVideoMode(false)
+        #expect(model.choices == backhand)
+        await model.closeForTesting()
+    }
+
     @Test func freshLoadAndStatusNeverSupplyConsentOrAcceptance() async throws {
         let f = try SetupFixture(); defer { f.remove() }
         let model = f.model()
@@ -440,7 +481,7 @@ import Testing
     }
 }
 
-private nonisolated final class SetupFixture: @unchecked Sendable {
+nonisolated final class SetupFixture: @unchecked Sendable {
     typealias Reply = @Sendable (Result<Data, OwnerTransportFailure>) -> Void
     let root: URL
     let phone: URL
@@ -470,7 +511,7 @@ private nonisolated final class SetupFixture: @unchecked Sendable {
     var offline: Bool { get { queue.sync { unavailable } } set { queue.sync { unavailable = newValue } } }
     var dropNextAppliedReply: Bool { get { queue.sync { dropApplied } } set { queue.sync { dropApplied = newValue } } }
 
-    init() throws {
+    init(videoMotionClock: (@Sendable () -> Double)? = nil, videoMotionAdapter: VideoMotionTransportAdapter? = nil) throws {
         let temporary = FileManager.default.temporaryDirectory
         try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
         root = temporary.resolvingSymlinksInPath()
@@ -484,7 +525,8 @@ private nonisolated final class SetupFixture: @unchecked Sendable {
         link = RecordingConnectivity(paths: try RecordingPaths(base: phone),
             backgroundStateProvider: { .init(activated: true, hasContentPending: false) }, backgroundTimeout: 5,
             ownerTransportAdapter: .init(request: { [weak self] data, reply in self?.request(data, reply: reply) },
-                control: { [weak self] data in try self?.control(data) }, draft: { _ in }))
+                control: { [weak self] data in try self?.control(data) }, draft: { _ in }),
+            videoMotionClock: videoMotionClock, videoMotionAdapter: videoMotionAdapter, enableNativeVideoTransport: false)
     }
     @MainActor func model(beforeReplyCommit: (@Sendable (OwnerPreparationMessage) async -> Void)? = nil) -> PracticeSetupModel {
         PracticeSetupModel(base: phone, connectivity: link, beforeReplyCommit: beforeReplyCommit)

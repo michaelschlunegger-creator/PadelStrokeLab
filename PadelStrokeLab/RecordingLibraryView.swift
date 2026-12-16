@@ -38,7 +38,8 @@ struct RecordingLibraryView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Image(systemName: "applewatch").font(.largeTitle).foregroundStyle(PracticeTheme.accent(scheme))
                         Text("Record your first set on your Watch").font(.title2.bold())
-                        Text("Wear your Watch on your racket arm. For the first test, record one intended shot per set, then stop and label it here. You do not need to touch a screen during the swing.")
+                        Text("Wear your Watch on your racket arm. In Video + Motion, play several strokes and say clean, mishit or unsure after each. Review them here after the set.")
+                            .accessibilityIdentifier("firstSetRecordingGuidance")
                         Text("Keep both apps available for transfer. Your Watch keeps its original recording.")
                             .font(.footnote).foregroundStyle(PracticeTheme.secondaryInk(scheme))
                     }

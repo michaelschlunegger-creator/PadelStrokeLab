@@ -22,12 +22,16 @@ private struct RecordingDeletion: Codable {
 final class RecordingLocalTransaction {
     private let ledger: Int32
     private let lockFD: Int32
+    private let notesRoot: URL
+    private let notesNode: OwnerBundleNode
     let recordingID: UUID
 
-    init(recordingID: UUID, notesRoot: URL, onContention: (() -> Void)? = nil) throws {
+    init(recordingID: UUID, notesRoot: URL, nonblocking: Bool = false, onContention: (() -> Void)? = nil) throws {
         self.recordingID = recordingID
         let root = try AnnotationFiles.root(notesRoot)
         defer { close(root) }
+        self.notesRoot = notesRoot
+        notesNode = try OwnerBundleNode(fd: root, directory: true)
         let directory = try AnnotationFiles.directory(".transactions", parent: root, create: true)
         let fd = openat(directory, recordingID.uuidString + ".lock", O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard fd >= 0 else { close(directory); throw AnnotationFiles.error("open recording transaction") }
@@ -41,6 +45,7 @@ final class RecordingLocalTransaction {
                 close(fd); close(directory); throw failure
             }
             onContention?()
+            if nonblocking { close(fd); close(directory); throw OwnerTelemetryError.unavailable }
             while flock(fd, LOCK_EX) != 0 {
             if errno == EINTR { continue }
             let failure = AnnotationFiles.error("lock recording transaction")
@@ -52,7 +57,41 @@ final class RecordingLocalTransaction {
 
     deinit { flock(lockFD, LOCK_UN); close(lockFD); close(ledger) }
 
+    /// Existing owner-only roots may predate raw storage. When raw storage
+    /// exists, all new owners contend on the exact same durable deletion ID.
+    static func admitOwnership(base: URL, id: UUID) throws -> RecordingLocalTransaction? {
+        let anchor = try OwnerBundleAnchor(base)
+        guard try OwnerBundleNode.at("Recordings", parent: anchor.fd, directory: true) != nil else { return nil }
+        let recordings = try AnnotationFiles.directory("Recordings", parent: anchor.fd, create: false)
+        defer { close(recordings) }
+        guard try OwnerBundleNode.at("notes", parent: recordings, directory: true) != nil else {
+            // A historical sibling named Recordings may contain no raw store
+            // at all. A partial managed root cannot prove a missing tombstone.
+            for name in ["raw", "inbox", "outbox"] {
+                guard try OwnerBundleNode.at(name, parent: recordings, directory: true) == nil else {
+                    throw OwnerPracticeBundleError.integrity
+                }
+            }
+            return nil
+        }
+        let notes = base.appendingPathComponent("Recordings/notes")
+        let transaction = try RecordingLocalTransaction(recordingID: id, notesRoot: notes, nonblocking: true)
+        try transaction.requireAvailable()
+        try anchor.check()
+        return transaction
+    }
+
+    func checkIdentity() throws {
+        let root = try AnnotationFiles.root(notesRoot)
+        defer { close(root) }
+        guard try OwnerBundleNode(fd: root, directory: true) == notesNode,
+              try OwnerBundleNode.at(".transactions", parent: root, directory: true) == OwnerBundleNode(fd: ledger, directory: true),
+              try OwnerBundleNode.at(recordingID.uuidString + ".lock", parent: ledger, directory: false) ==
+                OwnerBundleNode(fd: lockFD, directory: false) else { throw RecordingError.integrity("recording transaction changed") }
+    }
+
     func requireAvailable() throws {
+        try checkIdentity()
         if let data = try AnnotationFiles.read(recordingID.uuidString + ".deleted.json", directory: ledger, limit: 4096) {
             let value: RecordingDeletion = try RecordingJSON.decode(data, limit: 4096)
             guard value.schemaVersion == 1, value.recordingID == recordingID, ["phone", "watch"].contains(value.device) else {
@@ -63,13 +102,77 @@ final class RecordingLocalTransaction {
     }
 
     func markDeleted(device: String) throws {
+        try checkIdentity()
         let value = RecordingDeletion(schemaVersion: 1, recordingID: recordingID, device: device)
         try AnnotationFiles.publish(RecordingJSON.encode(value, limit: 4096),
             name: recordingID.uuidString + ".deleted.json", directory: ledger)
+        try checkIdentity()
     }
 }
 
 public enum RecordingLocalCopies {
+    /// Called after obtaining the exact recording transaction. The nonblocking
+    /// publication lease excludes both final rename and a prepared import that
+    /// has not acquired an externally visible name yet.
+    static func legacyLease(transaction: RecordingLocalTransaction, paths: RecordingPaths,
+                            connectivity: RecordingConnectivity?, cleanup: OwnerPracticeDevice? = nil) throws -> OwnerPracticePublicationLease {
+        let id = transaction.recordingID
+        let base = paths.rawRoot.deletingLastPathComponent().deletingLastPathComponent()
+        let retry: Bool
+        do { try transaction.requireAvailable(); retry = false }
+        catch RecordingLocalCopyError.deletedOnPhone where cleanup == .phone { retry = true }
+        catch RecordingLocalCopyError.deletedOnWatch where cleanup == .watch { retry = true }
+        try connectivity?.checkRawAdmission(recordingID: id, paths: paths)
+        try OwnerPracticeStore.requireMissingContext(base: base, id: id)
+        let raw = try OwnerBundleAnchor(paths.rawRoot)
+        if try OwnerBundleNode.at(id.uuidString, parent: raw.fd, directory: true) != nil {
+            let directory = try AnnotationFiles.directory(id.uuidString, parent: raw.fd, create: false)
+            defer { close(directory) }
+            if let bytes = try AnnotationFiles.read("metadata.json", directory: directory, limit: RecordingLimits.metadataBytes) {
+                let metadata = try RecordingChunkCodec.decodeMetadata(bytes)
+                guard metadata.recordingID == id, metadata.protocolVersion != RecordingCaptureMode.videoMotionMixedReferenceV1.protocolVersion else {
+                    throw OwnerPracticeBundleError.integrity
+                }
+            } else {
+                guard retry, try AnnotationFiles.names(directory, limit: 0).isEmpty else { throw OwnerPracticeBundleError.integrity }
+            }
+        }
+        try raw.check()
+        guard VideoMotionStore.retainedRecordingEvidence(base: base, recordingID: id) == .absent else {
+            throw OwnerPracticeBundleError.unavailable
+        }
+        let store = try OwnerPracticeReceiptStore(base: base)
+        let lease = try store.acquirePublicationLease()
+        guard try !AnnotationFiles.names(store.namespaceFD, limit: 258).contains(where: { $0.hasPrefix(".stage-") }),
+              try !OwnerPracticeTransferInventory.snapshots(base: base).contains(where: { $0.receipt.recordingIDs.contains(id) }),
+              try !OwnerPracticeDeletion.pending(base: base).contains(where: {
+                  $0.effectiveRecordingIDs.contains(id) || ($0.command.schemaVersion == 2 && !$0.wholePracticeRoleComplete)
+              }) else { throw OwnerPracticeBundleError.unavailable }
+        try store.check()
+        try connectivity?.checkRawAdmission(recordingID: id, paths: paths)
+        try transaction.checkIdentity()
+        return lease
+    }
+
+    public static func withLegacyRecording<Value>(recordingID: UUID, paths: RecordingPaths,
+        connectivity: RecordingConnectivity?, operation: () throws -> Value) throws -> Value {
+        let transaction = try RecordingLocalTransaction(recordingID: recordingID, notesRoot: paths.notesRoot, nonblocking: true)
+        let lease = try legacyLease(transaction: transaction, paths: paths, connectivity: connectivity)
+        defer { withExtendedLifetime((transaction, lease)) {} }
+        let result = try operation()
+        try transaction.checkIdentity()
+        return result
+    }
+
+    public static func deleteLegacyPhoneCopy(recordingID: UUID, paths: RecordingPaths,
+                                              connectivity: RecordingConnectivity?) throws {
+        let transaction = try RecordingLocalTransaction(recordingID: recordingID, notesRoot: paths.notesRoot, nonblocking: true)
+        let lease = try legacyLease(transaction: transaction, paths: paths, connectivity: connectivity, cleanup: .phone)
+        defer { withExtendedLifetime((transaction, lease)) {} }
+        try transaction.markDeleted(device: "phone")
+        try removePrivateCopies(recordingID: recordingID, paths: paths)
+    }
+
     /// Whole-practice cleanup already holds capture and transaction ownership.
     static func removeForPracticeDeletion(recordingID: UUID, paths: RecordingPaths,
                                          transaction: RecordingLocalTransaction, device: OwnerPracticeDevice) throws {
@@ -103,11 +206,13 @@ public enum RecordingLocalCopies {
         try removePrivateCopies(recordingID: recordingID, paths: paths)
     }
 
-    static func deleteWatchCopy(recordingID: UUID, paths: RecordingPaths, cancelTransfers: () -> Void) throws {
+    static func deleteWatchCopy(recordingID: UUID, paths: RecordingPaths, connectivity: RecordingConnectivity? = nil,
+                                cancelTransfers: () -> Void) throws {
         let lease = try RecordingCaptureLease(recordingID: recordingID, rawRoot: paths.rawRoot)
         defer { withExtendedLifetime(lease) {} }
         let transaction = try RecordingLocalTransaction(recordingID: recordingID, notesRoot: paths.notesRoot)
-        defer { withExtendedLifetime(transaction) {} }
+        let publication = try legacyLease(transaction: transaction, paths: paths, connectivity: connectivity, cleanup: .watch)
+        defer { withExtendedLifetime((transaction, publication)) {} }
         cancelTransfers()
         try transaction.markDeleted(device: "watch")
         let outbox = try AnnotationFiles.root(paths.outboxRoot)
@@ -184,10 +289,12 @@ public enum RecordingLocalCopies {
 
     /// WC owns its temporary file only until the callback returns. Copy it synchronously into a
     /// private inbox using bounded buffers, then enqueue the separate verification/install work.
-    static func copyIncoming(_ source: URL, recordingID: UUID, paths: RecordingPaths) throws -> URL {
-        let transaction = try RecordingLocalTransaction(recordingID: recordingID, notesRoot: paths.notesRoot)
+    static func copyIncoming(_ source: URL, recordingID: UUID, paths: RecordingPaths,
+        beforeWrite: (() throws -> Void)? = nil, onContention: (() -> Void)? = nil) throws -> URL {
+        let transaction = try RecordingLocalTransaction(recordingID: recordingID, notesRoot: paths.notesRoot, onContention: onContention)
         defer { withExtendedLifetime(transaction) {} }
         try transaction.requireAvailable()
+        try beforeWrite?()
         guard let canonical = realpath(source.deletingLastPathComponent().path, nil) else {
             throw AnnotationFiles.error("canonical received container")
         }
@@ -197,21 +304,32 @@ public enum RecordingLocalCopies {
         let (fd, size) = try AnnotationFiles.openFile(source.lastPathComponent, directory: parent)
         defer { close(fd) }
         guard size > 0, size <= RecordingArchive.maximumBytes else { throw RecordingError.limit("incoming archive") }
-        let inbox = try AnnotationFiles.root(paths.inboxRoot)
-        defer { close(inbox) }
-        let incoming = try AnnotationFiles.directory(recordingID.uuidString, parent: inbox, create: true)
-        defer { close(incoming) }
-        let name = UUID().uuidString + ".pslrecording"
-        let output = openat(incoming, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
-        guard output >= 0 else { throw AnnotationFiles.error("create incoming copy") }
-        defer { close(output) }
-        var remaining = size
-        while remaining > 0 {
-            let bytes = try AnnotationFiles.readExactly(fd, count: min(65_536, remaining))
-            try AnnotationFiles.write(bytes, fd: output); remaining -= bytes.count
+        let inbox = try OwnerBundleAnchor(paths.inboxRoot)
+        let id = recordingID.uuidString
+        let url = paths.inboxRoot.appendingPathComponent(id, isDirectory: true)
+        let child = try RecordingNamespace.withLock(inbox) { scope in
+            let exists = try OwnerBundleNode.at(id, parent: scope.fd, directory: true) != nil
+            try scope.reserve(exists ? 0 : 1)
+            if !exists {
+                guard mkdirat(scope.fd, id, 0o700) == 0 else { throw AnnotationFiles.error("create recording inbox") }
+                try AnnotationFiles.sync(scope.fd)
+            }
+            return try OwnerBundleAnchor(url)
         }
-        try AnnotationFiles.sync(output); try AnnotationFiles.sync(incoming)
-        return paths.inboxRoot.appendingPathComponent(recordingID.uuidString, isDirectory: true).appendingPathComponent(name)
+        let name = UUID().uuidString + ".pslrecording"
+        try RecordingNamespace.withLock(child) { scope in
+            try scope.reserve(1)
+            let output = try OwnerBundleIO.create(name, directory: scope.fd)
+            defer { close(output) }
+            var remaining = size
+            while remaining > 0 {
+                let bytes = try AnnotationFiles.readExactly(fd, count: min(65_536, remaining))
+                try AnnotationFiles.write(bytes, fd: output); remaining -= bytes.count
+            }
+            try AnnotationFiles.sync(output)
+            try AnnotationFiles.sync(scope.fd)
+        }
+        return url.appendingPathComponent(name)
     }
 
     static func removeIncomingCopy(_ url: URL, recordingID: UUID, paths: RecordingPaths) throws {
@@ -236,7 +354,9 @@ public enum RecordingLocalCopies {
         do { directory = try AnnotationFiles.directory(name, parent: parent, create: false) }
         catch RecordingError.io(_, let code) where code == ENOENT { return }
         defer { close(directory) }
-        for file in try AnnotationFiles.names(directory, limit: 4096) {
+        // Keep metadata until the last unlink so retries can still prove ID.
+        let files = try AnnotationFiles.names(directory, limit: 4096)
+        for file in files.filter({ $0 != "metadata.json" }) + files.filter({ $0 == "metadata.json" }) {
             try AnnotationFiles.safeName(file)
             var info = stat()
             guard fstatat(directory, file, &info, AT_SYMLINK_NOFOLLOW) == 0,

@@ -6,6 +6,163 @@ import UIKit
 final class OwnerPracticeReviewUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
+    #if DEBUG && targetEnvironment(simulator)
+    @MainActor func testReplaySeeksAndReopensCorrectedOwnerAttempt() {
+        let app = open(mode: "replay")
+        let detail = app.scrollViews["recordingDetailScreen"]
+        let review = app.scrollViews["review.screen"]
+        let editor = app.scrollViews["review.editor"]
+        let play = app.buttons["review.play"]
+        let seek = app.sliders["review.seek"]
+        let attempt = app.buttons["review.attempt.0"]
+        func openReview() {
+            let openButton = app.buttons["review.open"]
+            XCTAssertTrue(openButton.waitForExistence(timeout: 15))
+            reveal(openButton, in: detail)
+            XCTAssertTrue(openButton.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+            openButton.tap()
+            XCTAssertTrue(review.waitForExistence(timeout: 15))
+            XCTAssertTrue(play.waitForExistence(timeout: 15))
+            XCTAssertTrue(play.wait(for: \.isEnabled, toEqual: true, timeout: 15))
+            XCTAssertEqual(play.label, "Play")
+        }
+        func label(_ button: XCUIElement, stroke: String, contact: String) {
+            reveal(button, in: review)
+            XCTAssertTrue(button.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+            button.tap()
+            XCTAssertTrue(editor.waitForExistence(timeout: 10))
+            for name in ["review.stroke." + stroke, "review.contact." + contact, "review.save"] {
+                let choice = app.buttons[name]
+                reveal(choice, in: editor)
+                XCTAssertTrue(choice.isEnabled)
+                choice.tap()
+            }
+            XCTAssertTrue(editor.waitForNonExistence(timeout: 15))
+            XCTAssertTrue(attempt.waitForExistence(timeout: 10))
+            XCTAssertTrue(attempt.label.localizedCaseInsensitiveContains(stroke))
+            XCTAssertTrue(attempt.label.localizedCaseInsensitiveContains(contact))
+            XCTAssertFalse(app.buttons["review.attempt.1"].exists)
+        }
+        openReview()
+        reveal(play, in: review)
+        play.tap()
+        XCTAssertTrue(play.wait(for: \.label, toEqual: "Pause", timeout: 5))
+        play.tap()
+        XCTAssertTrue(play.wait(for: \.label, toEqual: "Play", timeout: 5))
+        reveal(seek, in: review)
+        seek.adjust(toNormalizedSliderPosition: 0.25)
+        let early = seek.value as? String
+        XCTAssertNotNil(early)
+        seek.adjust(toNormalizedSliderPosition: 0.6)
+        XCTAssertNotEqual(seek.value as? String, early)
+        let alignment = app.staticTexts["review.alignment"]
+        reveal(alignment, in: review)
+        XCTAssertTrue(alignment.label.localizedCaseInsensitiveContains("Estimated alignment"))
+        XCTAssertTrue(app.descendants(matching: .any)["review.motion"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["review.gaps"].exists)
+        capture("SYNTHETIC-replay-motion", app)
+        label(app.buttons["review.add"], stroke: "forehand", contact: "clean")
+        label(attempt, stroke: "backhand", contact: "unsure")
+        app.buttons["review.close"].tap()
+        XCTAssertTrue(review.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(detail.waitForExistence(timeout: 10))
+        app.navigationBars["Recording"].buttons.firstMatch.tap()
+        let library = app.scrollViews["recordingsScreen"]
+        XCTAssertTrue(library.waitForExistence(timeout: 10))
+        let row = app.buttons["recording-A6201022-0010-4000-8000-000000000001"]
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
+        reveal(row, in: library)
+        row.tap()
+        XCTAssertTrue(detail.waitForExistence(timeout: 10))
+        openReview()
+        reveal(attempt, in: review)
+        XCTAssertTrue(attempt.label.localizedCaseInsensitiveContains("backhand"))
+        XCTAssertTrue(attempt.label.localizedCaseInsensitiveContains("unsure"))
+        XCTAssertFalse(app.buttons["review.attempt.1"].exists)
+        capture("SYNTHETIC-replay-correction-reopened", app)
+        app.buttons["review.close"].tap()
+        XCTAssertTrue(review.waitForNonExistence(timeout: 10))
+    }
+
+    @MainActor func testNativeFilesCancelReleasesCopyAndAllowsAnotherPreview() {
+        let app = open(mode: "mixed")
+        let screen = app.scrollViews["recordingDetailScreen"]
+        let partial = screen.switches.matching(identifier: "Allow a partial copy").firstMatch
+        reveal(partial, in: screen)
+        let control = partial.switches.firstMatch
+        XCTAssertEqual(partial.value as? String, "0")
+        (control.exists ? control : partial).tap()
+        XCTAssertEqual(partial.value as? String, "1")
+
+        let check = screen.buttons["checkVideoMotionCopy"]
+        let summary = screen.staticTexts["videoMotionCopySummary"]
+        let saveCopy = screen.buttons["saveVideoMotionCopy"]
+        let cancelled = screen.staticTexts["Copy cancelled."]
+        let filesSave = app.buttons["DOCPicker.actionButton"]
+        let cancelButton = app.buttons["Cancel"]
+        let cancelItem = app.otherElements["Cancel"]
+        for attempt in 1...2 {
+            reveal(check, in: screen)
+            XCTAssertTrue(check.isEnabled)
+            check.tap()
+            XCTAssertTrue(summary.waitForExistence(timeout: 15))
+            XCTAssertTrue(summary.label.hasPrefix("Partial copy"))
+            XCTAssertTrue(screen.staticTexts["Original Watch motion samples included."].exists)
+            XCTAssertTrue(screen.staticTexts["Video and audio omitted."].exists)
+            XCTAssertFalse(cancelled.exists)
+            reveal(saveCopy, in: screen)
+            XCTAssertFalse(filesSave.exists)
+            if attempt == 1 {
+                saveCopy.tap()
+                // Checking the file also shows an in-app Cancel button.
+                guard filesSave.waitForExistence(timeout: 15), filesSave.label == "Save",
+                      !screen.buttons["Cancel"].exists else {
+                    capture("SYNTHETIC-Files-picker-unconfirmed", app)
+                    XCTFail("Could not identify the Files picker. No destination was selected.")
+                    return
+                }
+                capture("SYNTHETIC-Files-picker", app)
+                XCTAssertFalse(check.exists, "The app released its copy while Files still had it open.")
+                XCTAssertFalse(screen.staticTexts["Files could not open. Return to this set and try again."].exists)
+                XCTAssertFalse(cancelled.exists)
+                XCTAssertTrue(screen.staticTexts["Choose a destination or cancel in Files."].exists)
+                // At a local folder the Cancel proxy may actually cover More.
+                // Only go back to Browse. Never enter a location or touch More.
+                let bar = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
+                let browse = bar.buttons["BackButton"]
+                let more = bar.buttons["OverflowBarButtonItem"]
+                if browse.exists, browse.label == "Browse" {
+                    guard browse.isHittable, bar.staticTexts["On My iPhone"].exists else {
+                        capture("SYNTHETIC-Files-location-unconfirmed", app)
+                        XCTFail("Expected a local folder or Browse.")
+                        return
+                    }
+                    browse.tap()
+                }
+                let filesCancel = cancelButton.waitForExistence(timeout: 3) ? cancelButton : cancelItem
+                guard filesCancel.exists, filesCancel.label == "Cancel", filesCancel.isHittable,
+                      !more.exists || !filesCancel.frame.intersects(more.frame),
+                      !filesSave.exists || !filesCancel.frame.intersects(filesSave.frame),
+                      !screen.buttons["Cancel"].exists else {
+                    capture("SYNTHETIC-Files-cancel-unconfirmed", app)
+                    XCTFail("Could not identify the system Cancel action.")
+                    return
+                }
+                filesCancel.tap()
+                XCTAssertTrue(filesSave.waitForNonExistence(timeout: 10))
+            } else {
+                let discard = screen.buttons["Cancel"]
+                reveal(discard, in: screen)
+                discard.tap()
+            }
+            XCTAssertTrue(cancelled.waitForExistence(timeout: 15))
+            XCTAssertFalse(summary.exists)
+            reveal(cancelled, in: screen)
+            capture("SYNTHETIC-Files-cancelled-\(attempt)", app)
+        }
+    }
+    #endif
+
     @MainActor func testBothManualStrokesHaveOwnerCoverageAndExplicitExportPreview() throws {
         let app = open(mode: "included")
         let screen = app.scrollViews["recordingDetailScreen"]
@@ -62,7 +219,7 @@ final class OwnerPracticeReviewUITests: XCTestCase {
     }
 
     @MainActor func testWholePracticeDeleteRequiresExplicitScopeAndShowsPeerPending() {
-        let app = open(mode: "included")
+        let app = open(mode: "included", offlinePeer: true)
         let screen = app.scrollViews["recordingDetailScreen"]
         let delete = app.buttons["deleteEntirePractice"]
         reveal(delete, in: screen); delete.tap()
@@ -80,8 +237,10 @@ final class OwnerPracticeReviewUITests: XCTestCase {
         app.buttons["confirmPracticeDeletion"].tap()
         let pending = app.staticTexts["practiceDeletionStatus"]
         XCTAssertTrue(pending.waitForExistence(timeout: 10))
-        XCTAssertTrue(pending.label.localizedCaseInsensitiveContains("Watch cleanup pending"))
+        XCTAssertTrue(pending.label.localizedCaseInsensitiveContains("Watch cleanup pending"), pending.label)
         XCTAssertFalse(pending.label.localizedCaseInsensitiveContains("both devices deleted"))
+        XCTAssertFalse(app.buttons["recording-A6201022-0010-4000-8000-000000000001"].exists)
+        XCTAssertTrue(app.staticTexts["Record your first set on your Watch"].exists)
         capture("SYNTHETIC-O10-delete-peer-pending", app)
     }
 
@@ -150,12 +309,14 @@ final class OwnerPracticeReviewUITests: XCTestCase {
         capture("SYNTHETIC-O10-largest-\(orientation.rawValue)", app)
     }
 
-    @MainActor private func open(mode: String, large: Bool = false, orientation: UIDeviceOrientation = .portrait) -> XCUIApplication {
+    @MainActor private func open(mode: String, large: Bool = false, orientation: UIDeviceOrientation = .portrait,
+                                 offlinePeer: Bool = false) -> XCUIApplication {
         let originalAppearance = XCUIDevice.shared.appearance
         addTeardownBlock { await MainActor.run { XCUIDevice.shared.appearance = originalAppearance; XCUIDevice.shared.orientation = .portrait } }
         XCUIDevice.shared.appearance = .dark; XCUIDevice.shared.orientation = orientation
         let app = XCUIApplication()
         app.launchArguments = ["--owner-practice-review-fixture=\(mode)"]
+        if offlinePeer { app.launchArguments.append("--offline-review-peer") }
         if large { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch()
         let home = app.scrollViews["homeScreen"]
@@ -166,7 +327,7 @@ final class OwnerPracticeReviewUITests: XCTestCase {
         XCTAssertTrue(library.waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["SYNTHETIC UI REVIEW"].exists)
         let row = app.buttons["recording-A6201022-0010-4000-8000-000000000001"]
-        XCTAssertTrue(row.waitForExistence(timeout: 10)); reveal(row, in: library); row.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: mode == "replay" ? 40 : 10)); reveal(row, in: library); row.tap()
         XCTAssertTrue(app.scrollViews["recordingDetailScreen"].waitForExistence(timeout: 10))
         return app
     }

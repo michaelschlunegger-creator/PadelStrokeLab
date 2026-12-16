@@ -109,17 +109,31 @@ final class OwnerCaptureCoordinator {
     }
 
     func fencePracticeDeletion(_ practiceID: UUID) { fence.delete(practiceID) }
-    func deletePractice(_ practiceID: UUID, command: OwnerPracticeDeletionCommand? = nil) async throws -> OwnerPracticeDeletionAcknowledgment {
-        fencePracticeDeletion(practiceID)
+    func completedLocalReplay(_ request: OwnerPracticeDeletionRequest, connectivity: RecordingConnectivity) async throws
+        -> OwnerPracticeDeletionRequest.Result? {
+        let base = self.base
+        let result = try await worker.run { _, channel in
+            try request.completedLocalReplay(base: base, device: .watch, channel: channel, connectivity: connectivity)
+        }
+        apply(result.view)
+        return result.value
+    }
+
+    func preflightDeletion(_ request: OwnerPracticeDeletionRequest, connectivity: RecordingConnectivity) async throws {
+        let base = self.base
+        let result = try await worker.run { _, channel in
+            try request.preflight(base: base, channel: channel, connectivity: connectivity)
+        }
+        apply(result.view)
+    }
+
+    func executeDeletion(_ request: OwnerPracticeDeletionRequest, connectivity: RecordingConnectivity) async throws
+        -> OwnerPracticeDeletionRequest.Result {
         await beforePracticeDeletion?()
         try Task.checkCancellation()
         let base = self.base
         let result = try await worker.run { _, channel in
-            guard let authority = try channel.readSnapshot().authority else { throw OwnerCaptureFailure.unprepared }
-            let selected = try command ?? OwnerPracticeDeletion.makeCommand(base: base, authority: authority, practiceID: practiceID, requester: .watch)
-            guard selected.practiceID == practiceID else { throw OwnerPracticeBundleError.integrity }
-            try selected.requireOwner(authority)
-            return try OwnerPracticeDeletion.perform(command: selected, base: base, device: .watch, channel: channel)
+            try request.execute(base: base, device: .watch, channel: channel, connectivity: connectivity)
         }
         apply(result.view)
         return result.value
@@ -423,6 +437,29 @@ final class OwnerCaptureCoordinator {
     }
     func recoveryEnded() { recoveryBlocked = false; onChange?() }
 
+    /// A freshly checked channel snapshot plus the same ingress fence used by native admission.
+    func videoMotionAuthority(for binding: VideoMotionBinding, requireAcceptance: Bool) async throws -> WatchVideoMotionAuthority {
+        let preparation = binding.preparation, expected = fence.current, liveFence = fence
+        guard !requireAcceptance || acceptedPreparation == preparation else { throw OwnerCaptureFailure.stale }
+        let result = try await worker.run { _, channel in
+            try Self.validate(preparation, channel: channel)
+            return try channel.readSnapshot()
+        }
+        apply(result.view)
+        guard liveFence.videoMotionMatches(expected, authority: preparation.authority, practiceID: preparation.practiceID),
+              !requireAcceptance || acceptedPreparation == preparation else { throw OwnerCaptureFailure.stale }
+        return WatchVideoMotionAuthority(current: result.value,
+            isCurrent: { liveFence.videoMotionMatches(expected, authority: preparation.authority, practiceID: preparation.practiceID) },
+            commit: { operation in
+                try liveFence.withVideoMotionCurrent(expected, authority: preparation.authority,
+                    practiceID: preparation.practiceID, operation: operation)
+            })
+    }
+
+    func permitsLegacyInspection(_ generation: UUID) -> Bool {
+        fence.matches(generation) && pending == nil && !recoveryBlocked && lastError == nil
+    }
+
     func inspectContext(recordingID: UUID) async throws -> OwnerStoredContext {
         let result = try await worker.run { _, channel in try channel.inspectContext(recordingID: recordingID) }
         apply(result.view); return result.value
@@ -553,6 +590,20 @@ private nonisolated final class OwnerCaptureFence: @unchecked Sendable {
     init(ingress: OwnerPracticeDeletionIngress?) { self.ingress = ingress }
     func allows(_ authority: OwnerPracticeIdentity, practiceID: UUID) -> Bool {
         lock.withLock { !deletions.contains(practiceID) && ingress?.allows(authority, practiceID: practiceID) != false }
+    }
+    func videoMotionMatches(_ expected: UUID, authority: OwnerPracticeIdentity, practiceID: UUID) -> Bool {
+        lock.withLock {
+            value == expected && restrictions.isEmpty && !deletions.contains(practiceID)
+                && ingress?.allows(authority, practiceID: practiceID) != false
+        }
+    }
+    func withVideoMotionCurrent(_ expected: UUID, authority: OwnerPracticeIdentity, practiceID: UUID,
+                                operation: () throws -> Void) throws {
+        try lock.withLock {
+            guard value == expected, restrictions.isEmpty, !deletions.contains(practiceID) else { throw OwnerCaptureFailure.stale }
+            if let ingress { try ingress.withAllowed(authority, practiceID: practiceID, operation: operation) }
+            else { try operation() }
+        }
     }
     func claimAdmission(_ authority: OwnerPracticeIdentity, practiceID: UUID) throws {
         try lock.withLock {

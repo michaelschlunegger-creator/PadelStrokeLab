@@ -209,11 +209,17 @@ public final class OwnerPracticeStore {
         guard try AnnotationFiles.names(contextsFD, limit: Self.maximumContexts).count < Self.maximumContexts else {
             throw OwnerPracticeStorageError.capacity
         }
+        let admission = try PracticeHistoryAdmission(base: baseURL, practiceID: binding.context.practiceID,
+            capacity: OwnerPracticeStorageError.capacity, standaloneStore: Self.directoryName)
+        defer { admission.release() }
+        let transaction = try RecordingLocalTransaction.admitOwnership(base: baseURL, id: binding.context.recordingID)
+        defer { withExtendedLifetime(transaction) {} }
         let name = binding.context.recordingID.uuidString
         var contextFD: Int32 = -1
         do {
             // Reservation membership is committed before any context payload can exist.
-            try reserve(OwnerStoreReservation(kind: .context, id: binding.context.recordingID))
+            try transaction?.requireAvailable()
+            try reserve(OwnerStoreReservation(kind: .context, id: binding.context.recordingID), admission: admission)
             contextFD = try AnnotationFiles.directory(name, parent: contextsFD, create: false)
             try writeFault?(.contextReserved)
             try Self.writeImmutable(binding.rawMetadataBytes, name: "metadata.json", temporary: "metadata.pending",
@@ -239,6 +245,41 @@ public final class OwnerPracticeStore {
             poisoned = true
             throw error
         }
+    }
+
+    // Raw operations already own the ID's transaction. Inspect the checked
+    // membership without opening another authority owner or recovering state.
+    static func requireMissingContext(base: URL, id: UUID) throws {
+        let anchor = try OwnerBundleAnchor(base)
+        guard try OwnerBundleNode.at(directoryName, parent: anchor.fd, directory: true) != nil else {
+            guard try OwnerBundleNode.at(PracticeSetupChannel.directoryName, parent: anchor.fd, directory: true) == nil,
+                  try OwnerBundleNode.at(PracticeSetupStore.directoryName, parent: anchor.fd, directory: true) == nil else {
+                throw OwnerPracticeStorageError.integrity("missing owner namespace")
+            }
+            try anchor.check()
+            return
+        }
+        let root = try AnnotationFiles.directory(directoryName, parent: anchor.fd, create: false)
+        defer { close(root) }
+        let contexts = try AnnotationFiles.directory("contexts", parent: root, create: false)
+        defer { close(contexts) }
+        let guards = try AnnotationFiles.directory("guards", parent: root, create: false)
+        defer { close(guards) }
+        let lock = try AnnotationFiles.openFile(".lock", directory: root).0
+        defer { close(lock) }
+        try checkEntries(root: root, contexts: contexts, guards: guards, allowsMissingState: false)
+        let bytes = try OwnerBundleIO.required("state.json", directory: root, limit: maximumStateBytes)
+        let state = try decode(bytes)
+        try validateMembership(state, contexts: contexts, guards: guards)
+        guard state.reservation == nil,
+              try OwnerBundleNode.at("state.pending", parent: root, directory: false) == nil,
+              try OwnerBundleNode.at(id.uuidString, parent: contexts, directory: true) == nil,
+              try OwnerBundleNode.at(guardName(.recording, id), parent: guards, directory: false) == nil,
+              try OwnerBundleIO.required("state.json", directory: root, limit: maximumStateBytes) == bytes else {
+            throw OwnerPracticeStorageError.failedRecordingID
+        }
+        try checkOwnership(base: base, baseFD: anchor.fd, root: root, lock: lock, contexts: contexts, guards: guards)
+        try anchor.check()
     }
 
     public func inspectContext(recordingID: UUID) throws -> OwnerStoredContext {
@@ -288,12 +329,12 @@ public final class OwnerPracticeStore {
         try persistState(state)
     }
 
-    private func persistState(_ state: OwnerStoreState) throws {
+    private func persistState(_ state: OwnerStoreState, admission: PracticeHistoryAdmission? = nil) throws {
         let next = try Self.snapshot(state)
         let bytes = try Self.encode(state)
         guard bytes != expectedStateBytes else { return }
         do {
-            try Self.writeState(bytes, root: directoryFD, fault: writeFault)
+            try Self.writeState(bytes, root: directoryFD, admission: admission, fault: writeFault)
             try checkOwnership()
             guard try AnnotationFiles.read("state.json", directory: directoryFD,
                                             limit: Self.maximumStateBytes) == bytes else {
@@ -407,10 +448,26 @@ public final class OwnerPracticeStore {
         try AnnotationFiles.sync(descriptor)
     }
 
-    private func reserve(_ reservation: OwnerStoreReservation) throws {
+    static func admissionReservations(_ root: Int32) throws -> Set<String> {
+        var result = Set<String>()
+        // Read in publication order. A committed reservation can precede
+        // creation of its corresponding context stub.
+        for name in ["state.pending", "state.json"] {
+            guard let bytes = try AnnotationFiles.read(name, directory: root, limit: maximumStateBytes) else {
+                guard name == "state.pending" else { throw OwnerTelemetryError.integrity }
+                continue
+            }
+            if let pending = try decode(bytes).reservation, pending.kind == .context {
+                result.insert(pending.name)
+            }
+        }
+        return result
+    }
+
+    private func reserve(_ reservation: OwnerStoreReservation, admission: PracticeHistoryAdmission? = nil) throws {
         var pending = storedState
         pending.reservation = reservation
-        try persistState(pending)
+        try persistState(pending, admission: admission)
         try writeFault?(.reservationCommitted)
         try Self.ensureStub(reservation, contexts: contextsFD, guards: guardsFD,
             guardCreated: { try self.writeFault?(.guardReserved) })
@@ -602,7 +659,7 @@ public final class OwnerPracticeStore {
         }
     }
 
-    private static func writeState(_ bytes: Data, root: Int32,
+    private static func writeState(_ bytes: Data, root: Int32, admission: PracticeHistoryAdmission? = nil,
                                     fault: ((OwnerPracticeStoreStage) throws -> Void)?) throws {
         try removeStateTemporary(root)
         let descriptor = openat(root, "state.pending", O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
@@ -610,6 +667,7 @@ public final class OwnerPracticeStore {
         defer { close(descriptor) }
         try AnnotationFiles.write(bytes, fd: descriptor)
         try AnnotationFiles.sync(descriptor)
+        try admission?.reserved()
         try fault?(.stateTemporarySynced)
         guard renameat(root, "state.pending", root, "state.json") == 0 else { throw AnnotationFiles.error("publish owner state") }
         try fault?(.statePublished)

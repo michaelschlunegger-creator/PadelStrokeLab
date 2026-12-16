@@ -403,6 +403,11 @@ public final class OwnerPracticePreparedPublication: @unchecked Sendable {
     var beforeCancellationCleanup: (@Sendable () -> Void)?
     init(store: OwnerPracticeReceiptStore, lease: OwnerPracticePublicationLease, receipt: OwnerPracticeReceipt,
          name: String, temporary: OwnerBundleTemporary?, pins: OwnerBundlePublicationPins? = nil) throws {
+        // Legacy deletion must own this same publication lease. A late
+        // preparation cannot publish a UUID already deleted on this device.
+        for id in receipt.recordingIDs {
+            _ = try RecordingLocalTransaction.admitOwnership(base: store.directoryURL.deletingLastPathComponent(), id: id)
+        }
         self.store = store; self.lease = lease; self.receipt = receipt; scope = receipt.scope
         finalName = name; self.temporary = temporary
         if let temporary {

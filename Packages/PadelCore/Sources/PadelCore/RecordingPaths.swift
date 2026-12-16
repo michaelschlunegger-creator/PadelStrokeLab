@@ -1,24 +1,77 @@
 import Darwin
 import Foundation
 
+/// Count every retained name, including incomplete work. A caller that needs
+/// several publications can borrow the same lock only during this synchronous call.
+final class RecordingNamespace {
+    private let anchor: OwnerBundleAnchor
+    private var held = false
+    var fd: Int32 { anchor.fd }
+
+    private init(_ anchor: OwnerBundleAnchor) { self.anchor = anchor }
+
+    static func withLock<T>(_ anchor: OwnerBundleAnchor,
+                            _ body: (RecordingNamespace) throws -> T) throws -> T {
+        let scope = RecordingNamespace(anchor)
+        guard flock(anchor.fd, LOCK_EX | LOCK_NB) == 0 else {
+            throw AnnotationFiles.error("recording directory busy")
+        }
+        scope.held = true
+        defer { scope.held = false; flock(anchor.fd, LOCK_UN) }
+        try anchor.check()
+        let result = try body(scope)
+        try anchor.check()
+        return result
+    }
+
+    func check(_ other: Int32) throws {
+        guard held, try OwnerBundleNode(fd: other, directory: true) == OwnerBundleNode(fd: fd, directory: true)
+        else { throw RecordingError.integrity("recording directory changed") }
+        try anchor.check()
+    }
+
+    func reserve(_ growth: Int) throws {
+        try check(fd)
+        guard (0...4096).contains(growth) else { throw RecordingError.limit("directory growth") }
+        _ = try AnnotationFiles.names(fd, limit: 4096 - growth)
+    }
+
+    // Atomic replacement needs one transient entry. A new mutable record
+    // also leaves one entry free for its next replacement.
+    func publish(_ bytes: Data, name: String) throws {
+        let old = try OwnerBundleNode.at(name, parent: fd, directory: false)
+        try reserve(old == nil ? 2 : 1)
+        try AnnotationFiles.publish(bytes, name: name, directory: fd)
+        try check(fd)
+    }
+}
+
 /// An active capture and an immutable export cannot own the same recording simultaneously.
 /// Keep this object throughout capture, including pauses; releasing it or process exit unlocks.
 public final class RecordingCaptureLease {
     private let descriptor: Int32
 
     public init(recordingID: UUID, rawRoot: URL) throws {
-        let root = try AnnotationFiles.root(rawRoot)
-        defer { close(root) }
-        let fd = openat(root, ".capture-\(recordingID.uuidString).lock", O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0o600)
-        guard fd >= 0 else { throw AnnotationFiles.error("open capture lease") }
-        var info = stat()
-        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else {
-            close(fd); throw RecordingError.integrity("capture lease file")
-        }
-        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
-            close(fd); throw RecordingError.invalid("Recording is still active; stop it before export or transfer.")
-        }
-        descriptor = fd
+        let anchor = try OwnerBundleAnchor(rawRoot)
+        let name = ".capture-\(recordingID.uuidString).lock"
+        var fd: Int32 = -1
+        do {
+            try RecordingNamespace.withLock(anchor) { scope in
+                let old = try OwnerBundleNode.at(name, parent: scope.fd, directory: false)
+                try scope.reserve(old == nil ? 1 : 0)
+                let flags = O_RDWR | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK
+                fd = openat(scope.fd, name, old == nil ? flags | O_CREAT | O_EXCL : flags, 0o600)
+                guard fd >= 0 else { throw AnnotationFiles.error("open capture lease") }
+                let node = try OwnerBundleNode(fd: fd, directory: false)
+                guard old == nil || old == node,
+                      try OwnerBundleNode.at(name, parent: scope.fd, directory: false) == node
+                else { throw RecordingError.integrity("capture lease file") }
+                guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
+                    throw RecordingError.invalid("Recording is still active; stop it before export or transfer.")
+                }
+            }
+            descriptor = fd
+        } catch { if fd >= 0 { close(fd) }; throw error }
     }
 
     deinit { flock(descriptor, LOCK_UN); close(descriptor) }

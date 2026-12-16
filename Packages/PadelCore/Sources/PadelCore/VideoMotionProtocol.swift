@@ -181,6 +181,11 @@ public struct VideoMotionControlResult: Equatable, Sendable {
 /// and separately enforce engine limits. This pure model provides no authority or hardware proof.
 public struct VideoMotionProtocol: Sendable {
     public static let maximumOperations = 512
+    // A full set can still need two heartbeats every two seconds for
+    // 132 seconds, all timing revisions, acquisition and closing controls.
+    // Count both senders, including any sequence gaps caused by a slow link.
+    private static let armOperationLimit = maximumOperations / 2
+    private static let terminalReserve = 8
     public static let armLeaseSeconds: Double = 15
     public static let startupDeadlineSeconds: Double = 12
     public static let heartbeatTimeoutSeconds: Double = 6
@@ -193,6 +198,8 @@ public struct VideoMotionProtocol: Sendable {
     public let watchEpoch: UUID
     public let device: VideoMotionDevice
     public private(set) var phase: VideoMotionPhase = .armed
+    public private(set) var armBudgetExhausted = false
+    public var endedBeforeStart: Bool { phase == .terminal && startRequestedAt == nil }
     public private(set) var phoneStart: VideoMotionPhoneStart?
     public private(set) var motionReady: VideoMotionMotionReady?
     public private(set) var clockMapping: VideoMotionClockMapping?
@@ -257,12 +264,22 @@ public struct VideoMotionProtocol: Sendable {
         let previousSequence = envelope.sender == .phone ? phoneSequence : watchSequence
         guard envelope.sequence > previousSequence else { throw VideoMotionError.conflict }
         guard receipts.count < Self.maximumOperations else { throw VideoMotionError.capacity }
+        // Duplicates were answered above. New maintenance traffic must never
+        // spend the final slots reserved for either device to end the set.
+        switch envelope.message {
+        case .stop, .cancel, .finalized: break
+        default:
+            guard !armBudgetExhausted else { throw VideoMotionError.retired }
+            guard receipts.count < Self.maximumOperations - Self.terminalReserve else { throw VideoMotionError.capacity }
+        }
+        let combinedSequence = envelope.sequence + (envelope.sender == .phone ? watchSequence : phoneSequence)
         lastTime = time
         var effects = advanceDeadlines()
         if envelope.sender != device { lastPeerAt = time }
         switch envelope.message {
         case .start:
             guard phase == .armed else { throw VideoMotionError.conflict }
+            guard combinedSequence <= Self.armOperationLimit else { throw VideoMotionError.capacity }
             phase = .starting; startRequestedAt = time
             if device == .phone { localCaptureRequestedAt = time; effects.append(.beginLocalCapture) }
             else { effects.append(.requestPhoneStart) }
@@ -304,6 +321,12 @@ public struct VideoMotionProtocol: Sendable {
                 peerFinalization = fact
                 effects += stop(at: time, requestPeer: false)
             }
+        }
+        // The last slot may itself be Start. Otherwise retire the arm before
+        // another control can begin capture, even between coordinator polls.
+        if phase == .armed && combinedSequence >= Self.armOperationLimit {
+            armBudgetExhausted = true
+            phase = .terminal
         }
         if canCountdown && !countdownIssued { countdownIssued = true; effects.append(.beginCountdown) }
         if envelope.sender == .phone { phoneSequence = envelope.sequence } else { watchSequence = envelope.sequence }

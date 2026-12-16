@@ -42,7 +42,11 @@ public final class OwnerTelemetryStore {
     public static func create(base: URL, telemetry: OwnerPracticeTelemetry) throws -> OwnerTelemetryStore {
         // Validate the complete semantic envelope before touching the namespace.
         _ = try OwnerPracticeTelemetry.decode(telemetry.encoded())
-        return try acquire(base: base, practiceID: telemetry.header.practiceID, header: telemetry.header, initial: telemetry)
+        let admission = try PracticeHistoryAdmission(base: base, practiceID: telemetry.header.practiceID,
+            capacity: OwnerTelemetryError.capacity)
+        defer { admission.release() }
+        return try acquire(base: base, practiceID: telemetry.header.practiceID, header: telemetry.header,
+                           initial: telemetry, admission: admission)
     }
     public static func open(base: URL, practiceID: UUID, expectedHeader: OwnerTelemetryHeader) throws -> OwnerTelemetryStore {
         try acquire(base: base, practiceID: practiceID, header: expectedHeader, initial: nil)
@@ -57,21 +61,87 @@ public final class OwnerTelemetryStore {
         rootNode = nodes[4]; witnessNode = nodes[5]
         self.rootBytes = rootBytes; self.witnessBytes = witnessBytes; self.lockBytes = lockBytes; self.witnessName = witnessName
     }
+    static func admissionPractices(_ directory: Int32, base: Int32, owed: inout PracticeHistoryAdmission.Obligations) throws {
+        let marker = try required(rootMarker, in: base, limit: 4096).1
+        if marker == Data("pending\n".utf8) {
+            // No practice may be created before the namespace witness. A
+            // crashed, empty bootstrap must not block unrelated deletion.
+            guard try AnnotationFiles.names(directory, limit: 1).isEmpty,
+                  try named(directoryName, in: base, directory: true) == node(directory, directory: true)
+            else { throw OwnerTelemetryError.integrity }
+            return
+        }
+        let root: RootWitness = try OwnerCanonical.decode(marker, domain: "PSLOwnerTelemetryRoot1", limit: 4096)
+        guard root.schemaVersion == 1, try root.directory == node(directory, directory: true) else {
+            throw OwnerTelemetryError.integrity
+        }
+        // A publishing crash can leave the checked replacement alongside
+        // its permanent witness. Credit an ID only when the bytes join it.
+        let names = Set(try AnnotationFiles.names(directory, limit: 2 * 512 + 1))
+        for name in names {
+            if name.hasPrefix(".pending-") {
+                guard let token = UUID(uuidString: String(name.dropFirst(9))), name == ".pending-" + token.uuidString else {
+                    throw OwnerTelemetryError.integrity
+                }
+                let bytes = try required(name, in: directory, limit: 4096).1
+                guard let pending: Witness = try? OwnerCanonical.decode(bytes, domain: "PSLOwnerTelemetryWitness1",
+                    limit: 4096), pending.schemaVersion == 1 else {
+                    owed.unknown += 1
+                    continue
+                }
+                let id = pending.practiceID.uuidString.lowercased()
+                guard names.contains(".used-" + id), names.contains(id),
+                      try named(id, in: directory, directory: true) == pending.directory else {
+                    owed.unknown += 1
+                    continue
+                }
+                let used = try required(".used-" + id, in: directory, limit: 4096).1
+                if used != Data("pending\n".utf8) && used != bytes { owed.unknown += 1 }
+                continue
+            }
+            let used = name.hasPrefix(".used-"), raw = used ? String(name.dropFirst(6)) : name
+            guard let id = UUID(uuidString: raw), id.uuidString.lowercased() == raw else { throw OwnerTelemetryError.integrity }
+            if used {
+                let bytes = try required(name, in: directory, limit: 4096).1
+                if bytes != Data("pending\n".utf8) {
+                    let witness: Witness = try OwnerCanonical.decode(bytes, domain: "PSLOwnerTelemetryWitness1", limit: 4096)
+                    guard witness.schemaVersion == 1, witness.practiceID == id else { throw OwnerTelemetryError.integrity }
+                }
+            } else { _ = try named(name, in: directory, directory: true) }
+            owed.ids.insert(id)
+        }
+    }
     private static func acquire(base: URL, practiceID: UUID, header: OwnerTelemetryHeader,
-                                initial: OwnerPracticeTelemetry?) throws -> OwnerTelemetryStore {
+                                initial: OwnerPracticeTelemetry?, admission: PracticeHistoryAdmission? = nil) throws -> OwnerTelemetryStore {
         guard header.practiceID == practiceID else { throw OwnerTelemetryError.invalid("store practice identity") }
         let baseFD = try AnnotationFiles.root(base)
         var owned = [baseFD], transferred = false
         defer { if !transferred { for fd in owned.reversed() { Darwin.close(fd) } } }
         let existingRoot = try file(Self.rootMarker, in: baseFD, limit: 4096)
         let namespaceFD: Int32
-        if existingRoot == nil {
-            guard initial != nil, try !exists(directoryName, in: baseFD) else { throw OwnerTelemetryError.integrity }
-            try exclusive(Data("pending\n".utf8), name: rootMarker, in: baseFD)
-            guard mkdirat(baseFD, directoryName, 0o700) == 0 else { throw AnnotationFiles.error("create telemetry namespace") }
+        let pending = Data("pending\n".utf8)
+        if existingRoot == nil || existingRoot?.1 == pending {
+            // Only a creator holding the lifetime lock can complete the exact
+            // bootstrap marker, before there are any practice witnesses.
+            guard initial != nil, admission != nil else { throw OwnerTelemetryError.integrity }
+            let present = try exists(directoryName, in: baseFD)
+            if existingRoot == nil {
+                guard !present else { throw OwnerTelemetryError.integrity }
+                try exclusive(pending, name: rootMarker, in: baseFD)
+            }
+            let marker = try required(rootMarker, in: baseFD, limit: 4096)
+            guard marker.1 == pending, existingRoot == nil || existingRoot?.0 == marker.0 else {
+                throw OwnerTelemetryError.integrity
+            }
+            if !present {
+                guard mkdirat(baseFD, directoryName, 0o700) == 0 else { throw AnnotationFiles.error("create telemetry namespace") }
+            }
             namespaceFD = try AnnotationFiles.directory(directoryName, parent: baseFD, create: false)
             owned.append(namespaceFD)
             let root = RootWitness(schemaVersion: 1, directory: try node(namespaceFD, directory: true))
+            guard try AnnotationFiles.names(namespaceFD, limit: 1).isEmpty,
+                  try named(directoryName, in: baseFD, directory: true) == root.directory,
+                  try required(rootMarker, in: baseFD, limit: 4096) == marker else { throw OwnerTelemetryError.integrity }
             let bytes = try OwnerCanonical.encode(root, domain: "PSLOwnerTelemetryRoot1", limit: 4096)
             try AnnotationFiles.publish(bytes, name: rootMarker, directory: baseFD, replace: true)
         } else {
@@ -106,6 +176,7 @@ public final class OwnerTelemetryStore {
             guard witness.lock == lock.0 else { throw OwnerTelemetryError.integrity }
             try AnnotationFiles.publish(OwnerCanonical.encode(witness, domain: "PSLOwnerTelemetryWitness1", limit: 4096),
                 name: witnessName, directory: namespaceFD, replace: true)
+            try admission?.reserved()
         } else {
             let witnessFile = try required(witnessName, in: namespaceFD, limit: 4096)
             let witness: Witness = try OwnerCanonical.decode(witnessFile.1, domain: "PSLOwnerTelemetryWitness1", limit: 4096)

@@ -398,7 +398,7 @@ private func timestamp(_ seconds: Int64) throws -> VideoMotionMediaTimestamp {
     try .init(value: seconds * 48_000, timescale: 48_000, epoch: 0)
 }
 
-private func writerVideoBuffer(pts: CMTime, frame: Int) throws -> CMSampleBuffer {
+func writerVideoBuffer(pts: CMTime, frame: Int) throws -> CMSampleBuffer {
     var pixel: CVPixelBuffer?
     try #require(CVPixelBufferCreate(kCFAllocatorDefault, 64, 64, kCVPixelFormatType_32BGRA, nil, &pixel) == kCVReturnSuccess)
     let image = try #require(pixel)
@@ -415,7 +415,7 @@ private func writerVideoBuffer(pts: CMTime, frame: Int) throws -> CMSampleBuffer
     return try #require(sample)
 }
 
-private func writerAudioBuffer(pts: CMTime) throws -> CMSampleBuffer {
+func writerAudioBuffer(pts: CMTime) throws -> CMSampleBuffer {
     var description = AudioStreamBasicDescription(mSampleRate: 48_000, mFormatID: kAudioFormatLinearPCM,
         mFormatFlags: kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked, mBytesPerPacket: 2,
         mFramesPerPacket: 1, mBytesPerFrame: 2, mChannelsPerFrame: 1, mBitsPerChannel: 16, mReserved: 0)

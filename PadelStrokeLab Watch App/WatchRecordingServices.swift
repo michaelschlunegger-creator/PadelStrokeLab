@@ -19,6 +19,8 @@ final class WatchRecordingServices {
     private(set) var transfers: [UUID: String] = [:]
     private(set) var practiceDeletionMessage: String?
     var onPracticeDeleted: (([UUID]) -> Void)?
+    @ObservationIgnored weak var attachedVideoMotion: WatchVideoMotionCoordinator?
+    private let afterMissingRawContextInspection: (@MainActor (UUID) async throws -> Void)?
     private let beforePracticeImport: (@MainActor (URL) async throws -> Void)?
 
     init(environment: WatchRuntimeEnvironment = .current,
@@ -27,13 +29,15 @@ final class WatchRecordingServices {
          practiceClock: (@MainActor () throws -> OwnerTelemetryInstant)? = nil,
          beforeTelemetryPublication: (@MainActor (OwnerPracticeTelemetry) async throws -> Void)? = nil,
          injectedConnectivity: RecordingConnectivity? = nil,
-         beforePracticeImport: (@MainActor (URL) async throws -> Void)? = nil) {
+         beforePracticeImport: (@MainActor (URL) async throws -> Void)? = nil,
+         afterMissingRawContextInspection: (@MainActor (UUID) async throws -> Void)? = nil) {
+        self.afterMissingRawContextInspection = afterMissingRawContextInspection
         self.environment = environment
         self.beforePracticeImport = beforePracticeImport
         preferences = environment.preferenceSuite.flatMap(UserDefaults.init(suiteName:))
             ?? (environment.allowsHardware ? .standard : UserDefaults(suiteName: "PadelStrokeLab.Blocked.\(UUID().uuidString)")!)
         do {
-            let injected = workout != nil || heartRate != nil || practiceClock != nil || beforeTelemetryPublication != nil || injectedConnectivity != nil || beforePracticeImport != nil
+            let injected = workout != nil || heartRate != nil || practiceClock != nil || beforeTelemetryPublication != nil || injectedConnectivity != nil || beforePracticeImport != nil || afterMissingRawContextInspection != nil
             guard environment.failure == nil, !injected || environment.isCoherentFixture else { throw OwnerCaptureFailure.unavailable }
             try environment.prepareFixtureDirectory()
             let paths = try RecordingPaths(base: environment.base)
@@ -65,7 +69,11 @@ final class WatchRecordingServices {
             }
             connection?.onPracticeDeletion = { [weak self] command in
                 guard let self else { throw OwnerCaptureFailure.closed }
-                return try await self.performPracticeDeletion(command.practiceID, command: command)
+                return try await self.performPracticeDeletion(.incoming(command))
+            }
+            connection?.onPracticeDeletionAcknowledgment = { [weak self] ack in
+                guard let self else { throw OwnerCaptureFailure.closed }
+                _ = try await self.performPracticeDeletion(.peer(ack))
             }
             // The counted owner handler exists before the sole foreground/background activation.
             if environment.allowsHardware { connection?.activate() }
@@ -85,6 +93,13 @@ final class WatchRecordingServices {
         }
     }
 
+    /// Retained by the recorder. Constructing this only installs the interactive handler; no capture starts.
+    func makeVideoMotionCoordinator(recorder: WatchRecorderModel) -> WatchVideoMotionCoordinator? {
+        guard let paths, let coordinator, let connectivity, storageError == nil else { return nil }
+        return WatchVideoMotionCoordinator(base: paths.rawRoot.deletingLastPathComponent().deletingLastPathComponent(),
+            recorder: recorder, owner: coordinator, connectivity: connectivity)
+    }
+
     /// Ended owner practices use the complete envelope; historical raw-only recordings keep their old path.
     func queueRecording(_ id: UUID, timeline: CaptureTimeline) {
         guard let paths, let connectivity, let coordinator else { return }
@@ -92,7 +107,13 @@ final class WatchRecordingServices {
         Task { [weak self] in
             do {
                 let prepared = try await WatchPracticeTransferWorker.prepare(id: id, paths: paths, beforeImport: self?.beforePracticeImport)
-                guard let prepared else { connectivity.queue(recordingID: id, timeline: timeline); return }
+                guard let prepared else {
+                    guard let self, try await self.deletionPracticeID(recordingID: id) == nil else {
+                        throw OwnerPracticeBundleError.unavailable
+                    }
+                    connectivity.queueLegacy(recordingID: id, timeline: timeline)
+                    return
+                }
                 defer { prepared.publication.cancel() }
                 _ = try await coordinator.publishVerifiedPractice(scope: prepared.publication.scope,
                     preparedPublication: prepared.publication)
@@ -108,12 +129,17 @@ final class WatchRecordingServices {
     /// Collection consent is not deletion authority. Unknown owner evidence never becomes legacy.
     func deletionPracticeID(recordingID: UUID) async throws -> UUID? {
         guard ownerLoaded, storageError == nil, let coordinator, let paths else { throw OwnerCaptureFailure.unavailable }
+        let generation = coordinator.practiceStartupFence
         let stored = try await coordinator.inspectContext(recordingID: recordingID)
+        if case .missing = stored { try await afterMissingRawContextInspection?(recordingID) }
         let retained = try await WatchPracticeTransferWorker.deletionContext(id: recordingID, paths: paths)
         let context: OwnerRecordingContext
         switch stored {
         case .missing:
-            guard retained == nil else { throw OwnerPracticeBundleError.integrity }
+            guard retained == nil, let connectivity,
+                  try await WatchPracticeTransferWorker.absent(id: recordingID, paths: paths, connectivity: connectivity),
+                  case .missing = try await coordinator.inspectContext(recordingID: recordingID),
+                  coordinator.permitsLegacyInspection(generation) else { throw OwnerPracticeBundleError.integrity }
             return nil
         case .valid(let value):
             guard retained == nil || retained == value else { throw OwnerPracticeBundleError.conflict }
@@ -136,24 +162,38 @@ final class WatchRecordingServices {
         return Task { [weak self] in
             guard let self else { return }
             do {
-                let acknowledgment = try await performPracticeDeletion(practiceID)
-                for id in acknowledgment.command.recordingIDs { transfers.removeValue(forKey: id) }
-                practiceDeletionMessage = "Owner practice deleted on this Watch. Paired device deletion pending. Independent exports remain."
+                _ = try await performPracticeDeletion(.local(practiceID))
                 connectivity?.resumePracticeDeletions()
             } catch { practiceDeletionMessage = "Deletion incomplete. Retry to finish removing this practice." }
         }
     }
-    private func performPracticeDeletion(_ id: UUID, command: OwnerPracticeDeletionCommand? = nil) async throws -> OwnerPracticeDeletionAcknowledgment {
-        guard let coordinator, let practice else { throw OwnerCaptureFailure.unavailable }
-        if let command {
-            guard let authority = coordinator.authority else { throw OwnerCaptureFailure.unprepared }
-            try command.requireOwner(authority)
+    private func performPracticeDeletion(_ request: OwnerPracticeDeletionRequest) async throws -> OwnerPracticeDeletionAcknowledgment {
+        guard let coordinator, let practice, let connectivity else { throw OwnerCaptureFailure.unavailable }
+        let id = request.practiceID
+        if case .local = request {
+            if let result = try await coordinator.completedLocalReplay(request, connectivity: connectivity) {
+                return practiceDeleted(result)
+            }
+        } else {
+            try await coordinator.preflightDeletion(request, connectivity: connectivity)
+            coordinator.fencePracticeDeletion(id)
+            connectivity.fencePracticeDeletion(id)
         }
-        coordinator.fencePracticeDeletion(id); connectivity?.fencePracticeDeletion(id)
+        let current = attachedVideoMotion
+        try await current?.drainForDeletion(practiceID: id)
         try await practice.prepareForDeletion(practiceID: id)
-        let acknowledgment = try await coordinator.deletePractice(id, command: command)
-        for recordingID in acknowledgment.command.recordingIDs { transfers.removeValue(forKey: recordingID) }
-        onPracticeDeleted?(acknowledgment.command.recordingIDs)
+        guard current === attachedVideoMotion else { throw OwnerCaptureFailure.resourcesOpen }
+        let result = try await coordinator.executeDeletion(request, connectivity: connectivity)
+        return practiceDeleted(result)
+    }
+
+    private func practiceDeleted(_ result: OwnerPracticeDeletionRequest.Result) -> OwnerPracticeDeletionAcknowledgment {
+        let acknowledgment = result.acknowledgment
+        let ids = acknowledgment.effectiveRecordingIDs
+        for recordingID in ids { transfers.removeValue(forKey: recordingID) }
+        onPracticeDeleted?(ids)
+        practiceDeletionMessage = result.peerComplete ? "Practice deleted on Watch and iPhone. Independent exports remain." :
+            "Owner practice deleted on this Watch. Paired device deletion pending. Independent exports remain."
         return acknowledgment
     }
 
@@ -240,6 +280,14 @@ private nonisolated enum WatchPracticeTransferWorker {
         }
     }
 
+    static func absent(id: UUID, paths: RecordingPaths, connectivity: RecordingConnectivity) async throws -> Bool {
+        try await run {
+            let base = paths.rawRoot.deletingLastPathComponent().deletingLastPathComponent()
+            try connectivity.checkRawAdmission(recordingID: id, paths: paths)
+            return VideoMotionStore.retainedRecordingEvidence(base: base, recordingID: id) == .absent
+        }
+    }
+
     static func deletionContext(id: UUID, paths: RecordingPaths) async throws -> OwnerRecordingContext? {
         try await run {
             let base = paths.rawRoot.deletingLastPathComponent().deletingLastPathComponent()
@@ -276,19 +324,12 @@ private nonisolated enum WatchPracticeTransferWorker {
             }
             guard let historical else { return nil }
             guard historical.status != .open, historical.finalization != nil else { throw OwnerPracticeBundleError.unavailable }
-            // The same checked readback namespace used on iPhone is attributable before a receipt exists.
-            // Unknown/incomplete writer debris remains visible and makes deletion fail closed.
-            let name = ".owner-readback-" + UUID().uuidString
-            let parent = open(paths.outboxRoot.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-            guard parent >= 0 else { throw RecordingError.io(operation: "open practice staging parent", code: errno) }
-            defer { close(parent) }
-            guard mkdirat(parent, name, 0o700) == 0, fsync(parent) == 0 else {
-                throw RecordingError.io(operation: "create durable practice stage", code: errno)
-            }
-            let url = paths.outboxRoot.appendingPathComponent(name).appendingPathComponent("bundle")
+            // A direct outbox export enters both lifetime and namespace admission
+            // before staging. Whole-practice deletion checks the actual archive
+            // even when the process stopped before the first receipt existed.
+            let url = paths.outboxRoot.appendingPathComponent(UUID().uuidString + ".pslpractice")
             _ = try OwnerPracticeBundle.write(telemetry: historical, rawRoot: paths.rawRoot, notesRoot: paths.notesRoot,
                 revision: 1, heartRate: .asRecorded, destination: url)
-            guard fsync(parent) == 0 else { throw RecordingError.io(operation: "sync practice stage", code: errno) }
             return Candidate(url: url, newlyWritten: true)
         }
         guard let candidate else { return nil }
