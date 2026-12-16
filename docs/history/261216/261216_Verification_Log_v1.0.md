@@ -107,3 +107,49 @@ An independent design review supports pinning the Watch worker to one
 known compatible 27.2 pair and limiting the two boot commands separately.
 Keep the phone worker on 27.0. Keep the Xcode and SDK versions, deployment
 targets and app unchanged. The next candidate must repeat full verification.
+
+## Revised candidate e6efc50
+
+The new [workflow and evidence](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/e6efc50f57aa51eb7e236440afc3b1de37ac91c3/docs/testing/261216_Watch_27_2_CI_v1.0.md)
+are on `feature/watch-video-motion` at `e6efc50f57aa51eb7e236440afc3b1de37ac91c3`.
+GitHub matched all 606 files including 409 under docs. The verified manifest
+changed only in the workflow. App code, tests, Xcode 27.0, deployment
+targets, SDKs and the iPhone job's simulator versions remain unchanged.
+The Watch worker uses the pinned 27.2 pair. The hosted 27.0 Watch test
+remains a coverage gap.
+
+| [GitHub run](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49848106982) | Newly executed work | Worker assignment |
+| --- | --- | --- |
+| [Attempt 1](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49848106982/attempts/1) | [65 admission tests](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49848106982/job/153599548294) passed | Three other Core jobs had no runner, zero steps. The aggregate failed. |
+| [Attempt 2](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49848106982/attempts/2) | [18 deletion tests](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49848106982/job/153616781094) passed | Two other Core jobs had no runner, zero steps. The aggregate failed. |
+| [Attempt 3](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49848106982/attempts/3) | [583 remaining tests](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49848106982/job/153632227816) and [one retirement test](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49848106982/job/153632228523) passed | GitHub retained the earlier successful jobs. All four groups passed their coverage checks. Both platform workers started. |
+
+The [Watch job](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49848106982/job/153647527369) started the simulator in 105 seconds.
+The [phone job](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49848106982/job/153647527297) entered its simulator suite.
+A boot or build result alone cannot prove recording on the physical devices.
+
+### Platform results and Files investigation
+
+[Watch](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49848106982/job/153647527369) passed Release, Debug,
+158 app tests in 13 suites and nine UI executions. The [iPhone job](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49848106982/job/153647527297)
+built both configurations and passed the app suite with 168 passes and
+one hardware-only skip. One of 33 UI executions failed at
+`OwnerPracticeReviewUITests.swift:121`. Xcode exited 65. The aggregate
+failed. Keep this failed attempt.
+
+Inspection of the synthetic test result showed a tap on Save Copy at
+67.70 seconds and a 15-second wait beginning at 68.67. XCTest still
+could not see the system Save control at 83.95 seconds. The failure
+screenshot showed the local On My iPhone location, More and Save.
+The subsequent accessibility snapshot, retained at about 96 seconds,
+contained the expected document browser, Browse back control,
+`DOCPicker.actionButton` labelled Save and the app's pending Files
+message. No destination was selected. The evidence confirms delayed
+visibility to the test. It does not prove that cancellation, a native
+save or file cleanup completed in that failed run.
+
+A fresh phone-only run was requested to check reproducibility. The same
+app and UI test had passed on the previous commit. No source, deadline,
+assertion or test selection changed. The test still must identify the real
+system picker, cancel safely and allow a new preview. Keep physical native
+save, readback and file protection as separate acceptance checks.
