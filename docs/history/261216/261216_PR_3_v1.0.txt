@@ -1,0 +1,154 @@
+Public GitHub record · PR #3 · Add Padel Master owner forehand/backhand practice recording
+Snapshot taken 16 December 2026. Text below is historical. See the linked thread for updates.
+
+Opening post · 2026-10-22 · https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/3
+
+Padel Master provides owner forehand/backhand recording through phone-led setup, fresh playing-arm/fit confirmation on Watch, wrist-motion logging, optional owner heart rate/observed recovery, phone charts, verified transfer/export and whole-practice app-local deletion. Intended-shot choices and owner labels are not automatic recognition or validated quality. Sets retain120 active seconds and practices30 elapsed minutes; guests, GPS, other strokes and AI are later increments.
+
+Current candidate: `9fbb37673bebaf607f5f4862ec1909f5124f1fdd`, version1.0/build7, branch `feature/guided-padel-setup`, stacked into `feature/watch-recording-storage`. No merge or distribution release is authorized.
+
+The latest correction fixes a real clock-boundary defect: subtracting a fractional anchor from its canonical30-minute endpoint could round above1800 and prevent durable telemetry finalization. Core validation and three Watch cutoff checks now compare the same absolute endpoint, preserving strict rejection beyond it and actual native/writer closure. Deterministic regressions cover exact/adjacent endpoints, durable round-trip and honest publication failure. A separate three-line phone test-fixture isolation avoids its independent store reader racing automatic refresh; production observers and locks are unchanged.
+
+Validation:
+- Corrected pre-fix regression reproduces the exact-endpoint failure; focused Core35 and full Core390tests/29suites pass.
+- Fresh focused phone review12methods/18executions and local full phone app-host74/125 pass. Current full exact-head phone CI passes98methods/152executions, zero failures/skips.
+- Watch Debug test products compile without VM execution. Local Watch execution is unavailable because twoOS27bundles share one runtime identifier. The full unchanged Watch suite actually passed on exact-head CI's validated singleOS27runtime:132methods/209executions, zero failures/skips; no test or gate was waived.
+- Both Release builds and fresh signed phone/embeddedWatch build7 pass. Deep/strict signatures, companion identity, unexpired profiles and known-device coverage pass. Old signed build6 is not correction evidence.
+- Independent plan and saved-source reviews clear the six-file144+/24− increment. Final committed G6: **SAFE WITH NON-BLOCKING NOTES**, software GO for controlled development installation after live-device preflight. [Final review and exact-source evidence](https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/3#issuecomment-6356717126). Physical G7 and merge/release gates remain separate.
+- Current115-input manifest SHA256: `913511f978b91aaccedc8e98c088df545ead81b8fdd9f4ad71d413ea47aa17ec`.
+- [Exact-head CI39889602249](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/39889602249) completed **SUCCESS**: Core390methods/699executions, full phone98/152, full Watch132/209, zero failures/skips; all jobs and final foundation passed. Current candidate is not installed: latest live preflight reports both physical devices unavailable. Physical sampling/background/permission/transfer/battery behavior is unvalidated.
+
+Preserved failures:39840482415fixture paths;39847924301landscape UI driver;39864792158attempts1/2worker stalls(cancelled);39872894389runtime resolution;39875729703post-phone-boot service timeouts;39878224843successful phone boot followed by diagnostic inventory timeout that skipped phone tests (Core/fullWatchpassed; aggregatecorrectlyfailed). CI39880508648then failed2Watchterminal-state methods and1phoneindependent-reader execution; all27UIpassed. Separate host restart/service-hub/boot-timeout observations remain retained; application-crash cause and simulator-stall root remain unproven. No test retries, deadline relaxation, runtime deletion/download or omitted suites conceal these outcomes.
+
+[Deadline/root-cause verification](docs/testing/261023_Practice_Deadline_Correction_v1.0.md) · [phone fixture evidence](docs/testing/261023_Phone_Review_Fixture_Isolation_v1.0.md) · [CI isolation history](docs/testing/261023_CI_Platform_Isolation_v1.0.md) · [release gates](docs/RELEASE.md) · [physical runbook](docs/testing/261021_Owner_Forehand_Backhand_Physical_Runbook_v1.0.md).
+
+Live exact-commit CI/review and separate phone/Watch installation observations attach here without changing tested HEAD merely to record later outcomes. Installation, physical pass, merge and release are not claimed.
+
+----------------------------------------
+
+Comment 6353147189 · 2026-10-22 · https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/3#issuecomment-6353147189
+
+Exact candidate `cbd6c4fc17ae4456cc106bbfb3abe074d7a0d71e`: all seven affected Motion UI methods pass locally, and independent committed-source review found no concrete software blocker. App/Core production and signed-product inputs remain unchanged.
+
+CI39864792158 is not passing evidence. At2026-10-22T22:56:37Z the `Verify shared metadata` step still reported in progress from22:33:18Z, exceeding its configured15-minute budget by over8minutes. Independent review recommended one normal cancellation to preserve diagnostic evidence instead of waiting for the aggregate120-minute cap. Cancellation was requested; root cause remains UNKNOWN, and no app/Core failure is inferred. Live logs were unavailable through CLI/provider diagnostics. Inspect terminal logs/artifacts before any rerun or code change.
+
+No candidate installation, physical sensor pass, merge or release is claimed.
+
+----------------------------------------
+
+Comment 6353234358 · 2026-10-22 · https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/3#issuecomment-6353234358
+
+CI39864792158 attempt1 is CANCELLED, not passing evidence. Normal cancellation completed after the server grace period; the final job record still lists shared-code step as in progress. GitHub returns `log not found` for the job and zero retained artifacts. The saved API observations identify the exact source, timestamps and configured deadline; no app test failure can be inferred from absent output. GitHub Actions service status reports operational. Remote execution failed to yield a usable result; underlying cause remains UNKNOWN.
+
+No source change or assertion relaxation is justified by this missing evidence. Independent review is assessing one explicitly documented full-workflow run on a fresh worker at the same frozen commit. All software/device gates remain required; no installation, merge or release.
+
+----------------------------------------
+
+Comment 6353808685 · 2026-10-22 · https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/3#issuecomment-6353808685
+
+Exact `c8cbb67efb35be3be539b1d6bf2392179c29615a`: full shared-code verification has PASSED with the unchanged command and15-minute limit before task simulator creation. This establishes execution success for this run, not a proven diagnosis of the earlier stalls. Both preflight collection and its pinned upload passed; retained baseline shows7GBRAM/3CPU and20 shutdown simulators before Core. Remaining Release builds, full phone/Watch suites and final committed review are still pending. No installation or physical sensor pass is claimed.
+
+----------------------------------------
+
+Comment 6353979773 · 2026-10-22 · https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/3#issuecomment-6353979773
+
+CI39872894389 at `c8cbb67efb35be3be539b1d6bf2392179c29615a` FAILED during Watch simulator preparation. Full Core passed388tests/29suites,334.055seconds; its required step passed in6m49 before simulator creation. Both early diagnostic steps passed and artifacts were retained.
+
+Phone simulator boot succeeded. First Watch boot failed with NSPOSIXErrorDomain2: `Unable to boot device because we cannot determine the runtime bundle. No such file or directory`. The earlier cached inventory marked watchOS27.0/build24R362 available. No app/Watch test ran afterward; skipped Release/build/test steps are not passing evidence. Downloaded logs/artifacts preserve the exact failure. The cause is not established; image corruption is not inferred.
+
+Independent review approved a bounded CI-only correction: supported scan-and-mount, fresh runtime inventory and actual path validation before selection and first Watch boot; keep exactOS27 and all existing tests/deadlines. No deletion, download, OS downgrade, boot retry or automatic rerun loop is authorized by this correction. Astra is implementing only the workflow; app/Core/test sources remain unchanged. Full exact-head CI/review and separate installations remain pending.
+
+----------------------------------------
+
+Comment 6356717126 · 2026-10-23 · https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/3#issuecomment-6356717126
+
+Final software readiness checkpoint for `9fbb37673bebaf607f5f4862ec1909f5124f1fdd`, branch `feature/guided-padel-setup`, Padel Master1.0/build7.
+
+**Independent Codex G6 verdict: SAFE WITH NON-BLOCKING NOTES. Software GO for controlled development installation/testing; no concrete software blocker remains.** Reviewer was separate from implementation and reviewed committed source without modifications.
+
+[Exact-head CI39889602249](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/39889602249) completed SUCCESS: Core, full PHONE, full WATCH and final foundation all passed. Retained native reports show:
+- Core390methods/699executions passed.
+- iPhone98methods/152executions passed.
+- Watch132methods/209executions passed, including deterministic deadline/lifecycle regressions.
+- Zero failures or skips. No test retry, omission or weakened assertion was used.
+
+All115 portable inputs and Source11 bytes match; manifest SHA256 `913511f978b91aaccedc8e98c088df545ead81b8fdd9f4ad71d413ea47aa17ec`. Both Release builds and fresh signed phone/embeddedWatch build7 pass. Deep/strict signatures, companion relationship, unexpired provisioning and known-device coverage are verified. Old signed build6 is not used.
+
+Non-blocking observations are retained: Watch deletion-test QoS warning and Xcode post-test diagnostic-collection timeout. Complete test results are available; these do not establish an app failure. Local Watch runtime ambiguity was not bypassed: full required Watch execution was obtained on this exact-head CI runtime.
+
+**Installation has not been performed.** The latest physical preflight reports the iPhone and Watch unavailable to Xcode; restored live connections are required before separate installation/verification/launch. No raw device identifiers or readings are included here.
+
+G7 physical permissions, real motion acquisition, background continuity, transfer/export and battery remain unvalidated. This clears controlled development installation after successful live preflight, not merge/TestFlight/App Store release. No merge or release is authorized.
+
+Committed root-cause and verification documents: [deadline correction](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/9fbb37673bebaf607f5f4862ec1909f5124f1fdd/docs/testing/261023_Practice_Deadline_Correction_v1.0.md), [phone fixture isolation](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/9fbb37673bebaf607f5f4862ec1909f5124f1fdd/docs/testing/261023_Phone_Review_Fixture_Isolation_v1.0.md). This observation attaches to tested HEAD without triggering another source change merely to record outcomes.
+
+----------------------------------------
+
+Comment 6358365941 · 2026-10-23 · https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/3#issuecomment-6358365941
+
+## Physical installation checkpoint — 23 October 2026
+
+Candidate: `feature/guided-padel-setup`, commit `9fbb37673bebaf607f5f4862ec1909f5124f1fdd`.
+
+- The signed Padel Master Watch app, version 1.0 build 7, was installed successfully on the owner’s physical Apple Watch. A separate installed-app query confirmed build 7, and the launch command succeeded.
+- Watch executable SHA-256 matches the verified signed product: `9add1588eb9255151faa339492786bd4a4fb03b8997f633f96a25122e900a2da`.
+- The iPhone remains unreachable; its build-7 installation is not yet verified.
+- Core, Phone, Watch and foundation CI checks remain successful on this commit.
+- Installation/launch does not prove physical motion, background continuity, Health samples or transfer integrity. A controlled two-device dry run remains required before court collection. No merge or release performed.
+
+Next action: reconnect/unlock the iPhone, install and verify build 7, then run the documented owner forehand/backhand smoke test. Raw installation receipts remain private on the Mac.
+
+----------------------------------------
+
+Comment 6358493139 · 2026-10-23 · https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/3#issuecomment-6358493139
+
+## Both physical devices installed — 23 October 2026
+
+Candidate: `feature/guided-padel-setup`, commit `9fbb37673bebaf607f5f4862ec1909f5124f1fdd`; no source changes during installation.
+
+- **iPhone:** Padel Master version 1.0 build 7 installed successfully. A separate installed-app query confirmed build 7, and the launch command succeeded.
+- **Apple Watch:** separate installed-app query reconfirmed Padel Master version 1.0 build 7. Its installation and successful launch were recorded in the preceding checkpoint.
+- The iPhone executable SHA-256 was reconfirmed against the signed-product receipt: `d0a0b131ea52983c3ec2bb8e950521409a77db43e7c15a31e3eb2deda52f53bf`.
+- Installation blocker is resolved. No app uninstall or data erasure was performed.
+- Physical sensor acquisition, permission behavior, background continuity, HR availability, verified transfer/export and deletion remain **UNVERIFIED** until observed. Installation/launch is not court-readiness evidence.
+
+Next action: follow the owner forehand/backhand physical runbook, beginning with playing-arm fit/orientation and phone-led setup, then a short controlled recording-and-sync check before on-court collection. Raw installation receipts remain private on the Mac. No merge or release performed.
+
+----------------------------------------
+
+Comment 6362189689 · 2026-10-23 · https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/3#issuecomment-6362189689
+
+### Phone-led Watch placement correction — e38f84fa8aa8e65426b1e52317c2a40ea13c4c20
+
+The phone now asks **which hand holds the racket** and **which wrist currently wears the Watch**, requiring both answers. It then gives mirrored move/already-on-playing-arm guidance plus phone-led wrist/crown/fit instructions. The common right-racket/left-Watch combination is not assumed. Saved unusual handedness remains visible/correctable. Fresh Watch confirmations and local Start are unchanged.
+
+Scope is three phone production files, one focused UI test file and required documentation/checksum indexes. Watch/Core/capture/Health/transport/schema/project/workflow inputs are unchanged. Source E's 115-input manifest is `96fbe31f4273877c3fd51fb830cacdb5ddd6fbffc50c1f68c24de1f2a88d22e2`; all hashes verify and exactly four runtime/test paths differ from baseline `9fbb37673bebaf607f5f4862ec1909f5124f1fdd`.
+
+Local evidence:
+- Run 26: **5/5 affected setup UI methods PASS**, zero failures/skips, one invocation/no retries; suite429.270s. Covers all four side combinations, consent/offline, reset/re-entry/new-left, saved preference/draft preservation and explicit correction.
+- Run 18: **2/2 largest-text portrait/landscape native checks PASS**, zero failures/skips on Source D. Independent call-graph review verifies unchanged production/native-test inputs; those paths do not call the subsequently changed test helper. This is scoped evidence reuse, not final-test-hash execution. Exact-head CI still runs all seven methods.
+- Affected Debug test build24 and Release build23 **PASS**, phone plus embedded Watch dependency; signing disabled. Reported concurrency/metadata warnings originate in unchanged files.
+- Scoped diff and all115 current input checksums **PASS**; working tree clean and remote HEAD verified.
+- Original failing runs remain documented. Run20's near-header menu failure was corrected only by stronger pre-tap test positioning; actual native tap interception was not proven. All scenarios/audits/one-tap guards remain intact.
+
+[Verification record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/e38f84fa8aa8e65426b1e52317c2a40ea13c4c20/docs/testing/261023_Playing_Arm_Setup_UI_Verification_v1.0.md) · [scope contract](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/e38f84fa8aa8e65426b1e52317c2a40ea13c4c20/docs/design/261023_Playing_Arm_Setup_Correction_v1.0.md).
+
+Independent non-Astra read-only exact-commit review: **BLOCKED — gate-only; no code blockers found.** Remaining gate is full CI for this exact commit, including all seven focused UI methods and unchanged required suites. [Run39934374336](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/39934374336) is running for this HEAD. Baseline CI does not clear it. Re-review the same HEAD with its completed CI evidence for final gate clearance.
+
+The phone simulator has the corrected production UI and is at its home screen for the manual walkthrough. The physical phone/Watch retain the previously installed baseline build7. This patch has not been installed physically; no physical motion/Health/background/transfer pass, merge or release is claimed or performed.
+
+----------------------------------------
+
+Comment 6363091808 · 2026-10-23 · https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/3#issuecomment-6363091808
+
+### Relevant setup guidance — 2e6e4df46040c48dd2aaae0e19c3bdfbbad7dde8
+
+The phone now shows only its short confirmation when reported Watch wrist matches racket hand. The detailed move/orientation/fit instructions appear only for different sides. Explicit answers, preparation gating, general Start notice and all fresh Watch checks/local Start are unchanged. Customer-facing setup must show necessary actions and relevant guidance without adding work to successful states.
+
+Against baseline `e38f84fa8aa8e65426b1e52317c2a40ea13c4c20`, only `PracticeSetupView.swift`, existing `OwnerPracticeSetupUITests.swift` and bounded documentation/checksum indexes change. All115 current hashes verify; frozen v1.2 manifest is `6c61f2ca2135a5f41b59cd0e1658fa2e5845751b716a7cb66468a9aa8067d5d7`. Working tree clean and pushed HEAD verified.
+
+Local evidence: **3/3 affected UI methods PASS**, zero failures/skips, one invocation/no retries, suite513.965s. All four side combinations assert both correct absence and correct presence of details. Largest-text portrait and landscape both reran with all five native audit categories and detailed-guidance reachability; earlier native evidence is not reused. Debug/test and Release builds **PASS**, signing disabled. Phone simulator was updated; Watch and physical devices were not replaced.
+
+[Owner-approved v1.1 contract](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/2e6e4df46040c48dd2aaae0e19c3bdfbbad7dde8/docs/design/261023_Playing_Arm_Setup_Simplification_v1.1.md) · [retained evidence](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/2e6e4df46040c48dd2aaae0e19c3bdfbbad7dde8/docs/testing/261023_Relevant_Setup_UI_Verification_v1.0.md).
+
+Independent non-Astra read-only exact-commit review: **BLOCKED — CI gate only; no code findings.** Full CI must pass on this exact commit before gate clearance. The preceding run39934374336's Watch job failed UI-runner launch because CoreSimulator host_support was unavailable (405/no-such-process); underlying cause unknown, failure retained, no automatic retry or speculative infrastructure/Watch changes. New exact-head CI is required, and baseline/preceding evidence cannot clear it. No merge, release, physical replacement, or sensor/court-readiness clearance is granted.

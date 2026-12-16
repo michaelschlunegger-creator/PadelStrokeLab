@@ -1,0 +1,27 @@
+Public GitHub record · PR #2 · Add complete iPhone and Watch training logger
+Snapshot taken 16 December 2026. Text below is historical. See the linked thread for updates.
+
+Opening post · 2026-10-19 · https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/2
+
+Adds the complete owner-led first-training logger for iPhone and Apple Watch. Players select one of ten intended padel shot types per short set, confirm the Watch is on the playing arm, and record real accelerometer/device-motion data through an explicit workout. The workflow covers pause/resume/save, interruption recovery, verified Watch-to-phone delivery, review, owner-label revisions, export and confirmed local deletion. New collections use truthful manual-training protocol metadata; historical recordings remain readable.
+
+The blue/yellow/white presentation uses native glass treatments and supports large-text portrait/landscape navigation. A screenshot-collector cropping defect was isolated with paired full-screen captures and corrected in test evidence collection. The production timer/storage/lease wiring remains unchanged by the internal deterministic-clock test seam; real-storage regressions cover both-stream success and missing-stream interruption.
+
+### Validation
+
+- 108 core tests; 23 Watch and 8 iPhone app-host tests passed.
+- All 8 Watch and 9 final iPhone UI executions passed without retries; focused diagnostic runs and every historical failure are retained separately.
+- Both OS27 Release simulator builds and signed device build4 passed, with separate deep/strict signature verification for iPhone and embedded Watch.
+- Source manifest: 55 files, SHA256 ea180bdee7036dd996fda592301f773b31e28e2e5779adda279f890a6f19d295. All production/build/core/Watch files remain byte-identical across the final screenshot-only fixture correction.
+
+[Local evidence](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/bc5e73d473dfbcd33fbb8196c1cafc5436ed9f3e/docs/testing/261019_Complete_Training_Local_Evidence_v1.0.md) · [Physical runbook](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/bc5e73d473dfbcd33fbb8196c1cafc5436ed9f3e/docs/testing/261019_Complete_Training_Physical_Runbook_v1.0.md) · [UI screenshots](https://github.com/michaelschlunegger-creator/PadelStrokeLab/tree/bc5e73d473dfbcd33fbb8196c1cafc5436ed9f3e/docs/testing/screenshots/261019_Complete_Training)
+
+### Readiness
+
+Updated 20 October2026. Submitted source remains bc5e73d473dfbcd33fbb8196c1cafc5436ed9f3e on feature/watch-recording-storage, clean and unchanged. [Exact-HEAD CI](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/39276367832/job/118141587943) completed SUCCESS; all steps passed. Its sole annotation concerns GitHub Actions Node20/24 runtime deprecation and does not affect app installation. The retained artifact SHA256 is ec9e65e4052712e2c78144e43f7ed2438f5c1e1a2298ff213b44d8bde8fd0fa8. Independent review-only Astra Extra High audit and gate refresh found no source/pre-install code blockers; G5 and G6 code-review gates are clear for installation.
+
+Owner-authorized installation is now complete on physical iPhone15Pro (iOS27.2) and Apple WatchUltra2 (watchOS27.0.1). Each separate device query verified version1.0/build4 and each app launch succeeded. Fresh signature verification and executable hashes match the reviewed build; development profiles are unexpired. Separate installation, version and launch receipts are retained privately; personal hardware/signing identifiers are not published.
+
+G7 remains OPEN: actual motion capture, permissions, workout/background behavior, verified paired delivery, owner labels, export read-back, recovery, accessibility and battery still require the owner-led physical runbook. Installation/launch does not prove these behaviors or hit-quality measurement. The next action is to select Backhand volley on Watch Practice, then proceed one step at a time.
+
+This remains a draft stacked on the unmerged foundation branch chore/project-governance (PR1). Merge is BLOCKED pending physical evidence and owner approval. No merge or release is authorized. Owner labels are self assessments; automatic shot recognition and clean-hit scoring remain future validation work.

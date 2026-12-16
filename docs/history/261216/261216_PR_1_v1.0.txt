@@ -1,0 +1,30 @@
+Public GitHub record · PR #1 · Build iPhone and Watch preparation foundation with unified premium UI
+Snapshot taken 16 December 2026. Text below is historical. See the linked thread for updates.
+
+Opening post · 2026-10-16 · https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/1
+
+The generated iPhone/Watch project now provides an honest preparation flow for the owner-led contact-signal experiment: a practice home, forehand guide, five contact-reference categories and Watch playing-arm setup. A shared blue/yellow/white design package keeps all five implemented screens consistent, with native Liquid Glass action/navigation controls and opaque reading surfaces. This remains preparation only; recording, contact scores, transport, AI and community are future work.
+
+- Current code: `ee15c0ef86c99064bb1295c7550fba1daea66a3c`, branch `chore/project-governance`; main remains `f21bfab4dd6da9f96d7104bdfa3f06c5e4c92ea8`.
+- Product authority: PSL-SPEC-001 v1.1, retained iOS/watchOS27 decision, owner-led normal practice without mandatory paid coaching.
+- Foundation: versioned preliminary metadata and bounded deterministic JSON codec; no recording or measurement claims.
+- UI increment: five production files (PadelDesign manifest/source, both ContentViews, local-package integration), meaningful phone/Watch UI regressions and source/evidence maintenance. Signing, permissions, platform targets and PadelCore behavior are unchanged by the UI increment.
+
+### Validation
+
+- 29 PadelCore tests passed.
+- Final iPhone and Watch Release simulator builds passed with Xcode27.0.
+- Pre-contrast full Watch scheme passed all four phone/Watch targets: 14 executions / 10 distinct tests, zero failures/skips. The subsequent one-line Watch tint correction rebuilt both Release products and reran all five Watch test executions (four distinct), zero failures/skips. Per-file hashes retain unchanged phone/core test evidence; the changed Watch source does not inherit the old full-suite result.
+- Phone navigation/back/labels/recording notice passed at largest text in portrait and landscape. Watch confirmation resets on arm change and fresh launch; selected arm persists.
+- Source manifest (25 entries), whitespace check and workflow syntax passed. No automatic retries. Earlier test failures and rejected landscape captures are retained with diagnoses.
+- [Local evidence](docs/testing/261017_PremiumUI_Local_Evidence_v1.0.md), [design contract](docs/design/261017_Blue_Yellow_White_UI_Contract_v1.0.md), [screenshots](docs/design/screenshots/), [Gate Card](GATE_CARD.md).
+
+### Open gates and limits
+
+- Current [hosted CI](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/39031993296) is in progress. The preceding run failed before tests while booting Watch (CoreSimulator runtime-profile mismatch); no clean CI claim.
+- Independent Astra High review of9a77a32 was BLOCKED on low-contrast white/yellow native Watch dismissal. Current correction uses royal-blue navigation tint while keeping yellow setup accents; new picker capture inspected. [Review record](docs/reviews/261017_PremiumUI_Review_9a77a32_v1.0.md) and [current contrast evidence](docs/testing/261017_Watch_Navigation_Contrast_Evidence_v1.0.md) preserve the defect/correction. Fresh independent Astra High review of exact HEAD `ee15c0ef86c99064bb1295c7550fba1daea66a3c` returned **BLOCKED** on acceptance gates, with the prior contrast defect resolved and no remaining concrete code defect identified in the correction/integrated presentation scope. Reviewer verified all25 hashes, only WatchContentView changed, both rebuilt Release products, five passing Watch executions, and retained unchanged phone/core evidence. Remaining gates: current hosted CI still at simulator creation, unverified dark/complete largest-text landscape/Watch large-text visuals, final native preview cleanup after Mac unlock, and relevant physical acceptance after owner simulator review. Review only; no files changed or tests/simulators operated.
+- Dark-mode rendering and complete large-text landscape visual acceptance remain unverified. Functional landscape assertions pass, but XCTest landscape image exports contain cropped/black regions and were rejected as visual evidence. Watch large-text and full accessibility audit remain open.
+- Final Release apps were installed/launched only on dedicated simulators. Xcode27 uses Device Hub. The Mac locked before final portrait/window arrangement and Reduce Transparency cleanup; owner unlock is required to finish the live preview.
+- Physical installation is on explicit owner hold until simulator UI review. Earlier generic signed builds are historical and do not establish this UI source on hardware. No recording/sensor/connectivity/battery/accuracy/physical feasibility claim.
+
+Keep this PR draft. Merge and release are not authorized.
