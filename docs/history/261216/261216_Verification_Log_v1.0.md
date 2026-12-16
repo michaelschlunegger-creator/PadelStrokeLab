@@ -35,3 +35,56 @@ distribution is recorded at this checkpoint.
 runner was acquired. Each executed zero steps. Admission and retirement
 started normally. Preserve this attempt and request only the missing
 jobs and their dependants once GitHub closes the run.
+
+Admission and retirement passed. The aggregate correctly failed and
+the platform checks did not run.
+
+### Attempts 2 and 3
+
+[Attempt 2](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49801652084/attempts/2) retained the two successful
+checks. GitHub again assigned no runner to either missing job. The jobs
+executed zero steps. [Attempt 3](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49801652084/attempts/3) requested
+deletion on its own. No runner started it within 15 minutes. The remaining
+group kept its previous cancelled status. Both aggregate checks failed.
+
+The [hosted image list](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md)
+still identified Xcode 27.0 build 27A266a and the required simulator runtimes.
+The repository had no configured private runners. The general Actions status
+page showed operational. None of these checks proves capacity in this pool.
+Request the two unexecuted groups on the same revision and keep both
+successful jobs. No tests or timing requirements were changed.
+
+### Attempt 4 and fresh dispatch
+
+[Attempt 4](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49801652084/attempts/4) could not obtain either worker.
+The job annotations and zero executed steps confirmed that nothing in
+the test suites ran. The platform checks were skipped and the aggregate
+failed. Requesting one worker in isolation had also failed.
+
+GitHub [lists the required runner](https://github.com/actions/runner-images/issues/15397).
+Its [watchOS image investigation](https://github.com/actions/runner-images/issues/14946)
+describes a similar loss of the 24R362 runtime after simulator startup.
+That report is a possible explanation for the earlier simulator failures.
+The missing worker assignments happened before a simulator could start.
+
+A [fresh workflow dispatch](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49815295872) on the same SHA
+requested the complete suite with new jobs. All four workers started.
+Preserve both runs independently. Accept a full passing run only after
+checking the exact SHA and every required job.
+
+### Shared tests on the dispatched run
+
+All four groups and their coverage checks passed on `68aa325`. The job logs
+reported 667 test declarations in 72 suites. The times below are test execution
+times and exclude compilation.
+
+| Group | Tests | Suites | Seconds |
+| --- | ---: | ---: | ---: |
+| [Admission](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49815295872/job/153482849546) | 65 | 3 | 663.707 |
+| [Remaining suites](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49815295872/job/153482850554) | 583 | 67 | 428.248 |
+| [Deletion](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49815295872/job/153482850566) | 18 | 1 | 273.538 |
+| [Retirement](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49815295872/job/153482851344) | 1 | 1 | 604.852 |
+
+Both platform workers started. The iPhone job passed Release, built the
+Debug tests and entered the simulator suite. The Watch job reached the
+new pre-build boot check. Neither platform has a final verdict at this point.
