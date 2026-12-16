@@ -30,6 +30,16 @@ The owner approved committing and pushing the court candidate to the existing dr
 | 16 December | Resolve the playback blocker and proceed to testing. | Mac audio output advanced after the lid was opened and the console unlocked. Native playback then passed twice. A separate deletion timing failure passed on an unchanged full run after load settled. Keep both failures and the hardware-only file protection check visible. |
 | 16 December | Proceed with Git publication and document the correspondence. | Preserve signed products and private evidence locally. Publish source, tests, plans, verification history and sanitized decisions to the existing feature branch. Keep the draft open for automated checks and an independent review. |
 
+## GitHub verification follow-up · 16 December
+
+The owner asked to continue routine Git work and preserve the project
+correspondence. Publishing the three commits through [ecadca3](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/ecadca347bb9701c4e5419ef66a874fb0b480ead)
+preserved the earlier staged work. The remote file inventory matched the
+local tree. GitHub could not assign the first hosted runner. The second
+attempt reached the shared test time limit. The [CI evidence](testing/261216_Core_CI_Coverage_v1.0.md)
+records both failures, the four required groups and the isolated child-process
+reporting fix. The signed app inputs did not change.
+
 ## Next acceptance decision
 
 1. Check the exact submitted revision on GitHub. Record any failed or missing job and the independent review verdict against the same revision.

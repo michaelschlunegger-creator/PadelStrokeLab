@@ -10,6 +10,10 @@ permissions:
 
 jobs:
   core:
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [deletion, retirement, admission, remaining]
     runs-on: xcode-27
     timeout-minutes: 120
     env:
@@ -37,8 +41,8 @@ jobs:
           exec > >(tee "$EVIDENCE/preflight.log") 2>&1
           git rev-parse HEAD
           git status --short
-          python3 tools/court_candidate.py | cmp - docs/testing/261215_Court_Candidate_v1.0.sha256
-          shasum -a 256 -c docs/testing/261215_Court_Candidate_v1.0.sha256
+          python3 tools/court_candidate.py | cmp - docs/testing/261216_Court_CI_Inputs_v1.0.sha256
+          shasum -a 256 -c docs/testing/261216_Court_CI_Inputs_v1.0.sha256
           test -d "$DEVELOPER_DIR"
           toolchain_version="$(xcodebuild -version)"
           printf '%s\n' "$toolchain_version"
@@ -70,12 +74,14 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: core-preflight-${{ github.run_id }}-${{ github.run_attempt }}
+          name: core-preflight-${{ matrix.group }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ env.EVIDENCE }}/core-preflight.log
           if-no-files-found: error
           retention-days: 14
-      - name: Verify shared metadata
+      - name: Verify shared metadata and complete group coverage
         timeout-minutes: 15
+        env:
+          CORE_GROUP: ${{ matrix.group }}
         run: |
           set -euo pipefail
           (
@@ -96,13 +102,21 @@ jobs:
           ) &
           core_monitor_pid=$!
           trap 'core_status=$?; trap - EXIT; kill "$core_monitor_pid" 2>/dev/null || true; wait "$core_monitor_pid" 2>/dev/null || true; exit "$core_status"' EXIT
-          xcrun swift test --package-path Packages/PadelCore --scratch-path "$RUNNER_TEMP/foundation-core" --no-parallel 2>&1 | tee "$EVIDENCE/core-tests.log"
+          package=(--package-path Packages/PadelCore --scratch-path "$RUNNER_TEMP/foundation-core")
+          inventory="$EVIDENCE/core-test-list.txt"
+          events="$RUNNER_TEMP/core-events.jsonl"
+          xcrun swift build --build-tests "${package[@]}" 2>&1 | tee "$EVIDENCE/core-build.log"
+          xcrun swift test list "${package[@]}" --skip-build > "$inventory"
+          selection=$(python3 tools/core_groups.py filter "$CORE_GROUP" "$inventory")
+          xcrun swift test --no-parallel "${package[@]}" --skip-build --filter "$selection" \
+            --event-stream-output-path "$events" 2>&1 | tee "$EVIDENCE/core-tests.log"
+          python3 tools/core_groups.py verify "$CORE_GROUP" "$inventory" "$events" | tee "$EVIDENCE/core-coverage.txt"
 
       - name: Retain successful and failed evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: foundation-core-${{ github.run_id }}-${{ github.run_attempt }}
+          name: foundation-core-${{ matrix.group }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ env.EVIDENCE }}
           if-no-files-found: warn
           retention-days: 14
@@ -141,8 +155,8 @@ jobs:
           exec > >(tee "$EVIDENCE/preflight.log") 2>&1
           git rev-parse HEAD
           git status --short
-          python3 tools/court_candidate.py | cmp - docs/testing/261215_Court_Candidate_v1.0.sha256
-          shasum -a 256 -c docs/testing/261215_Court_Candidate_v1.0.sha256
+          python3 tools/court_candidate.py | cmp - docs/testing/261216_Court_CI_Inputs_v1.0.sha256
+          shasum -a 256 -c docs/testing/261216_Court_CI_Inputs_v1.0.sha256
           test -d "$DEVELOPER_DIR"
           toolchain_version="$(xcodebuild -version)"
           printf '%s\n' "$toolchain_version"

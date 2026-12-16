@@ -3,7 +3,7 @@
 [Plan](docs/261214_Development_Direction_v1.0.md) ·
 [Court checklist](docs/261215_Court_Test_Readiness_v1.0.md) ·
 [Results and failures](docs/testing/261215_Court_Review_v1.0.md) ·
-[Candidate inventory](docs/testing/261215_Court_Candidate_v1.0.sha256)
+[Current CI inventory](docs/testing/261216_Court_CI_Inputs_v1.0.sha256) · [CI evidence](docs/testing/261216_Core_CI_Coverage_v1.0.md)
 
 [Correspondence and decisions](docs/261216_Project_Correspondence_v1.0.md) ·
 [Draft PR #5](https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/5)
@@ -18,14 +18,14 @@ installation does not establish a new installation.
 | --- | --- |
 | Save and transfer | A two-set simulator run verified separate video and audio, Watch samples, restored labels and exported original bytes. Restrict access to authorized owner data. Unknown files block cleanup. Preserve all 512 history slots. |
 | Capture and review | Phone-led setup, Watch controls, media replay with wrist charts and manual attempt revisions are implemented locally. Match only a decoded picture with measured motion coverage. Preserve uncertainty, gaps and the original recordings. |
-| Verification | 191 input hashes match. Core passed 667 tests, Watch passed 158 app and 8 UI cases, and iPhone passed 30 UI cases. iPhone app tests passed 168 cases and skipped the hardware-only file protection check. Playback passed twice. The deletion timing failure and follow-up pass are recorded for review. Both products are signed. |
+| Verification | The 191 original inputs and the 192-input CI revision are reconciled. App code is unchanged. Core passed 667 tests, Watch passed 158 app and 8 UI cases, and iPhone passed 30 UI cases. iPhone app tests passed 168 cases and skipped the hardware-only file protection check. Playback passed twice. The deletion timing failure and follow-up pass are recorded for review. Both products are signed. |
 | Physical devices | No installation or physical result for this candidate. Check identities, permissions, real timing, interruption, offline recovery, native Files save and deletion on both devices. Run the indoor protocol before 10 forehands and 10 backhands. |
 
 High risks are inaccurate timing and false confirmation, interruption and
 sensitive data retention. No new upload, automated contact scoring or
 TestFlight release. Keep hardware off while software verification is open.
 
-**Next action.** Verify GitHub checks on the draft PR head and complete independent review before bench installation.
+**Next action.** Verify the four Core groups and the platform checks on the new draft PR head. Obtain independent review before bench installation.
 
 # Previous checkpoint — 15 December 2026
 

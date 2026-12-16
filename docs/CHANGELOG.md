@@ -1,3 +1,10 @@
+## 16 December 2026 · Verification
+
+The first GitHub worker was unavailable and the next reached the existing
+15-minute Core step limit. Split the same suite into four mandatory groups.
+Check discovery and execution by full name. Prevent a crash-test subprocess
+from overwriting the parent report. [Results and contract](testing/261216_Core_CI_Coverage_v1.0.md).
+
 ## 15 December 2026 · Court trial
 
 Added iPhone playback of the original audio and video with timestamped wrist acceleration and rotation, gap-aware alignment, owner corrections and editable mixed stroke labels. Fixed export of fractional Watch times. Reduced duplicate clock data in retained evidence. [Verification and limitations](testing/261215_Court_Review_v1.0.md).
