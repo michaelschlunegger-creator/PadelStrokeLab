@@ -5,8 +5,10 @@
 Start with the [owner requests and decisions](../261216_Project_Correspondence_v1.0.md).
 Use the [current authority](../PRODUCT_AUTHORITY.md) to resolve conflicts and
 the [verification log](261216/261216_Verification_Log_v1.0.md) for results
-after the [submitted build](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/68aa325c82a5ead9d4cd61d9f40f081ce57391f6).
-This documentation branch preserves the record without changing the code under test.
+for the [submitted build](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/e6efc50f57aa51eb7e236440afc3b1de37ac91c3).
+The archive starts at `68aa325`. Follow the [current gate](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/e6efc50f57aa51eb7e236440afc3b1de37ac91c3/GATE_CARD.md)
+and [new Watch CI decision](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/e6efc50f57aa51eb7e236440afc3b1de37ac91c3/docs/testing/261216_Watch_27_2_CI_v1.0.md)
+on the implementation branch. This archive leaves the code under test unchanged.
 
 ## Current work
 
@@ -15,12 +17,12 @@ This documentation branch preserves the record without changing the code under t
 | What are we building? | [Specifications v1.1 and scope of works](../product/261016_App_Specifications_PSL-SPEC-001_v1.1.txt) · [Product](../PRODUCT.md) |
 | What comes first? | [Development direction](../261214_Development_Direction_v1.0.md) · [Plan](../PLAN.md) |
 | How is recording protected? | [Architecture](../ARCHITECTURE.md) · [Completion plan](../261025_Video_Motion_Completion_Plan_v1.0.md) |
-| What has passed? | [Gate Card](../../GATE_CARD.md) · [Tests](../TESTING.md) · [Watch runtime investigation](../testing/261216_Watch_CI_Runtime_v1.0.md) |
+| What has passed? | [Earlier Gate Card](../../GATE_CARD.md) · [Tests](../TESTING.md) · [Watch runtime investigation](../testing/261216_Watch_CI_Runtime_v1.0.md) |
 | What is needed before court use? | [Indoor rehearsal](../261215_Court_Test_Readiness_v1.0.md) · [Handover](../HANDOVER.md) · [Release status](../RELEASE.md) |
 
 ## GitHub correspondence
 
-The snapshots include the public text of all five threads and all ten
+The snapshots include the public text of all five pre-archive threads and all ten
 discussion comments visible during the check. There were no submitted GitHub
 pull request reviews or inline review comments. Independent Codex reports
 are recorded separately in the test evidence and discussion. Follow the

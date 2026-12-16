@@ -153,3 +153,26 @@ app and UI test had passed on the previous commit. No source, deadline,
 assertion or test selection changed. The test still must identify the real
 system picker, cancel safely and allow a new preview. Keep physical native
 save, readback and file protection as separate acceptance checks.
+
+## 17 December 2026 · Complete software run
+
+[Attempt 4](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49848106982/attempts/4) retained the passing Core and
+Watch jobs. The [new iPhone worker](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49848106982/job/153737743339)
+passed both builds, the app suite with 168 passes and one hardware-only
+skip, and all 33 UI executions. The complete Files test passed in 121.505
+seconds with the original assertions and 15-second picker wait. Review
+the earlier timing failure alongside this pass.
+
+The [aggregate job](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49848106982/job/153816754933) and all six
+required jobs passed. The draft PR checks, local Git, upstream, published
+branch and [192 inputs](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/e6efc50f57aa51eb7e236440afc3b1de37ac91c3/docs/testing/261216_Watch_27_2_Inputs_v1.0.sha256)
+were reconciled at `e6efc50f57aa51eb7e236440afc3b1de37ac91c3`.
+A fresh independent GPT-6.3 Astra Extra High review was requested for
+the committed code after the successful run.
+
+Signing and provisioning checks passed again for iPhone 15 Pro and Apple
+Watch Ultra 2 on OS 27.2.1. Both products are Padel Master 1.0 (8).
+Device eligibility does not establish connectivity. The phone query
+timed out, Watch was unavailable and Xcode marked both unavailable.
+The Mac did not detect the phone over USB. The owner was asked to
+reconnect it. No installation or device test was claimed.
