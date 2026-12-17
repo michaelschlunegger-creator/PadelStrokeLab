@@ -441,3 +441,26 @@ the same 12-second user action. The correction must preserve existing
 offline continuation after real acquisition. No change to the owner's
 recordings, consent, limits, court protocol or distribution scope.
 The setup remains a local development experiment.
+
+## 18 December · Watch admission at 9c224fe
+
+[Source](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/9c224fefd9cefca76dbaaa682462829f2e90c3f6) · [Local results](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/9c224fefd9cefca76dbaaa682462829f2e90c3f6/docs/testing/261218_Court_Watch_Start_v1.0.md) · [Source inventory](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/9c224fefd9cefca76dbaaa682462829f2e90c3f6/docs/testing/261218_Court_Watch_Start_Inputs_v1.0.sha256) · [GitHub run](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50153525992)
+
+The Watch tests reproduced both review findings. The delayed authorization
+and phone proof cases failed with five issues. After those corrections
+the same two tests passed, while a separate held-permission test failed
+three assertions. The recorder now checks the exact scope and the local
+acquisition cutoff immediately before starting motion. A grant immediately
+before expiry started once. A grant at expiry did not start motion.
+
+The final local Watch run passed 162 app tests and nine UI executions.
+Both Release destinations for each app passed and the signed phone and
+Watch products matched the provisioned devices. All seven local invocations
+matched the new inventory. The phone and Core source and tests did not
+change. The complete results on `68c6ffc` belong to the prior revision.
+
+GitHub and the development checkout matched at `9c224fefd9cefca76dbaaa682462829f2e90c3f6`.
+All 614 files including 417 under docs were verified against remote Git
+object IDs and modes. Two earlier public descriptions were captured in
+[PR 5](../261218/261218_PR_5_v1.0.txt) and [PR 6](../261218/261218_PR_6_v1.0.txt).
+The code and archive remain separate drafts.
