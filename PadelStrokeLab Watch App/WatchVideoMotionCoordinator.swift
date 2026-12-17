@@ -21,7 +21,8 @@ nonisolated struct WatchVideoMotionAuthority: Sendable {
     var phase: VideoMotionPhase? { ended ? .terminal : protocolState?.phase }
     var canStart: Bool {
 guard !closed, !closing, !deletionDraining, localOperation == nil, phase == .armed, let scope,
-              protocolState?.clockMapping?.driftPPMRange != nil else { return false }
+              protocolState?.clockMapping?.driftPPMRange != nil,
+              protocolState?.isArmLive(at: uptime()) == true else { return false }
         return recorder?.canStartVideoMotion(scope) == true
     }
     var canCountdown: Bool { !closed && !closing && !ended && protocolState?.canCountdown == true }
@@ -100,7 +101,8 @@ guard !closed, !closing || terminalControl, !deletionDraining || terminalControl
 guard !closing || terminalControl, !deletionDraining || terminalControl,
       request.scope != drainedScope else { throw OwnerTransportFailure.cancelled }
         if request.control == nil, scope == nil || ended {
-            guard request.scope.watchEpoch == owner.generations.runtimeGeneration,
+            guard request.scope.armGeneration != scope?.armGeneration,
+                  request.scope.watchEpoch == owner.generations.runtimeGeneration,
                   request.scope.binding.preparation.draft.preferences.captureMode == .videoMotionMixedReferenceV1 else {
                 throw OwnerCaptureFailure.stale
             }
@@ -127,7 +129,12 @@ guard !closing || terminalControl, !deletionDraining || terminalControl,
         let permission = try await authorize(ticket: ticket,
             requireAcceptance: !terminalControl && (phase == .armed || phase == .starting), duringStop: terminalControl)
         guard let control = request.control else {
-            try work.commit { try check(ticket); guard permission.isCurrent() else { throw OwnerCaptureFailure.stale } }
+            try work.commit {
+                try check(ticket)
+                guard permission.isCurrent(), phase != .armed || protocolState?.isArmLive(at: uptime()) == true else {
+                    throw OwnerCaptureFailure.stale
+                }
+            }
             return nil
         }
         let receivedAt = uptime()
@@ -298,7 +305,17 @@ func drainForDeletion(practiceID: UUID) async throws {
         }
         if durable { try await retain([.control(control, result.receipt, observer: .watch)], permission: permission,
             ticket: ticket, duringStop: duringStop) }
-        try check(ticket, duringStop: duringStop); protocolState = state
+        try check(ticket, duringStop: duringStop)
+        // receive checked the current time after authorization. The local Start
+        // intent can take us past expiry while it is being written to storage.
+        if case .start = message {
+            guard recorder?.canStartVideoMotion(scope) == true, permission.isCurrent(),
+                  protocolState?.isArmLive(at: uptime()) == true else {
+                scheduleStop(reason: "Readiness changed before Start")
+                throw OwnerCaptureFailure.stale
+            }
+        }
+        protocolState = state
         if result.effects.contains(.beginCountdown), !duringStop { try await updateCountdown(permission: permission, ticket: ticket) }
         if durable { pendingReceipts[control.sequence] = PendingReceipt(control: control) }
         // The local transition is durable before sending. A peer can deliver its proof before

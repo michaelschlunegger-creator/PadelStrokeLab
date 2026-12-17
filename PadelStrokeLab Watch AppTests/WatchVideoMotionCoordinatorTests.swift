@@ -108,6 +108,7 @@ import Testing
 
     @Test func scopeDiscoveryRequiresCurrentMixedPreparationAndNeverStartsMotion() async throws {
         let f = try await VMWatchFixture()
+        f.runtime.freeze()
         let scope = try await f.arm()
         #expect(f.combined.scope == scope && !f.combined.canStart)
         #expect(f.life.motion.starts.isEmpty && f.life.model.capturedMetadata == nil)
@@ -116,11 +117,59 @@ import Testing
         await #expect(throws: (any Error).self) { try await f.combined.receive(
             VideoMotionTransportRequest(scope: foreign, phoneSent: f.runtime.now - 0.2), work: OwnerPreparationWork(timeout: 5)) }
         #expect(f.combined.scope == scope && f.life.motion.starts.isEmpty)
+        // The phone lost the initial probe reply. Nothing else arrives from it.
+        f.peer.reachable = false
+        for _ in 1...7 {
+            f.runtime.advance(2)
+            try await f.combined.refresh()
+        }
+        let conflict = try VideoMotionTransportScope(binding: scope.binding, armGeneration: UUID(),
+            phoneEpoch: scope.phoneEpoch, watchEpoch: scope.watchEpoch)
+        await #expect(throws: (any Error).self) { try await f.combined.receive(
+            VideoMotionTransportRequest(scope: conflict, phoneSent: f.runtime.now - 0.2), work: OwnerPreparationWork(timeout: 5)) }
+        f.runtime.advance(1)
+        await #expect(throws: (any Error).self) { try await f.arm() }
+        try await f.combined.refresh()
+        #expect(f.combined.phase == .terminal && !f.combined.canStart)
+        await f.combined.stop() // Join the asynchronous retirement before trying a new generation.
+        f.peer.reachable = true
+        await #expect(throws: (any Error).self) { try await f.arm() }
+        await #expect(throws: (any Error).self) {
+            try await f.discoverReplacementThroughHandler(armGeneration: scope.armGeneration)
+        }
+        let replacement = try await f.discoverReplacementThroughHandler()
+        #expect(f.combined.scope == replacement && f.combined.phase == .armed)
+        #expect(f.peer.starts == 0 && f.life.motion.starts.isEmpty)
         await f.close()
         let ordinary = try await VMWatchFixture(mixed: false)
         await #expect(throws: (any Error).self) { try await ordinary.arm() }
         #expect(ordinary.life.motion.starts.isEmpty)
         await ordinary.close()
+    }
+
+    @Test func expiredReadinessBlocksStartAcrossAuthorizationAndPublication() async throws {
+        for reads in 0...2 {
+            let f = try await VMWatchFixture()
+            do {
+                f.runtime.freeze()
+                _ = try await f.arm()
+                try await f.sendMapping()
+                try await f.beginPracticeAndCheck()
+                f.runtime.advance(10)
+                try await f.send(.heartbeat)
+                let heartbeat = try #require(f.lastPhoneControl)
+                f.runtime.advance(VideoMotionProtocol.armLeaseSeconds - 0.125)
+                try await f.deliver(heartbeat)
+                try #require(f.combined.canStart)
+                // Cross the same lease boundary before the tap, during the
+                // authority check, or while publishing the local Start intent.
+                if reads == 0 { f.runtime.advance(0.25) }
+                else { f.runtime.delayAfterReads(reads) }
+                await #expect(throws: (any Error).self) { try await f.combined.start() }
+                #expect(!f.combined.canStart && f.peer.starts == 0 && f.life.motion.starts.isEmpty)
+            } catch { await f.close(); throw error }
+            await f.close()
+        }
     }
 
     @Test func localStartRequiresFreshPhysicalCheckAndActualPhoneFact() async throws {
@@ -925,10 +974,10 @@ private extension VMWatchFixture {
         }
         return false
     }
-    func discoverReplacementThroughHandler() async throws -> VideoMotionTransportScope {
+    func discoverReplacementThroughHandler(armGeneration: UUID = UUID()) async throws -> VideoMotionTransportScope {
         let binding = try VideoMotionBinding(sessionID: UUID(), recordingID: UUID(), preparation: preparation,
             createdAtUnixSeconds: 1_800_000_001, appBuild: "native-drain-tests")
-        let replacement = try VideoMotionTransportScope(binding: binding, armGeneration: UUID(),
+        let replacement = try VideoMotionTransportScope(binding: binding, armGeneration: armGeneration,
             phoneEpoch: scope.phoneEpoch, watchEpoch: scope.watchEpoch)
         let handler = try #require(link.onVideoMotionRequest)
         _ = try await handler(VideoMotionTransportRequest(scope: replacement, phoneSent: runtime.now - 0.2),

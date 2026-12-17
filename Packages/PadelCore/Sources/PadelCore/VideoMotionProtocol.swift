@@ -226,6 +226,11 @@ public struct VideoMotionProtocol: Sendable {
         lastTime = armedAt; armExpiresAt = armedAt + Self.armLeaseSeconds
     }
 
+    /// A suspended coordinator must recheck the lease even if its next tick has not run.
+    public func isArmLive(at time: Double) -> Bool {
+        phase == .armed && VideoMotionTime.valid(time) && time >= lastTime && time < armExpiresAt
+    }
+
     public var peerStatus: VideoMotionPeerStatus {
         guard let lastPeerAt, lastTime - lastPeerAt < Self.heartbeatTimeoutSeconds,
               !stopAcknowledgmentOverdue else { return .unknown }
@@ -286,7 +291,9 @@ public struct VideoMotionProtocol: Sendable {
         case .stop, .cancel:
             effects += stop(at: time, requestPeer: envelope.sender == device)
         case .heartbeat:
-            if phase == .armed { armExpiresAt = time + Self.armLeaseSeconds }
+            // Local maintenance continues offline. Only a new, validated peer
+            // heartbeat received before expiry can renew this generation.
+            if phase == .armed && envelope.sender != device { armExpiresAt = time + Self.armLeaseSeconds }
         case .phoneStarted(let fact):
             guard phase != .armed else { throw VideoMotionError.conflict }
             guard phoneStart == nil || phoneStart == fact else { throw VideoMotionError.conflict }

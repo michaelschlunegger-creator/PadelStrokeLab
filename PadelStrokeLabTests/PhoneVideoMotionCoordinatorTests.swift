@@ -312,6 +312,24 @@ import Testing
         #expect(!f.coordinator.isReadyForWatch)
         f.clock.set(5); try await f.coordinator.refresh()
         #expect(f.coordinator.isReadyForWatch && f.transport.probes == 3 && f.hardware.starts == 0)
+        f.transport.reachable = false
+        for time in [8.0, 10, 12, 14] {
+            f.clock.set(time)
+            try await f.coordinator.refresh()
+        }
+        f.clock.set(VideoMotionProtocol.armLeaseSeconds)
+        #expect(!f.coordinator.isReadyForWatch)
+        await #expect(throws: (any Error).self) { try await f.deliver(f.startCommand(scope)) }
+        try await f.coordinator.refresh()
+        #expect(f.coordinator.phase == .terminal && !f.capture.isCaptureRequested && f.hardware.starts == 0)
+        await f.coordinator.stop()
+        f.transport.reachable = true
+        let replacement = try await f.coordinator.arm()
+        #expect(replacement.armGeneration != scope.armGeneration && f.coordinator.phase == .armed)
+        await #expect(throws: (any Error).self) {
+            try await f.deliver(f.peerControl(scope, sequence: 1, message: .heartbeat))
+        }
+        #expect(f.coordinator.scope == replacement && f.hardware.starts == 0)
         await f.coordinator.close()
     }
 
@@ -479,6 +497,8 @@ import Testing
                 await #expect(throws: (any Error).self) { try await f.deliver(f.startCommand(scope)) }
             } else {
                 try #require(coordinator.isReadyForWatch)
+                // A live Watch maintains the lease independently of the mapping retry.
+                _ = try await f.deliver(f.peerControl(scope, sequence: 1, message: .heartbeat))
                 f.clock.set(15)
                 try await coordinator.refresh()
                 try #require(coordinator.isReadyForWatch && f.transport.probes == 4)

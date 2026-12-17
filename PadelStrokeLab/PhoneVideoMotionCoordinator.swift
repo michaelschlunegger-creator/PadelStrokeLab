@@ -26,6 +26,7 @@ nonisolated struct PhoneVideoMotionAdmission: Sendable {
     var peerStatus: VideoMotionPeerStatus { protocolState?.peerStatus ?? .unknown }
     var isReadyForWatch: Bool {
         phase == .armed && mappingUsable && armTimingConfirmed && localOperation == nil && !closing && !closed
+            && protocolState?.isArmLive(at: uptime()) == true
     }
     var canCountdown: Bool { mappingUsable && protocolState?.canCountdown == true && !ended && !closing && !closed }
     let capture: PhoneVideoCapture
@@ -94,7 +95,8 @@ nonisolated struct PhoneVideoMotionAdmission: Sendable {
         }
         switch phase {
         case .armed:
-            return mappingUsable && armTimingConfirmed && capture.isPreviewReady && peerStatus == .recent ? .ready : .synchronizing
+            return mappingUsable && armTimingConfirmed && capture.isPreviewReady && peerStatus == .recent
+                && protocolState?.isArmLive(at: uptime()) == true ? .ready : .synchronizing
         case .starting: return .starting
         case .capturing:
             guard capture.isCaptureRequested else { return .saving }

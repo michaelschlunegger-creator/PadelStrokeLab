@@ -39,6 +39,35 @@ import Testing
     @Test(arguments: [VideoMotionDevice.phone, .watch])
     func longArmExpiresBeforeStartWithoutSpendingStopCapacity(device: VideoMotionDevice) throws {
         let binding = try videoTestBinding()
+        let peer: VideoMotionDevice = device == .phone ? .watch : .phone
+        // Local sends have no delivery guarantee. Neither they nor duplicate
+        // deliveries can substitute for a fresh heartbeat from this arm's peer.
+        for firstPeerBeat in [false, true] {
+            var isolated = try reducer(binding, device: device)
+            let beat = try envelope(.heartbeat, binding: binding, sender: peer)
+            if firstPeerBeat { _ = try isolated.receive(beat, at: 10) }
+            let deadline = VideoMotionProtocol.armLeaseSeconds + (firstPeerBeat ? 10 : 0)
+            let local = try envelope(.heartbeat, binding: binding, sender: device)
+            _ = try isolated.receive(local, at: deadline - 2)
+            if firstPeerBeat {
+                let replay = try isolated.receive(beat, at: deadline - 1)
+                #expect(replay.receipt.acceptedAt == 10 && replay.effects.isEmpty)
+            }
+            let stale = try envelope(.heartbeat, binding: binding, sender: peer, sequence: 2, arm: UUID())
+            #expect(throws: VideoMotionError.integrity) { try isolated.receive(stale, at: deadline - 0.5) }
+            _ = try isolated.tick(at: deadline.nextDown)
+            #expect(isolated.phase == .armed && isolated.isArmLive(at: deadline.nextDown))
+            #expect(!isolated.isArmLive(at: deadline))
+            #expect(throws: VideoMotionError.conflict) {
+                try isolated.receive(envelope(.start, binding: binding, sequence: 3), at: deadline)
+            }
+            let late = try envelope(.heartbeat, binding: binding, sender: peer, sequence: 2)
+            _ = try isolated.receive(late, at: deadline)
+            #expect(isolated.endedBeforeStart)
+            #expect(throws: VideoMotionError.conflict) {
+                try isolated.receive(envelope(.start, binding: binding, sequence: 3), at: deadline)
+            }
+        }
         for asymmetric in [false, true] {
             var state = try reducer(binding, device: device)
             // Independent two-second clocks. A slow peer misses some deliveries,
@@ -216,6 +245,14 @@ import Testing
         #expect(try state.tick(at: 131).contains(.stopLocalCapture) == false)
         #expect(try state.tick(at: 132).contains(.stopLocalCapture))
         #expect(state.phase == .stopping)
+
+        var watch = try reducer(binding)
+        _ = try watch.receive(start, at: 0)
+        _ = try watch.receive(envelope(.phoneStarted(phoneFact()), binding: binding, sender: .phone), at: 7)
+        _ = try watch.receive(envelope(.motionReady(motionFact()), binding: binding, sequence: 2), at: 9)
+        #expect(try watch.tick(at: 126).isEmpty)
+        #expect(watch.phase == .capturing && watch.peerStatus == .unknown && !watch.canCountdown)
+        #expect(try watch.tick(at: 127).contains(.stopLocalCapture))
     }
 
     @Test func stopIsImmediateLocalWhileMissingPeerReplyStaysUnknown() throws {
