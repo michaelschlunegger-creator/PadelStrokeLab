@@ -322,3 +322,68 @@ playback check to run again. Discovery alone does not verify an install.
 The owner requested a complete Git record. Public entries summarize
 decisions and outcomes while personal exchanges, recordings, credentials,
 device identifiers and raw diagnostics remain private.
+
+## 17 December · Watch deadline and playback at 68c6ffc
+
+[Source](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/68c6ffce52f0f2ace6df2c15a65913bc3f96a7cc) · [Local results](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/68c6ffce52f0f2ace6df2c15a65913bc3f96a7cc/docs/testing/261217_Court_Watch_Deadline_v1.0.md) · [Input manifest](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/68c6ffce52f0f2ace6df2c15a65913bc3f96a7cc/docs/testing/261217_Court_Watch_Deadline_Inputs_v1.0.sha256) · [Hosted checks](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50041314038)
+
+The team reproduced the Watch failure before implementation. It then
+rechecked both deadlines after persistence and refused to transmit a
+late Start. A fresh local test run showed the automatic shutdown had
+occurred, but the test requested a new scope while cleanup was still
+finishing. The test now joins the existing close and requires the precise
+stale error for the old scope. It does not repeat the replacement request.
+
+The iPhone interface test initially failed before the Files picker opened.
+The test immediately read the partial-copy switch as off. The synthetic
+screen recording ended before the tap. It did not prove the cause. The
+test now requires one enabled native switch and observes both its value
+and the accessible row after a single tap. Both must change. No additional
+tap, automatic retry, product change or picker exception was introduced.
+
+| Local check | Verified result |
+| --- | --- |
+| iPhone app | Native playback passed in 1.742 seconds, with the original assertion. Two sets passed. The app suite passed 182 and skipped one physical protection test. |
+| Revised Watch suites | 160 app tests and nine UI executions passed. Stale Start was rejected, no motion launched and one fresh setup was accepted. |
+| Revised phone interface | 33 executions passed including Files cancellation and another preview in 126.970 seconds. |
+| Build and signatures | All four Release destinations passed. Both signed development apps verified as Padel Master 1.0 (8). The embedded Watch executable matched the separately signed executable. |
+| Source integrity | The two revised test files were the only changes to the first local inventory after build verification. All 192 final inputs matched. The unchanged shared package last passed 667 tests locally on the earlier inventory. |
+| GitHub | `feature/watch-video-motion` and GitHub matched at `68c6ffce52f0f2ace6df2c15a65913bc3f96a7cc`. Checked all 612 file objects and modes including 415 under docs. Draft PR 5 still targets `feature/guided-padel-setup` at `2e6e4df`. |
+
+The public GitHub discussion count remained ten comments across the
+original five threads and the archive PR. No new inline comments were
+found. The prior PR descriptions are retained separately. Hosted results
+and independent review apply only to their named commits. The physical
+rehearsal remains a separate requirement.
+
+### Hosted checks on 68c6ffc
+
+[Attempt 1](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50041314038/attempts/1) failed.
+The admission and remaining Core groups passed. GitHub cancelled
+[retirement](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50041314038/job/154263909882)
+and [deletion](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50041314038/job/154263910306)
+with zero steps executed because no hosted runner acquired either job.
+The platform matrix was skipped and the aggregate correctly failed.
+Only the unsuccessful jobs and their dependents were requested again
+on the same commit. No failed test was retried.
+
+A private Xcode inventory check found Padel Master 1.0 (7) on the iPhone
+and Watch. The new signed products are 1.0 (8). Paired discovery fluctuated
+during the tests. Recheck access immediately before deployment.
+
+[Attempt 2](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50041314038/attempts/2) cleared the four
+shared groups. The [Watch job](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50041314038/job/154279847487)
+passed 160 app tests and nine UI executions. The new deadline regression
+passed in 3.721 seconds. The [iPhone job](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50041314038/job/154279845857)
+passed all 33 UI executions including the Files test in 102.094 seconds.
+Xcode exited 65 because the separate app runner never established a
+connection. The aggregate failed.
+
+The downloaded evidence archive matched GitHub's SHA-256
+`2cf9c3f6115f2790e84792dfbcc74b16aa239c13a3cd3f28b1a7241766b3eec5`.
+The result bundle reported 30 passing UI cases and a test-runner error.
+The session log recorded a 120-second XCTest control-session timeout
+and no app test start. There was no failed app assertion to retest.
+The team requested a fresh hosted worker for the failed iPhone job and
+its dependent aggregate on the same revision. The two phone suites
+share one job. Both must run in full. The prior failures remain visible.
