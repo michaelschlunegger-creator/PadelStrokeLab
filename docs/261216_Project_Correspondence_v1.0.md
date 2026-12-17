@@ -93,6 +93,13 @@ motion permission delay. The [report](testing/261218_Court_Watch_Start_v1.0.md) 
 test before the correction and the final Watch suite. Review and
 [hosted results](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md) must follow the new revision.
 
+## 18 December · Interface checks
+
+The hosted run on `9c224fe` passed both app suites but failed two interface
+checks. The team reviewed the artifacts, corrected Watch test navigation
+and kept the iPhone check unchanged. See the [local results](testing/261218_Court_Watch_UI_v1.0.md)
+and [verification log](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md). No product workflow changed.
+
 ## Next acceptance decision
 
 1. Check the exact submitted revision on GitHub. Record any failed or missing job and the independent review verdict against the same revision.

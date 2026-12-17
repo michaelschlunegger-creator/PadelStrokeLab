@@ -1,3 +1,9 @@
+## 18 December · Watch simulator navigation
+
+Use a native swipe when a measured drag leaves a setup control in place.
+[Verification](testing/261218_Court_Watch_UI_v1.0.md) covers cancellation and the iPhone launch failure.
+Application code is unchanged.
+
 ## 18 December · Watch request timing
 
 Bound Start from the player's tap through authorization and phone proof.

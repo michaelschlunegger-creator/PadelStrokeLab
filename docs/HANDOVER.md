@@ -1,3 +1,8 @@
+## 18 December · Interface verification
+
+Review the [local interface results](testing/261218_Court_Watch_UI_v1.0.md) and [hosted verdict and installation record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+before the first indoor practice. Earlier failures remain recorded.
+
 ## 18 December · Watch deadlines
 
 [Current software and local checks](testing/261218_Court_Watch_Start_v1.0.md) · [Submitted commit, CI and review](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)

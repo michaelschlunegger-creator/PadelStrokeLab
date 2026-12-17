@@ -11,7 +11,7 @@ The owner can review synthetic mixed sets in the iPhone simulator. The current
 milestone is a private trial with 10 forehands and 10 backhands. Real paired
 capture, court readiness and automatic stroke recognition remain unproven.
 
-[Development direction](docs/261214_Development_Direction_v1.0.md) · [Court checklist](docs/261215_Court_Test_Readiness_v1.0.md) · [Evidence](docs/testing/261218_Court_Watch_Start_v1.0.md) · [Project archive](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/README.md) · [Current blockers](GATE_CARD.md)
+[Development direction](docs/261214_Development_Direction_v1.0.md) · [Court checklist](docs/261215_Court_Test_Readiness_v1.0.md) · [Evidence](docs/testing/261218_Court_Watch_UI_v1.0.md) · [Project archive](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/README.md) · [Current blockers](GATE_CARD.md)
 
 ## Earlier records
 

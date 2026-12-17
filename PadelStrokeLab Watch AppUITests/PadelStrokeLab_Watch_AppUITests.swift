@@ -123,6 +123,7 @@ class WatchFixtureUITestCase: XCTestCase {
     @MainActor func reveal(_ element: XCUIElement, in app: XCUIApplication, hittable: Bool = true,
                                    searchDirection: CGFloat = -1) {
         var direction = searchDirection, lastPosition: CGFloat?, lastStep: CGFloat = 0, missing = 0
+        var dragOriginY: CGFloat?, recoveringSwipe = false
         var trace: [String] = []
         for attempt in 0..<14 {
             let collection = app.collectionViews.firstMatch
@@ -143,12 +144,24 @@ class WatchFixtureUITestCase: XCTestCase {
                     : frame.minX >= viewport.minX && frame.maxX <= viewport.maxX
                         && viewport.contains(CGPoint(x: frame.midX, y: frame.midY))
                 if contained, !hittable || element.isHittable { return }
-                missing = 0; lastPosition = frame.midY
+                missing = 0; recoveringSwipe = false
                 distance = max(-viewport.height * 0.3, min(viewport.height * 0.3, viewport.midY - frame.midY))
                 if abs(distance) < 2 { distance = direction * viewport.height * 0.15 }
                 direction = distance < 0 ? -1 : 1
+                if dragOriginY == frame.midY {
+                    // A measured drag left the row in place. Use one native gesture,
+                    // then remeasure. If it overshot, search back in small steps.
+                    trace.append("\(attempt): unchanged row, native swipe \(direction > 0 ? "down" : "up")")
+                    if direction > 0 { surface.swipeDown(velocity: .slow) }
+                    else { surface.swipeUp(velocity: .slow) }
+                    dragOriginY = nil; lastPosition = nil
+                    direction *= -1; recoveringSwipe = true
+                    continue
+                }
+                dragOriginY = frame.midY; lastPosition = frame.midY
             } else {
-                if searchDirection > 0 {
+                dragOriginY = nil
+                if searchDirection > 0 && !recoveringSwipe {
                     // After foreground return, ask the native collection to reveal earlier rows.
                     func visibleAnchors() -> String {
                         app.buttons.allElementsBoundByIndex.compactMap { button in

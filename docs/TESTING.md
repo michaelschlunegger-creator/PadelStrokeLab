@@ -1,3 +1,7 @@
+## 18 December · Interface test navigation
+
+[Two hosted failures, captured evidence and checks](testing/261218_Court_Watch_UI_v1.0.md) · [192 inputs](testing/261218_Court_Watch_UI_Inputs_v1.0.sha256) · [Latest verification](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+
 ## 18 December · Watch startup
 
 [Failure and verification report](testing/261218_Court_Watch_Start_v1.0.md) · [192 inputs](testing/261218_Court_Watch_Start_Inputs_v1.0.sha256) · [CI and review](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)

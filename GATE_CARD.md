@@ -1,3 +1,17 @@
+# Padel Master · Build 8 · Interface verification
+
+**18 December 2026 · [Watch navigation and iPhone startup](docs/testing/261218_Court_Watch_UI_v1.0.md) · [192 inputs](docs/testing/261218_Court_Watch_UI_Inputs_v1.0.sha256) · [Live decision and results](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)**
+
+A Watch test could not reveal the fit control. The iPhone simulator
+failed to expose the Home window. Both checks passed locally after
+a Watch test navigation change. Application code is unchanged.
+
+**Next action** — confirm hosted checks and independent review on this
+revision before paired indoor installation. The [live record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+tracks the decision. Hold court collection until the indoor checks pass.
+
+## Earlier results
+
 # Padel Master · Build 8 · Watch recording admission
 
 **18 December 2026 · [Start deadlines](docs/testing/261218_Court_Watch_Start_v1.0.md) · [192 inputs](docs/testing/261218_Court_Watch_Start_Inputs_v1.0.sha256) · [Post-push results](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)**

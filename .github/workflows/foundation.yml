@@ -41,8 +41,8 @@ jobs:
           exec > >(tee "$EVIDENCE/preflight.log") 2>&1
           git rev-parse HEAD
           git status --short
-          python3 tools/court_candidate.py | cmp - docs/testing/261218_Court_Watch_Start_Inputs_v1.0.sha256
-          shasum -a 256 -c docs/testing/261218_Court_Watch_Start_Inputs_v1.0.sha256
+          python3 tools/court_candidate.py | cmp - docs/testing/261218_Court_Watch_UI_Inputs_v1.0.sha256
+          shasum -a 256 -c docs/testing/261218_Court_Watch_UI_Inputs_v1.0.sha256
           test -d "$DEVELOPER_DIR"
           toolchain_version="$(xcodebuild -version)"
           printf '%s\n' "$toolchain_version"
@@ -155,8 +155,8 @@ jobs:
           exec > >(tee "$EVIDENCE/preflight.log") 2>&1
           git rev-parse HEAD
           git status --short
-          python3 tools/court_candidate.py | cmp - docs/testing/261218_Court_Watch_Start_Inputs_v1.0.sha256
-          shasum -a 256 -c docs/testing/261218_Court_Watch_Start_Inputs_v1.0.sha256
+          python3 tools/court_candidate.py | cmp - docs/testing/261218_Court_Watch_UI_Inputs_v1.0.sha256
+          shasum -a 256 -c docs/testing/261218_Court_Watch_UI_Inputs_v1.0.sha256
           test -d "$DEVELOPER_DIR"
           toolchain_version="$(xcodebuild -version)"
           printf '%s\n' "$toolchain_version"

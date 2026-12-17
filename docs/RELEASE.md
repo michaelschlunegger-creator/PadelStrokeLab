@@ -1,3 +1,9 @@
+## 18 December · Verification update
+
+A [test navigation change](testing/261218_Court_Watch_UI_v1.0.md) leaves signed product inputs unchanged.
+The [verification record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md) tracks installation clearance.
+Court testing still requires physical evidence.
+
 ## 18 December · Owner trial
 
 [Watch admission changes](testing/261218_Court_Watch_Start_v1.0.md) passed local verification. Follow
