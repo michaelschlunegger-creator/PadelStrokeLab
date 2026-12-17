@@ -8,6 +8,136 @@ import UIKit
 @testable import PadelStrokeLab
 
 @Suite(.serialized) @MainActor struct VideoMotionReviewTests {
+    @Test(arguments: [false, true])
+    func libraryRecoversSealedVideoWithoutTreatingTheAbandonedTailAsPlayable(emptyTail: Bool) async throws {
+        let f = try CopyFixture(partial: false, reserved: false, nativeReplay: true)
+        defer { try? FileManager.default.removeItem(at: f.root) }
+        let id = f.binding.recordingID
+        let sealed = try await f.leaveRecordingAfterRollover()
+        let segment = try #require(sealed.segments.first)
+        let store = try VideoMotionStore(base: f.base)
+        defer { store.close() }
+        let session = try store.read(f.binding)
+        let directory = try store.mediaDirectoryURL(f.binding)
+        let original = directory.appendingPathComponent(segment.fileName)
+        let bytes = try Data(contentsOf: original)
+        // Model an abandoned native output, including the zero-byte case.
+        // No receipt exists for this segment and the app must leave it intact.
+        let pending = directory.appendingPathComponent(VideoMotionMediaSegment.name(1, pending: true))
+        let fragment = emptyTail ? Data() : Data("interrupted native output".utf8)
+        try fragment.write(to: pending)
+        store.close()
+
+        await f.library.open(id)
+        try #require(f.library.selectedPractice?.snapshot.receipt == f.receipt)
+        await f.library.openVideoReview(id)
+        let review = f.library.videoReview
+        let content = try #require(review.content, "\(review.message ?? "No recovered movie")")
+        #expect(content.session.retention == .partial)
+        #expect(content.session.previousDigest == (try session.digest))
+        #expect(content.session.evidence == session.evidence)
+        #expect(content.session.interruptionReason?.contains("unknown") == true)
+        #expect(content.media.state == .partial && content.media.segments == sealed.segments)
+        #expect(content.media.previousDigest == (try sealed.digest))
+        #expect(content.replay.hasUnlocatedGaps && content.replay.segments.count == 1)
+        #expect(content.replay.segment(at: 0.1) != nil && content.match(at: 0.1) == nil)
+        #expect(!content.chart.points.isEmpty)
+        let player = HeldReviewPlayer()
+        let files = try #require(review.attach(player))
+        #expect(files.count == 1)
+        let url = try #require(files[0])
+        let asset = AVURLAsset(url: url)
+        #expect(try await asset.load(.isPlayable))
+        #expect(try await asset.loadTracks(withMediaType: .video).count == 1)
+        #expect(try await asset.loadTracks(withMediaType: .audio).count == 1)
+        asset.cancelLoading()
+        review.close()
+        await review.waitForCleanup()
+
+        await f.library.open(id)
+        await f.library.prepareVideoCopy(id, options: .init())
+        await f.copy.waitForCleanup()
+        #expect(f.copy.preview == nil)
+        await f.library.prepareVideoCopy(id, options: .init(allowPartial: true))
+        let copy = try #require(f.copy.preview, "\(f.copy.message ?? "No partial copy")")
+        let readback = try VideoMotionArchive.inspect(f.staged())
+        #expect(readback.binding == f.binding && readback.isPartial)
+        #expect(readback.entries == copy.report.entries)
+        #expect(readback.entries.contains { $0.name == "raw.pslrecording" })
+        #expect(readback.entries.contains { $0.name == "media/" + segment.fileName && $0.sha256 == segment.sha256 })
+        #expect(readback.entries.contains { $0.name == "media/" + pending.lastPathComponent } == !emptyTail)
+        #expect(readback.unverifiedMedia == (emptyTail ? [] : [pending.lastPathComponent]))
+        if emptyTail { #expect(content.media.gaps.contains { $0.reason.contains(pending.lastPathComponent) }) }
+        f.copy.cancel()
+        await f.copy.waitForCleanup()
+        let reopened = try VideoMotionStore(base: f.base)
+        defer { reopened.close() }
+        let current = try #require(f.library.practiceSetup?.channel)
+        #expect(try reopened.read(f.binding) == content.session)
+        #expect(try reopened.readMedia(f.binding, current: current) == content.media)
+        #expect(try Data(contentsOf: original) == bytes)
+        #expect(try Data(contentsOf: pending) == fragment)
+        await f.library.practiceSetup?.closeForTesting()
+    }
+
+    @Test func libraryClosesAbandonedReservationWithoutChangingTheFinalizedMovieOrPeerFacts() async throws {
+        let f = try CopyFixture(partial: false, reserved: false, nativeReplay: true)
+        defer { try? FileManager.default.removeItem(at: f.root) }
+        try await f.makeMovie(finalFacts: "both", leaveReserved: true)
+        let setup = try #require(f.library.practiceSetup)
+        await setup.load()
+        let store = try VideoMotionStore(base: f.base)
+        defer { store.close() }
+        let before = try store.read(f.binding)
+        let media = try store.readMedia(f.binding, current: #require(setup.channel))
+        try #require(before.retention == .reserved && media.state == .complete)
+        store.close()
+        await f.library.open(f.binding.recordingID)
+        await f.library.openVideoReview(f.binding.recordingID)
+        let content = try #require(f.library.videoReview.content)
+        #expect(content.media == media)
+        #expect(content.session.retention == .partial && content.session.evidence == before.evidence)
+        #expect(content.session.previousDigest == (try before.digest))
+        f.library.videoReview.close()
+        await f.library.videoReview.waitForCleanup()
+        await f.library.prepareVideoCopy(f.binding.recordingID, options: .init(allowPartial: true))
+        #expect(f.copy.preview?.report.isPartial == true)
+        f.copy.cancel()
+        await f.copy.waitForCleanup()
+        await setup.closeForTesting()
+    }
+
+    @Test(arguments: ["withdrawal", "ingress", "retirement"])
+    func libraryNeverRecoversRevokedOrDeletingMedia(reason: String) async throws {
+        let f = try CopyFixture(partial: false, reserved: false, nativeReplay: true)
+        defer { try? FileManager.default.removeItem(at: f.root) }
+        try await f.makeMovie(finalFacts: "none", leaveReserved: true)
+        let setup = try #require(f.library.practiceSetup)
+        await setup.load()
+        let store = try VideoMotionStore(base: f.base)
+        defer { store.close() }
+        let session = try store.sessionDirectoryURL(f.binding)
+        let original = try FileManager.default.contentsOfDirectory(atPath: session.path).sorted()
+        let owner = f.binding.preparation.authority
+        if reason == "retirement" {
+            try store.retirePractice(f.binding, authority: owner, operationID: UUID())
+        }
+        store.close()
+        if reason == "withdrawal" {
+            await setup.withdrawMotionConsent().value
+        } else if reason == "ingress" {
+            let command = try OwnerPracticeDeletionCommand.wholePractice(operationID: UUID(), authority: owner,
+                practiceID: f.binding.practiceID, recordingIDs: [f.binding.recordingID], requester: .watch)
+            _ = try f.link.beginWholePracticeDeletion(command, effectiveRecordingIDs: [f.binding.recordingID])
+        }
+        await f.library.open(f.binding.recordingID)
+        await f.library.openVideoReview(f.binding.recordingID)
+        #expect(f.library.videoReview.content == nil)
+        await f.library.videoReview.waitForCleanup()
+        #expect(try FileManager.default.contentsOfDirectory(atPath: session.path).sorted() == original)
+        await setup.closeForTesting()
+    }
+
     @Test func watchWithdrawalCommitsBeforeTheHeldPlayerFinishesDraining() async throws {
         try await withReviewFixture { fixture, review, player in
             let setup = try #require(fixture.library.practiceSetup)
@@ -422,24 +552,51 @@ import UIKit
 }
 
 extension CopyFixture {
+    /// Simulate loss of the process lease without invoking the orderly Stop/abort path.
+    fileprivate func leaveRecordingAfterRollover() async throws -> VideoMotionMediaManifest {
+        let generation = UUID(), domain = UUID(), binding = self.binding
+        let writer = try PhoneVideoWriter(base: base, binding: binding, authority: binding.preparation.authority,
+            configuration: .init(width: 64, height: 64, framesPerSecond: 30, videoBitRate: 500_000, audioBitRate: 64_000),
+            generation: generation)
+        try await appendMovieFrames(151, to: writer, generation: generation, domain: domain)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(20))
+        while await writer.snapshot().pendingFinalizations > 0 {
+            try #require(ContinuousClock.now < deadline)
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let sealed = await writer.snapshot().manifest
+        try #require(sealed.state == .recording && sealed.segments.count == 1)
+        try #require(sealed.segments[0].acceptedVideoSamples == 150)
+        await library.open(binding.recordingID)
+        #expect(library.selectedPractice?.snapshot.receipt == receipt)
+        let reserved = try await writer.performStore { try $0.read(binding) }
+        #expect(reserved.retention == .reserved)
+        #expect(await writer.snapshot().manifest == sealed)
+        return sealed
+    }
+
+    private func appendMovieFrames(_ count: Int, to writer: PhoneVideoWriter, generation: UUID, domain: UUID) async throws {
+        for frame in 0..<count {
+            let pts = CMTime(value: 4_800_000 + Int64(frame) * 1_600, timescale: 48_000)
+            for track in [PhoneVideoTrack.video, .audio] {
+                let buffer = try track == .video ? writerVideoBuffer(pts: pts, frame: frame) : writerAudioBuffer(pts: pts)
+                let timing = PhoneVideoSampleTiming(presentationTime: pts, duration: CMSampleBufferGetDuration(buffer),
+                    hostTime: pts, clockEpoch: domain, hostBracket: pts.seconds...pts.seconds,
+                    uptimeBracket: pts.seconds...pts.seconds)
+                _ = writer.append(.init(buffer: buffer, track: track, timing: timing, generation: generation))
+            }
+            try await Task.sleep(for: .milliseconds(34))
+        }
+    }
+
     /// Native encoded audio/video, with deterministic synthetic clock exchanges and Watch samples.
-    fileprivate func makeMovie(finalFacts: String) async throws {
+    fileprivate func makeMovie(finalFacts: String, leaveReserved: Bool = false) async throws {
         let generation = UUID(), domain = UUID()
         let writer = try PhoneVideoWriter(base: base, binding: binding, authority: binding.preparation.authority,
             configuration: .init(width: 64, height: 64, framesPerSecond: 30, videoBitRate: 500_000, audioBitRate: 64_000),
             generation: generation)
         do {
-            for frame in 0..<18 {
-                let pts = CMTime(value: 4_800_000 + Int64(frame) * 1_600, timescale: 48_000)
-                for track in [PhoneVideoTrack.video, .audio] {
-                    let buffer = try track == .video ? writerVideoBuffer(pts: pts, frame: frame) : writerAudioBuffer(pts: pts)
-                    let timing = PhoneVideoSampleTiming(presentationTime: pts, duration: CMSampleBufferGetDuration(buffer),
-                        hostTime: pts, clockEpoch: domain, hostBracket: pts.seconds...pts.seconds,
-                        uptimeBracket: pts.seconds...pts.seconds)
-                    _ = writer.append(.init(buffer: buffer, track: track, timing: timing, generation: generation))
-                }
-                try await Task.sleep(for: .milliseconds(34))
-            }
+            try await appendMovieFrames(18, to: writer, generation: generation, domain: domain)
             let movie = try await writer.finish(reason: nil)
             try #require(movie.state == .complete)
             await writer.close()
@@ -458,7 +615,7 @@ extension CopyFixture {
             let store = try VideoMotionStore(base: base)
             defer { store.close() }
             let session = try store.read(binding)
-            try store.publish(session.next(retention: .closed, evidence: evidence),
+            try store.publish(session.next(retention: leaveReserved ? .reserved : .closed, evidence: evidence),
                               expectedDigest: session.digest, authority: binding.preparation.authority)
         } catch { await writer.close(); throw error }
     }

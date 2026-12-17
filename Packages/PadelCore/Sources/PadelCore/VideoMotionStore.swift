@@ -530,34 +530,40 @@ public final class VideoMotionStore {
         return (manifest, verified)
     }
 
-    public func readMedia(_ binding: VideoMotionBinding, current: OwnerChannelSnapshot) throws -> VideoMotionMediaManifest {
+    public func readMedia(_ binding: VideoMotionBinding, current: OwnerChannelSnapshot,
+                          checkAccess: () throws -> Void = {}) throws -> VideoMotionMediaManifest {
         try binding.requireRetainedAccess(current)
         let (media, index) = try openMedia(binding); defer { Darwin.close(media); Darwin.close(index) }
-        return try loadMedia(binding, media: media, index: index)
+        return try loadMedia(binding, media: media, index: index, checkAccess: checkAccess)
     }
-    public func publishMedia(_ manifest: VideoMotionMediaManifest, binding: VideoMotionBinding, expectedDigest: String) throws {
+    public func publishMedia(_ manifest: VideoMotionMediaManifest, binding: VideoMotionBinding, expectedDigest: String,
+                             checkAccess: () throws -> Void = {},
+                             withPublication: (_ rename: () throws -> Void) throws -> Void = { try $0() }) throws {
         let (media, index) = try openMedia(binding); defer { Darwin.close(media); Darwin.close(index) }
-        let previous = try loadMedia(binding, media: media, index: index)
+        let previous = try loadMedia(binding, media: media, index: index, checkAccess: checkAccess)
         guard try previous.digest == expectedDigest else { throw VideoMotionError.conflict }
         try manifest.requireSuccessor(of: previous)
         for segment in manifest.segments where !previous.segments.contains(where: { $0.sequence == segment.sequence }) {
-            try validateSegment(segment, media: media, index: index)
+            try validateSegment(segment, media: media, index: index, checkAccess: checkAccess)
         }
         try requireNotRetired(binding); try checkLive()
         try Self.requireMediaIndexSlot(index)
-        try publishImmutable(manifest.encoded(), revision: manifest.revision, directory: index)
+        try publishImmutable(manifest.encoded(), revision: manifest.revision, directory: index,
+                             withPublication: withPublication)
         try requireNotRetired(binding); try checkLive()
     }
-    public func inspectMediaFile(_ binding: VideoMotionBinding, sequence: Int) throws -> VideoMotionMediaFile {
+    public func inspectMediaFile(_ binding: VideoMotionBinding, sequence: Int,
+                                 checkAccess: () throws -> Void = {}) throws -> VideoMotionMediaFile {
         guard (0..<28).contains(sequence) else { throw VideoMotionError.capacity }
         let (media, index) = try openMedia(binding); defer { Darwin.close(media); Darwin.close(index) }
         let final = VideoMotionMediaSegment.name(sequence), pending = VideoMotionMediaSegment.name(sequence, pending: true)
         let finalExists = try Self.exists(final, in: media), pendingExists = try Self.exists(pending, in: media)
         guard finalExists != pendingExists else { throw VideoMotionError.integrity }
-        return try Self.mediaHash(finalExists ? final : pending, directory: media)
+        return try Self.mediaHash(finalExists ? final : pending, directory: media, checkAccess: checkAccess)
     }
     public func sealMediaFile(_ binding: VideoMotionBinding, sequence: Int,
-                              verifiedIdentity: VideoMotionMediaFile) throws -> VideoMotionMediaFile {
+                              verifiedIdentity: VideoMotionMediaFile, checkAccess: () throws -> Void = {},
+                              withPublication: (_ rename: () throws -> Void) throws -> Void = { try $0() }) throws -> VideoMotionMediaFile {
         guard (0..<28).contains(sequence) else { throw VideoMotionError.capacity }
         let (media, index) = try openMedia(binding); defer { Darwin.close(media); Darwin.close(index) }
         _ = try VideoMotionMediaReceipt.decode(Self.required(Self.receiptName(sequence), directory: index, limit: 16_384))
@@ -565,18 +571,47 @@ public final class VideoMotionStore {
         let finalExists = try Self.exists(final, in: media), pendingExists = try Self.exists(pending, in: media)
         guard finalExists != pendingExists else { throw VideoMotionError.integrity }
         let source = finalExists ? final : pending
-        let facts = try Self.mediaHash(source, directory: media)
+        let facts = try Self.mediaHash(source, directory: media, checkAccess: checkAccess)
         guard facts == verifiedIdentity else { throw VideoMotionError.integrity }
         try protectMediaURL(rawMediaURL(binding).appendingPathComponent(source))
         try checkLive(); try requireNotRetired(binding)
         if pendingExists {
-            guard renameatx_np(media, pending, media, final, UInt32(RENAME_EXCL)) == 0 else { throw AnnotationFiles.error("seal media segment") }
+            var sealed = false
+            try withPublication {
+                guard !sealed else { throw VideoMotionError.conflict }
+                guard renameatx_np(media, pending, media, final, UInt32(RENAME_EXCL)) == 0 else { throw AnnotationFiles.error("seal media segment") }
+                sealed = true
+            }
+            guard sealed else { throw VideoMotionError.conflict }
         }
         try AnnotationFiles.sync(media)
-        let verified = try Self.mediaHash(final, directory: media)
+        let verified = try Self.mediaHash(final, directory: media, checkAccess: checkAccess)
         guard facts.matchesIdentityAndBytes(verified) else { throw VideoMotionError.integrity }
         return verified
     }
+
+    /// A live writer can leave an output before its first receipt. Inventory every
+    /// retained name, including nonplayable bytes, under the original media witness.
+    /// Only a last, unreceipted, zero-byte pending output has no bytes to copy.
+    public func mediaRecoveryInventory(_ binding: VideoMotionBinding, current: OwnerChannelSnapshot) throws
+        -> (names: [String], emptyTail: (name: String, gap: VideoMotionMediaGap)?) {
+        try binding.requireRetainedAccess(current)
+        let (media, index) = try openMedia(binding); defer { Darwin.close(media); Darwin.close(index) }
+        let names = try AnnotationFiles.names(media, limit: 56)
+        for sequence in (0..<28).reversed() {
+            let final = VideoMotionMediaSegment.name(sequence), pending = VideoMotionMediaSegment.name(sequence, pending: true)
+            guard names.contains(final) || names.contains(pending) else { continue }
+            guard names.contains(pending), !names.contains(final),
+                  try !Self.exists(Self.receiptName(sequence), in: index) else { break }
+            let (fd, size) = try AnnotationFiles.openFile(pending, directory: media)
+            defer { Darwin.close(fd) }
+            guard size == 0 else { break }
+            let gap = try VideoMotionMediaGap(reason: "Interrupted recording, unknown active tail. Empty \(pending) omitted.")
+            return (names, (pending, gap))
+        }
+        return (names, nil)
+    }
+
     public func mediaRecoveryCandidates(_ binding: VideoMotionBinding) throws -> [VideoMotionMediaRecoveryCandidate] {
         let (media, index) = try openMedia(binding); defer { Darwin.close(media); Darwin.close(index) }
         var result: [VideoMotionMediaRecoveryCandidate] = []

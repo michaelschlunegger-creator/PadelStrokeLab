@@ -96,14 +96,41 @@ actor RecordingLibraryRepository {
     var base: URL { paths.rawRoot.deletingLastPathComponent().deletingLastPathComponent() }
     var copyStorage: VideoMotionCopyStorage?
     var reviewStorage: VideoMotionReviewStorage?
+    private var recoveringVideo = false
+    private var recoveryDrain: CheckedContinuation<Void, Never>?
     private var deletingPractice: UUID?
-    func beginPracticeDeletion(_ id: UUID) throws {
+    func beginPracticeDeletion(_ id: UUID) async throws {
         guard deletingPractice == nil, copyStorage == nil, reviewStorage == nil else { throw OwnerPracticeBundleError.unavailable }
         // This actor turn drains an active inspection. Later queued readers cannot reopen
         // the immutable revision's exclusive telemetry lease while cleanup owns it.
         deletingPractice = id
+        // The deletion fence has already revoked publication. Wait for native
+        // verification to return and release its exclusive media lease.
+        if recoveringVideo { await withCheckedContinuation { recoveryDrain = $0 } }
     }
     func endPracticeDeletion(_ id: UUID) { if deletingPractice == id { deletingPractice = nil } }
+
+    func recoverInterruptedVideo(_ id: UUID, receipt: OwnerPracticeReceipt, permission: VideoReviewPermission) async throws {
+        guard deletingPractice == nil, !recoveringVideo, copyStorage == nil, reviewStorage == nil else {
+            throw VideoMotionError.busy
+        }
+        guard let binding = try VideoMotionStore.retainedBinding(base: base, recordingID: id,
+                                                                 current: permission.current()) else { return }
+        // Avoid hashing or decoding finished movies on ordinary detail opens.
+        do {
+            let store = try VideoMotionStore.openRetainedReader(base: base, binding: binding, current: permission.current())
+            defer { store.close() }
+            guard try store.readRetained(binding, current: permission.current()).retention == .reserved else { return }
+        }
+        _ = try reviewSource(binding, receipt: receipt, permission: permission)
+        recoveringVideo = true
+        defer {
+            recoveringVideo = false
+            recoveryDrain?.resume()
+            recoveryDrain = nil
+        }
+        _ = try await PhoneVideoWriter.recover(base: base, binding: binding, permission: permission)
+    }
     func ownerPractice(_ id: UUID) throws -> OwnerPracticeBundleSnapshot? {
         guard deletingPractice == nil else { throw OwnerPracticeBundleError.unavailable }
         let matches = try OwnerPracticeTransferInventory.snapshots(base: base).filter { $0.receipt.recordingIDs.contains(id) }
@@ -637,6 +664,20 @@ final class RecordingLibraryModel {
             let owner = practiceSetup?.channel?.authority
             let admission = practiceSetup?.ownerAnalysisAdmission()
             let (value, practice) = try await repository.selection(id, owner: owner, analysisAllowed: admission)
+            if let practiceSetup, let snapshot = practice?.snapshot, admission?() == true, generation == request,
+               snapshot.sets.contains(where: { $0.context.recordingID == id && $0.context.captureMode == .videoMotionMixedReferenceV1 }) {
+                do {
+                    let permission = try await practiceSetup.reviewPermission(for: snapshot.scope)
+                    guard generation == request else { return }
+                    try await repository.recoverInterruptedVideo(id, receipt: snapshot.receipt, permission: permission)
+                } catch is CancellationError { throw CancellationError() }
+                catch {
+                    // Video contention or lost access must not hide the verified motion detail.
+                    if generation == request, admission?() == true {
+                        self.error = "Video recovery is unavailable. Reopen this set when recording and file access have finished."
+                    }
+                }
+            }
             #if DEBUG
             await detailReviewDidComplete?(id)
             #endif

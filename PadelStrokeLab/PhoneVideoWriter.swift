@@ -468,33 +468,100 @@ nonisolated final class PhoneVideoWriter: @unchecked Sendable {
         return "pts=\(CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sample))) outPTS=\(CMTimeGetSeconds(CMSampleBufferGetOutputPresentationTimeStamp(sample))) dur=\(CMTimeGetSeconds(CMSampleBufferGetDuration(sample))) outDur=\(CMTimeGetSeconds(CMSampleBufferGetOutputDuration(sample))) n=\(CMSampleBufferGetNumSamples(sample)) empty=\(String(describing: empty)) image=\(CMSampleBufferGetImageBuffer(sample) != nil)"
     }
 
-    static func recover(base: URL, binding: VideoMotionBinding, current: OwnerChannelSnapshot) async throws -> VideoMotionMediaManifest {
-        let recovery = try Recovery(base: base, binding: binding, current: current)
+    /// Recovery never recreates a namespace or starts a writer. The nonblocking
+    /// exclusive lease must survive every native await, including publication.
+    static func recover(base: URL, binding: VideoMotionBinding,
+                        permission: VideoReviewPermission) async throws -> VideoMotionMediaManifest {
+        let recovery = try Recovery(base: base, binding: binding, current: permission.current())
         defer { recovery.perform { $0.close() } }
-        var manifest = try recovery.perform { try $0.readMedia(binding, current: current) }
-        if manifest.state == .complete { return manifest }
-        var segments = manifest.segments, unknown: [String] = []
-        for candidate in try recovery.perform({ try $0.mediaRecoveryCandidates(binding) }) where !segments.contains(where: { $0.sequence == candidate.sequence }) {
+        let session = try recovery.perform { try $0.readRetained(binding, current: permission.current()) }
+        let manifest = try recovery.perform {
+            try $0.readMedia(binding, current: permission.current()) { _ = try permission.current() }
+        }
+        guard session.retention == .reserved else { return manifest }
+        // A finalization may already bind the exact bytes even though the
+        // process died before its retention revision. Never invalidate that fact.
+        var finalized = false
+        for case let .control(command, _, _) in session.evidence?.facts ?? [] where command.sender == .phone {
+            guard case let .finalized(fact) = command.message else { continue }
+            guard manifest.state != .recording, try fact.manifestDigest == manifest.digest else {
+                throw VideoMotionError.integrity
+            }
+            finalized = true
+        }
+        let retained: VideoMotionMediaManifest
+        if manifest.state == .complete || finalized {
+            retained = manifest
+        } else {
+            retained = try await recoverMedia(manifest, binding: binding, recovery: recovery, permission: permission)
+        }
+        let reason = retained.state == .complete
+            ? "Interrupted before session completion was confirmed."
+            : "Interrupted before session completion was confirmed. Active tail unknown."
+        let interrupted = try session.next(retention: .partial, interruptionReason: reason)
+        try recovery.perform {
+            try $0.publishRetained(interrupted, expectedDigest: session.digest,
+                                   current: permission.current(), withPublication: permission.authorize)
+        }
+        _ = try permission.current()
+        return retained
+    }
+
+    private static func recoverMedia(_ manifest: VideoMotionMediaManifest, binding: VideoMotionBinding,
+                                     recovery: Recovery, permission: VideoReviewPermission) async throws -> VideoMotionMediaManifest {
+        func checkAccess() throws { _ = try permission.current() }
+        try checkAccess()
+        let candidates = try recovery.perform { try $0.mediaRecoveryCandidates(binding) }
+        var segments = manifest.segments
+        for candidate in candidates where !segments.contains(where: { $0.sequence == candidate.sequence }) {
+            let identity: VideoMotionMediaFile, facts: PlayableFacts
+            try checkAccess()
             do {
-                let identity = try recovery.perform { try $0.inspectMediaFile(binding, sequence: candidate.sequence) }
-                let facts = try await verify(candidate.url, receipt: candidate.receipt)
-                _ = try recovery.perform { try $0.readRetained(binding, current: current) }
-                let file = try recovery.perform { try $0.sealMediaFile(binding, sequence: candidate.sequence, verifiedIdentity: identity) }
-                segments.append(try facts.segment(receipt: candidate.receipt, file: file))
-            } catch { unknown.append(candidate.url.lastPathComponent) }
+                identity = try recovery.perform {
+                    try $0.inspectMediaFile(binding, sequence: candidate.sequence, checkAccess: checkAccess)
+                }
+                try checkAccess()
+                facts = try await verify(candidate.url, receipt: candidate.receipt)
+            } catch {
+                // A truncated or unreadable candidate remains in the inventory.
+                // Never turn cancellation or authority loss into a media gap.
+                try checkAccess()
+                continue
+            }
+            try checkAccess()
+            let file = try recovery.perform {
+                try $0.sealMediaFile(binding, sequence: candidate.sequence, verifiedIdentity: identity,
+                                     checkAccess: checkAccess, withPublication: permission.authorize)
+            }
+            segments.append(try facts.segment(receipt: candidate.receipt, file: file))
         }
         segments.sort { $0.sequence < $1.sequence }
-        let gap = try VideoMotionMediaGap(reason: "Recovered interrupted media; unknown active tail")
-        let next = try manifest.next(state: .partial, segments: segments, gaps: manifest.gaps + (manifest.gaps.count < 128 ? [gap] : []), unverified: unknown)
-        try recovery.perform { try $0.publishMedia(next, binding: binding, expectedDigest: manifest.digest) }
-        manifest = next; return manifest
+        let inventory = try recovery.perform { try $0.mediaRecoveryInventory(binding, current: permission.current()) }
+        var unknown = Set(inventory.names).subtracting(segments.map(\.fileName))
+        var gaps = manifest.gaps
+        if let empty = inventory.emptyTail, gaps.count < 128 || gaps.contains(empty.gap) {
+            if !gaps.contains(empty.gap) { gaps.append(empty.gap) }
+            unknown.remove(empty.name)
+        } else if manifest.state == .recording, gaps.count < 128 {
+            gaps.append(try .init(reason: "Recovered interrupted media, unknown active tail"))
+        }
+        // An earlier recovery may have published media before losing access
+        // to the session. Preserve that exact revision on the next open.
+        if manifest.state == .partial, manifest.segments == segments, manifest.gaps == gaps,
+           Set(manifest.unverifiedFileNames) == unknown { return manifest }
+        let next = try manifest.next(state: .partial, segments: segments, gaps: gaps, unverified: unknown.sorted())
+        try checkAccess()
+        try recovery.perform {
+            try $0.publishMedia(next, binding: binding, expectedDigest: manifest.digest,
+                                checkAccess: checkAccess, withPublication: permission.authorize)
+        }
+        return next
     }
     private final class Recovery: @unchecked Sendable {
         private let store: VideoMotionStore
         private let queue = DispatchQueue(label: "PadelStrokeLab.video-recovery", qos: .utility)
         init(base: URL, binding: VideoMotionBinding, current: OwnerChannelSnapshot) throws {
-            store = try VideoMotionStore(base: base)
-            do { _ = try store.readRetained(binding, current: current) } catch { store.close(); throw error }
+            store = try VideoMotionStore.openRetainedReader(base: base, binding: binding, current: current)
         }
         func perform<T>(_ work: (VideoMotionStore) throws -> T) rethrows -> T { try queue.sync { try work(store) } }
     }

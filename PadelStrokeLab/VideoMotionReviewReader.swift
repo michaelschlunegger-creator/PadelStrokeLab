@@ -143,7 +143,7 @@ nonisolated enum VideoMotionReviewChange: Sendable {
 }
 
 extension RecordingLibraryRepository {
-    private func reviewSource(_ binding: VideoMotionBinding, receipt: OwnerPracticeReceipt,
+    func reviewSource(_ binding: VideoMotionBinding, receipt: OwnerPracticeReceipt,
                               permission: VideoReviewPermission) throws -> (OwnerPracticeBundleSnapshot, RecordingMetadata) {
         let current = try permission.current()
         guard let snapshot = try ownerPractice(binding.recordingID), snapshot.receipt == receipt,

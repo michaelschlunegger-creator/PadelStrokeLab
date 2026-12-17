@@ -411,8 +411,16 @@ public enum VideoMotionArchive {
                 files.append(try source("media-index/" + name, directory.appendingPathComponent("staging/media-index").appendingPathComponent(name)))
             }
             let path = try store.mediaDirectoryURL(binding), content = try OwnerBundleAnchor(path)
-            let names = try AnnotationFiles.names(content.fd, limit: 56)
-            guard Set(names) == Set(value.segments.map(\.fileName) + value.unverifiedFileNames) else { throw VideoMotionError.integrity }
+            var names = try AnnotationFiles.names(content.fd, limit: 56)
+            let expected = Set(value.segments.map(\.fileName) + value.unverifiedFileNames)
+            // Recovery preserved this empty placeholder on the phone. Require the
+            // same explicit omission and independently verify it is still empty.
+            if session.retention == .partial, value.state == .partial, names.count == expected.count + 1,
+               let tail = try store.mediaRecoveryInventory(binding, current: current).emptyTail,
+               value.gaps.contains(tail.gap), !expected.contains(tail.name) {
+                names.removeAll { $0 == tail.name }
+            }
+            guard Set(names) == expected else { throw VideoMotionError.integrity }
             if includeMedia { for name in names { files.append(try source("media/" + name, path.appendingPathComponent(name))) } }
             try content.check(); try index.check()
         }

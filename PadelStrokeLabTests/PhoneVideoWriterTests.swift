@@ -12,6 +12,39 @@ import Testing
 /// Actual AVAssetWriter/reader fixtures, without camera/microphone access. Faults
 /// surround production append/publication boundaries; no fake writer can pass.
 @Suite(.serialized) @MainActor struct PhoneVideoWriterTests {
+    @Test(arguments: ["seal", "manifest", "session"])
+    func lateOwnerDenialBlocksEachRecoveryRename(stage: String) async throws {
+        let f = try WriterFixture(); defer { f.remove() }
+        let before: VideoMotionMediaManifest
+        if stage == "manifest" {
+            let store = try VideoMotionStore(base: f.root)
+            defer { store.close() }
+            _ = try store.create(f.binding, authority: f.authority)
+            before = try store.beginMedia(f.binding, authority: f.authority,
+                                          configuration: f.configuration, generation: f.generation)
+            try Data("interrupted".utf8).write(to: store.mediaOutputURL(f.binding, sequence: 0))
+        } else {
+            let writer = try f.writer(faults: .init(beforePublish: { _ in
+                if stage == "seal" { throw WriterInjectedFailure() }
+            }))
+            _ = try await feed(writer, f: f, frames: 18)
+            before = try await writer.finish(reason: nil)
+            await writer.close()
+            try #require(before.state == (stage == "seal" ? .partial : .complete))
+        }
+        let names = try FileManager.default.contentsOfDirectory(atPath: f.mediaDirectory.path).sorted()
+        let denied = VideoReviewPermission(current: f.recoveryPermission.current,
+            authorize: { _ in throw OwnerPracticeError.staleAuthority })
+        await #expect(throws: OwnerPracticeError.staleAuthority) {
+            try await PhoneVideoWriter.recover(base: f.root, binding: f.binding, permission: denied)
+        }
+        let reopened = try VideoMotionStore(base: f.root)
+        defer { reopened.close() }
+        #expect(try reopened.read(f.binding).retention == .reserved)
+        #expect(try reopened.readMedia(f.binding, current: f.current) == before)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: f.mediaDirectory.path).sorted() == names)
+    }
+
     @Test func originalAudioVideoRollOverIntoIndependentlyDecodableSegments() async throws {
         let f = try WriterFixture(); defer { f.remove() }
         let writer = try f.writer()
@@ -83,7 +116,7 @@ import Testing
         #expect(interrupted.state == .partial && interrupted.segments.isEmpty)
         #expect(!interrupted.unverifiedFileNames.isEmpty)
         await writer.close()
-        let recovered = try await PhoneVideoWriter.recover(base: f.root, binding: f.binding, current: f.current)
+        let recovered = try await PhoneVideoWriter.recover(base: f.root, binding: f.binding, permission: f.recoveryPermission)
         #expect(recovered.state == .partial && recovered.segments.count == 1)
         for segment in recovered.segments { try await verifyNativeSegment(segment, directory: f.mediaDirectory) }
     }
@@ -96,14 +129,14 @@ import Testing
         let before = await writer.snapshot()
         #expect(before.manifest.state == .partial && before.manifest.segments.count == 1)
         await writer.close()
-        let recovered = try await PhoneVideoWriter.recover(base: f.root, binding: f.binding, current: f.current)
+        let recovered = try await PhoneVideoWriter.recover(base: f.root, binding: f.binding, permission: f.recoveryPermission)
         #expect(recovered.state == .partial)
         #expect(recovered.segments.first?.sha256 == before.manifest.segments.first?.sha256)
         #expect(!recovered.unverifiedFileNames.isEmpty || !recovered.gaps.isEmpty)
         let first = try #require(recovered.segments.first)
         try Data("not a movie".utf8).write(to: f.mediaDirectory.appendingPathComponent(first.fileName))
         await #expect(throws: (any Error).self) {
-            try await PhoneVideoWriter.recover(base: f.root, binding: f.binding, current: f.current)
+            try await PhoneVideoWriter.recover(base: f.root, binding: f.binding, permission: f.recoveryPermission)
         }
     }
 
@@ -247,7 +280,7 @@ import Testing
         let later = try #require(before.segments.first)
         #expect(later.acceptedVideoSamples == 66 && later.acceptedAudioSamples == 66)
         await writer.close()
-        let after = try await PhoneVideoWriter.recover(base: f.root, binding: f.binding, current: f.current)
+        let after = try await PhoneVideoWriter.recover(base: f.root, binding: f.binding, permission: f.recoveryPermission)
         #expect(after.state == .partial && after.segments.map(\.sequence) == [0, 1])
         #expect(after.segments.last == later)
         for segment in after.segments {
@@ -278,7 +311,7 @@ import Testing
         await #expect(throws: (any Error).self) { try await writer.finish(reason: nil) }
         await writer.close()
         await #expect(throws: (any Error).self) {
-            try await PhoneVideoWriter.recover(base: f.root, binding: f.binding, current: f.current)
+            try await PhoneVideoWriter.recover(base: f.root, binding: f.binding, permission: f.recoveryPermission)
         }
     }
 
@@ -330,6 +363,10 @@ private actor WriterVerificationHold {
 }
 
 private struct WriterFixture: Sendable {
+    var recoveryPermission: VideoReviewPermission {
+        let state = current
+        return .init(current: { state }, authorize: { try $0() })
+    }
     let root: URL
     let authority: OwnerPracticeIdentity
     let binding: VideoMotionBinding
