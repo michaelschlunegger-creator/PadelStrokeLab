@@ -1,3 +1,12 @@
+## 17 December · Private owner test only
+
+[Local builds and signing](testing/261217_Court_Watch_Deadline_v1.0.md) passed for both apps.
+The [post-push record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md) governs whether the source is cleared
+for indoor installation. Court collection requires paired physical evidence.
+No merge, TestFlight upload or App Store release.
+
+## Prior decisions
+
 ## 17 December · Additional fixes, installation still on hold
 
 Both signed development products passed verification. The [latest results](testing/261217_Court_Deadline_and_Receipts_v1.0.md)

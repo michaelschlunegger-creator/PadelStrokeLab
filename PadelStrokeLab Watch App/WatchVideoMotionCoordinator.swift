@@ -296,7 +296,9 @@ func drainForDeletion(practiceID: UUID) async throws {
         let control = try VideoMotionControlEnvelope(operationID: UUID(), binding: scope.binding,
             armGeneration: scope.armGeneration, phoneEpoch: scope.phoneEpoch, watchEpoch: scope.watchEpoch,
             sender: .watch, sequence: sequence, message: message)
-        var state = try requiredProtocol(); let result = try state.receive(control, at: uptime())
+        var state = try requiredProtocol()
+        let issuedAt = uptime()
+        let result = try state.receive(control, at: issuedAt)
         // A preceding native or transport wait may have crossed a deadline.
         // The reducer emits the cutoff once, even on a maintenance control.
         if !duringStop, result.effects.contains(.stopLocalCapture) {
@@ -306,11 +308,13 @@ func drainForDeletion(practiceID: UUID) async throws {
         if durable { try await retain([.control(control, result.receipt, observer: .watch)], permission: permission,
             ticket: ticket, duringStop: duringStop) }
         try check(ticket, duringStop: duringStop)
-        // receive checked the current time after authorization. The local Start
-        // intent can take us past expiry while it is being written to storage.
         if case .start = message {
+            // Storage can outlast either the original arm lease or the
+            // proposed Start's independent acquisition deadline.
+            let now = uptime()
             guard recorder?.canStartVideoMotion(scope) == true, permission.isCurrent(),
-                  protocolState?.isArmLive(at: uptime()) == true else {
+                  protocolState?.isArmLive(at: now) == true,
+                  now >= issuedAt, try state.tick(at: now).isEmpty else {
                 scheduleStop(reason: "Readiness changed before Start")
                 throw OwnerCaptureFailure.stale
             }

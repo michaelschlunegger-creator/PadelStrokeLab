@@ -1,6 +1,6 @@
 # Padel Master project correspondence and decisions
 
-**16 December 2026 · Build 8 · Owner trial · [Issue 4](https://github.com/michaelschlunegger-creator/PadelStrokeLab/issues/4) · [Draft PR 5](https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/5)**
+**17 December 2026 · Build 8 · Owner trial · [Issue 4](https://github.com/michaelschlunegger-creator/PadelStrokeLab/issues/4) · [Draft PR 5](https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/5)**
 
 This record summarizes the product owner's requests, the team's responses and the evidence behind each delivery decision. It is a public project record. Personal messages, recordings, voices, health samples, signing material, device identifiers and raw diagnostic logs stay private.
 
@@ -71,6 +71,18 @@ deadline and a possible interrupted segment receipt. Both were reproduced.
 The [correction and test report](testing/261217_Court_Deadline_and_Receipts_v1.0.md)
 records the fixes. The local audio check still needs an open, unlocked Mac.
 Both devices remain unverified. The owner has been asked to reconnect the phone.
+
+## 17 December · Watch deadline and local playback
+
+After [seven hosted checks](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49971706559)
+passed on `fef937d`, independent review confirmed the prior fixes and
+identified a delayed Watch Start. The project director accepted the
+finding and kept installation on hold. The [test record](testing/261217_Court_Watch_Deadline_v1.0.md)
+covers the new failure, the Watch correction, two test synchronization
+issues and the local playback pass with the Mac open. The owner requested
+a complete record in Git. The [archive](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/README.md)
+links the earlier specifications, plans, public correspondence and
+[commit-by-commit outcomes](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md).
 
 ## Next acceptance decision
 

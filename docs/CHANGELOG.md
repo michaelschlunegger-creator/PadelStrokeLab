@@ -1,3 +1,10 @@
+## 17 December · Prevent a delayed Watch Start
+
+Check both time limits after saving the Watch request. Confirm automatic
+shutdown before testing a replacement and observe the native partial-copy
+switch after a single tap. The [test report](testing/261217_Court_Watch_Deadline_v1.0.md) retains both failed
+runs and the local playback result.
+
 ## 17 December · Keep preparation and media publication safe
 
 The iPhone rechecks its original setup and acquisition deadlines after saving

@@ -1,3 +1,14 @@
+## 17 December · Watch Start correction
+
+The [current candidate](testing/261217_Court_Watch_Deadline_v1.0.md) passed local playback,
+both interface suites and all Watch app tests. Check the
+[commit-specific record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+for CI, independent review and device access before installing.
+Both products must show Padel Master 1.0 (8). The indoor test remains
+mandatory before collecting forehands or backhands on court.
+
+## Earlier handover notes
+
 ## 17 December · Additional recording safeguards
 
 The latest [test report](testing/261217_Court_Deadline_and_Receipts_v1.0.md)

@@ -89,10 +89,27 @@ final class OwnerPracticeReviewUITests: XCTestCase {
         let screen = app.scrollViews["recordingDetailScreen"]
         let partial = screen.switches.matching(identifier: "Allow a partial copy").firstMatch
         reveal(partial, in: screen)
-        let control = partial.switches.firstMatch
+        let controls = partial.switches
+        let control = controls.firstMatch
+        capture("SYNTHETIC-Files-partial-before", app)
+        XCTAssertEqual(controls.count, 1, "Partial copy must expose exactly one native switch.")
+        XCTAssertTrue(control.isEnabled)
+        XCTAssertTrue(control.isHittable)
         XCTAssertEqual(partial.value as? String, "0")
-        (control.exists ? control : partial).tap()
-        XCTAssertEqual(partial.value as? String, "1")
+        XCTAssertEqual(control.value as? String, "0")
+        control.tap()
+        let partialIsOn = NSPredicate { _, _ in
+            (partial.value as? String) == "1" && (control.value as? String) == "1"
+        }
+        let observation = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: partialIsOn, object: nil)], timeout: 5)
+        let after = partial.value as? String
+        let nativeAfter = control.value as? String
+        if observation != .completed || after != "1" || nativeAfter != "1" {
+            capture("SYNTHETIC-Files-partial-unconfirmed", app)
+        }
+        XCTAssertEqual(observation, .completed, "Both partial copy values must turn on after one native tap.")
+        XCTAssertEqual(after, "1")
+        XCTAssertEqual(nativeAfter, "1")
 
         let check = screen.buttons["checkVideoMotionCopy"]
         let summary = screen.staticTexts["videoMotionCopySummary"]

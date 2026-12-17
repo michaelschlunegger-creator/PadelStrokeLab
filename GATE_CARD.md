@@ -1,3 +1,21 @@
+# Padel Master · Build 8 · Local playback verified
+
+**17 December 2026 · [Watch Start and local verification](docs/testing/261217_Court_Watch_Deadline_v1.0.md) · [192 inputs](docs/testing/261217_Court_Watch_Deadline_Inputs_v1.0.sha256) · [Live verification record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)**
+
+Both devices now recheck the 12-second acquisition deadline and the
+original 15-second readiness window after saving Start. Expired requests
+must retire without triggering recording. Failed test runs are retained.
+Native iPhone playback, the Watch startup regression and the Files
+cancellation path passed locally. Both signed development apps verified.
+
+**Next action** — verify all hosted checks and the independent source
+review for the submitted commit. The live record above tracks those
+results and device availability. Install only after software clearance.
+Run the [indoor rehearsal](docs/261215_Court_Test_Readiness_v1.0.md)
+before any court collection. No merge or distribution.
+
+## Historical checkpoints
+
 # Padel Master · Build 8 · Hold installation
 
 **17 December 2026 · [Latest corrections and verification](docs/testing/261217_Court_Deadline_and_Receipts_v1.0.md) · [192 inputs](docs/testing/261217_Court_Deadline_Inputs_v1.0.sha256) · [Live verification record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)**

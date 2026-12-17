@@ -1,3 +1,14 @@
+## 17 December · Start deadlines and playback
+
+[Reproduction, failures and results](testing/261217_Court_Watch_Deadline_v1.0.md) · [Input manifest](testing/261217_Court_Watch_Deadline_Inputs_v1.0.sha256) · [After publication](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+
+Native playback passed. The iPhone app suite had 182 passes and one
+device-only skip. The updated Watch suite passed all 160 app tests and
+nine UI executions. All 33 iPhone UI executions passed. Verify complete
+file protection on hardware.
+
+## Earlier runs
+
 ## 17 December · iPhone Start and recovery metadata
 
 [Latest test evidence](testing/261217_Court_Deadline_and_Receipts_v1.0.md) · [Input manifest](testing/261217_Court_Deadline_Inputs_v1.0.sha256)

@@ -172,6 +172,38 @@ import Testing
         }
     }
 
+    @Test func localStartRetainedAtStartupDeadlineCannotUseRenewedArm() async throws {
+        let f = try await VMWatchFixture()
+        do {
+            f.runtime.freeze()
+            let scope = try await f.arm()
+            try await f.sendMapping()
+            try await f.beginPracticeAndCheck()
+            f.runtime.advance(6)
+            try await f.send(.heartbeat)
+            let heartbeat = f.runtime.now
+            f.runtime.advance(1)
+            try #require(f.combined.canStart)
+            let tap = f.runtime.now
+            // Start reads the clock for canStart and then for the local intent.
+            // The write returns exactly at the startup deadline, before arm expiry.
+            f.runtime.delayAfterReads(2, by: VideoMotionProtocol.startupDeadlineSeconds)
+            await #expect(throws: OwnerCaptureFailure.stale) { try await f.combined.start() }
+            #expect(f.runtime.now == tap + VideoMotionProtocol.startupDeadlineSeconds)
+            #expect(f.runtime.now < heartbeat + VideoMotionProtocol.armLeaseSeconds)
+            #expect(f.peer.starts == 0 && f.life.motion.starts.isEmpty && !f.combined.canStart)
+            try await f.life.wait { f.combined.phase == .terminal }
+            // The terminal phase can precede cleanup. Join the automatic retirement before discovery.
+            await f.combined.stop()
+            await #expect(throws: OwnerCaptureFailure.stale) { try await f.arm() }
+            let replacement = try await f.discoverReplacementThroughHandler()
+            #expect(replacement.armGeneration != scope.armGeneration)
+            #expect(f.combined.scope == replacement && f.combined.phase == .armed)
+            #expect(f.peer.starts == 0 && f.life.motion.starts.isEmpty)
+        } catch { await f.close(); throw error }
+        await f.close()
+    }
+
     @Test func localStartRequiresFreshPhysicalCheckAndActualPhoneFact() async throws {
         let f = try await VMWatchFixture(); let scope = try await f.arm()
         try await f.sendMapping()
@@ -761,13 +793,16 @@ private nonisolated final class VMWatchRuntime: @unchecked Sendable {
     private let lock = NSLock(); private var shift = 0.0
     private var frozen: Double?
     private var samplesBeforeDelay = 0
-    func delayAfterReads(_ count: Int) { lock.withLock { samplesBeforeDelay = count } }
+    private var delay = 0.0
+    func delayAfterReads(_ count: Int, by seconds: Double = 0.25) {
+        lock.withLock { samplesBeforeDelay = count; delay = seconds }
+    }
     var now: Double {
         lock.withLock {
             let sample = (frozen ?? ProcessInfo.processInfo.systemUptime) + shift
             if samplesBeforeDelay > 0 {
                 samplesBeforeDelay -= 1
-                if samplesBeforeDelay == 0 { shift += 0.25 }
+                if samplesBeforeDelay == 0 { shift += delay }
             }
             return sample
         }
