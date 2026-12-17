@@ -268,3 +268,57 @@ The reviewer reported no further finding on incomplete-practice deletion
 or post-start offline continuation. Both corrections require tests at the
 identified boundaries, a new input inventory and renewed verification.
 The outstanding local playback and paired-device checks remain separate.
+
+## 17 December · Recording safeguards at fef937d
+
+[Implementation and tests](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/fef937d2acc3932b458eef47324af9923a088e65/docs/testing/261217_Court_Deadline_and_Receipts_v1.0.md) · [Input inventory](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/fef937d2acc3932b458eef47324af9923a088e65/docs/testing/261217_Court_Deadline_Inputs_v1.0.sha256) · [GitHub run](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49971706559/attempts/1)
+
+The director accepted the two findings from the prior review. The phone
+now checks preparation and acquisition time again after saving Start. The
+shared store publishes each synced receipt with a no-overwrite rename.
+No permissions or product scope changed.
+
+| Check | Verified result |
+| --- | --- |
+| Local reproduction | A delayed Start produced five failed expectations. The original receipt code failed all three interruption cases. |
+| Targeted regressions | Four phone tests and 42 shared tests passed after correction, including interruptions before and after receipt publication. |
+| Combined local verification | 667 Core, 159 Watch app tests, eight Watch UI cases and 30 iPhone UI cases passed. The phone app suite passed 181, failed native playback and skipped hardware protection. |
+| Local builds | Four Release builds passed. Both development signatures and provisioning checks passed for Padel Master 1.0 (8). All 11 combined build and test commands matched the 192 current inputs. |
+| [GitHub Watch](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49971706559/job/154036947740) | 159 app tests and nine UI executions passed. Expired readiness across authorization and publication passed. The hosted Watch simulator used 27.2. |
+| [GitHub iPhone](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49971706559/job/154036947771) | 182 of 183 app tests passed and all 33 UI executions passed. The physical file protection check was skipped. Both new deadline cases passed. Native playback passed in 2.196 seconds. The Files test passed in 105.230 seconds. |
+| [Aggregate](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49971706559/job/154081522076) | All seven required jobs passed on attempt 1. |
+
+The checked source is `fef937d2acc3932b458eef47324af9923a088e65`. The local branch and remote
+matched. All 610 submitted files including 413 under docs matched their
+GitHub objects. The archive is separate from those totals.
+
+The Mac remained closed and locked at the last preflight, the iPhone was
+absent from USB and the Watch was unavailable. The earlier independent
+audio probe showed no local clock progress. The hosted result does not
+explain the local failure. No Build 8 installation, physical recording,
+merge or distribution occurred.
+
+### Review of fef937d and action taken
+
+**Independent Codex verdict — BLOCKED.** The reviewer checked the iPhone
+deadline and segment receipt fixes and found no remaining issue in those
+two paths. The Watch still had a separate timing problem. Storage could
+take the entire 12-second startup period while a renewed 15-second
+readiness lease remained live. The Watch could then send a stale Start.
+The [affected code](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/fef937d2acc3932b458eef47324af9923a088e65/PadelStrokeLab%20Watch%20App/WatchVideoMotionCoordinator.swift#L299-L325)
+had checked only the longer period after saving.
+
+The new Watch regression failed on the original implementation with three
+issues and exit 65. The intent was sent, no stale error was raised and
+the session did not retire as required. The correction rechecks both
+deadlines on a single clock reading before any send. The original test
+and its failure are retained in the local evidence.
+
+After the development app restarted, the team checked the worktrees,
+test result and remote heads before resuming. The Mac lid was open and
+a silent host audio probe advanced from 512 to 27,120 samples. Both
+paired devices appeared in Xcode. This allowed the same native iPhone
+playback check to run again. Discovery alone does not verify an install.
+The owner requested a complete Git record. Public entries summarize
+decisions and outcomes while personal exchanges, recordings, credentials,
+device identifiers and raw diagnostics remain private.

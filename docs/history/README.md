@@ -2,12 +2,12 @@
 
 **17 December 2026 · Padel Master 1.0 (8) · Owner trial**
 
-[Latest decision and test log](261216/261216_Verification_Log_v1.0.md#17-december--corrected-build-5f6a2bc) · [Submitted source](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7) · [Hosted verification](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49939785986)
+[Latest decision and test log](261216/261216_Verification_Log_v1.0.md#17-december--recording-safeguards-at-fef937d) · [Submitted source](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/fef937d2acc3932b458eef47324af9923a088e65) · [Hosted verification](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49971706559)
 
-Open the [project correspondence](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/docs/261216_Project_Correspondence_v1.0.md)
-for the owner's decisions and the [current authority](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/docs/PRODUCT_AUTHORITY.md)
-for requirements. The [local results](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/docs/testing/261217_Court_Recovery_v1.0.md)
-and the [Watch simulator decision](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/docs/testing/261216_Watch_27_2_CI_v1.0.md)
+Open the [project correspondence](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/fef937d2acc3932b458eef47324af9923a088e65/docs/261216_Project_Correspondence_v1.0.md)
+for the owner's decisions and the [current authority](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/fef937d2acc3932b458eef47324af9923a088e65/docs/PRODUCT_AUTHORITY.md)
+for requirements. The [local results](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/fef937d2acc3932b458eef47324af9923a088e65/docs/testing/261217_Court_Deadline_and_Receipts_v1.0.md)
+and the [Watch simulator decision](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/fef937d2acc3932b458eef47324af9923a088e65/docs/testing/261216_Watch_27_2_CI_v1.0.md)
 explain the remaining evidence gaps. This archive starts at `68aa325`.
 Use the links to the submitted revision for current development records.
 
@@ -15,11 +15,11 @@ Use the links to the submitted revision for current development records.
 
 | Question | Record |
 | --- | --- |
-| What are we building? | [Specifications v1.1 and scope of works](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/docs/product/261016_App_Specifications_PSL-SPEC-001_v1.1.txt) · [Product](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/docs/PRODUCT.md) |
-| What comes first? | [Development direction](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/docs/261214_Development_Direction_v1.0.md) · [Plan](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/docs/PLAN.md) |
-| How is recording protected? | [Architecture](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/docs/ARCHITECTURE.md) · [Completion plan](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/docs/261025_Video_Motion_Completion_Plan_v1.0.md) |
-| What has passed? | [Gate Card](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/GATE_CARD.md) · [Tests](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/docs/TESTING.md) · [Watch runtime investigation](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/docs/testing/261216_Watch_CI_Runtime_v1.0.md) |
-| What is needed before court use? | [Indoor rehearsal](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/docs/261215_Court_Test_Readiness_v1.0.md) · [Handover](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/docs/HANDOVER.md) · [Release status](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/docs/RELEASE.md) |
+| What are we building? | [Specifications v1.1 and scope of works](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/fef937d2acc3932b458eef47324af9923a088e65/docs/product/261016_App_Specifications_PSL-SPEC-001_v1.1.txt) · [Product](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/fef937d2acc3932b458eef47324af9923a088e65/docs/PRODUCT.md) |
+| What comes first? | [Development direction](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/fef937d2acc3932b458eef47324af9923a088e65/docs/261214_Development_Direction_v1.0.md) · [Plan](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/fef937d2acc3932b458eef47324af9923a088e65/docs/PLAN.md) |
+| How is recording protected? | [Architecture](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/fef937d2acc3932b458eef47324af9923a088e65/docs/ARCHITECTURE.md) · [Completion plan](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/fef937d2acc3932b458eef47324af9923a088e65/docs/261025_Video_Motion_Completion_Plan_v1.0.md) |
+| What has passed? | [Gate Card](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/fef937d2acc3932b458eef47324af9923a088e65/GATE_CARD.md) · [Tests](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/fef937d2acc3932b458eef47324af9923a088e65/docs/TESTING.md) · [Watch runtime investigation](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/fef937d2acc3932b458eef47324af9923a088e65/docs/testing/261216_Watch_CI_Runtime_v1.0.md) |
+| What is needed before court use? | [Indoor rehearsal](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/fef937d2acc3932b458eef47324af9923a088e65/docs/261215_Court_Test_Readiness_v1.0.md) · [Handover](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/fef937d2acc3932b458eef47324af9923a088e65/docs/HANDOVER.md) · [Release status](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/fef937d2acc3932b458eef47324af9923a088e65/docs/RELEASE.md) |
 
 ## GitHub correspondence
 
@@ -38,7 +38,7 @@ live links for edits after the snapshot.
 | Watch control, iPhone video and motion replay | [PR 5](261216/261216_PR_5_v1.0.txt) | [GitHub](https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/5) | 0 |
 
 The [17 December PR 5 snapshot](261217/261217_PR_5_v1.0.txt)
-adds the next review decision. The [PR 6 snapshot](261217/261217_PR_6_v1.0.txt)
+records the review of the first correction. The [latest source review and tests](261216/261216_Verification_Log_v1.0.md#17-december--recording-safeguards-at-fef937d) cover the subsequent revision. The [PR 6 snapshot](261217/261217_PR_6_v1.0.txt)
 records how this archive is maintained. Check the [live archive PR](https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/6)
 for later updates.
 
