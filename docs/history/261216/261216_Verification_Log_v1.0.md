@@ -387,3 +387,57 @@ and no app test start. There was no failed app assertion to retest.
 The team requested a fresh hosted worker for the failed iPhone job and
 its dependent aggregate on the same revision. The two phone suites
 share one job. Both must run in full. The prior failures remain visible.
+
+[Attempt 3](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50041314038/attempts/3) reached the two-hour job
+limit during iPhone UI execution. The [phone job](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50041314038/job/154355226078)
+completed the app suite with 182 passes and the single hardware skip.
+Playback passed in 4.192 seconds. Twenty-one UI executions passed,
+including the Files cancellation case. The next test had just started
+when the worker reached its limit. No failed assertion was observed.
+
+The log has a 1,975-second interval between the consent test announcement
+and the first parameter case. All three cases then passed. The same
+test took 0.094 seconds locally. The cause of the gap is unknown. The team
+requested the incomplete iPhone job again, retaining the same two-hour
+limit, both full suites and every assertion. Partial results from separate
+attempts cannot establish a complete phone pass.
+
+[Attempt 4](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50041314038/attempts/4) did not start a phone
+test. The [worker](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50041314038/job/154446218485) reported a
+booted iOS 27 simulator, then Xcode could no longer resolve the specified
+destination. The final simulator inventory timed out and the job was
+cancelled at its limit. The direct job log endpoint returned 404.
+The retained artifact `foundation-PHONE-50041314038-4` supplied the
+boot log, test invocation, destination error and diagnostic timeout.
+No app or test assertion failed. A replacement worker was requested
+for that job and its dependent aggregate on the same commit.
+
+[Attempt 5](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50041314038/attempts/5) completed successfully on
+`68c6ffce52f0f2ace6df2c15a65913bc3f96a7cc`. The [aggregate](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50041314038/job/154611467954)
+reported all seven jobs successful. No test was removed or deadline relaxed.
+
+| Area | Final result |
+| --- | --- |
+| Shared package | 667 tests passed across four groups. [Admission](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50041314038/job/154263910326) 65, [deletion](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50041314038/job/154273988585) 18, [retirement](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50041314038/job/154273989148) 1 and [remaining](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50041314038/job/154263910335) 583. |
+| [Watch](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50041314038/job/154279847487) | The successful watchOS 27.2 results from attempt 2 were retained. All 160 app tests and nine UI executions passed. |
+| [iPhone](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50041314038/job/154539493134) | One full iOS 27.0 job passed 182 app tests and all 33 UI executions, with one physical-only skip. Native playback took 2.547 seconds, two-set capture 157.038 seconds and the Files cancellation check 112.928 seconds. The earlier consent case completed in 0.145 seconds. |
+
+Local code and GitHub still matched. The four submission failures above
+are part of the record. Hosted success is evidence of software behavior
+on simulators. Paired hardware and actual audio, motion and timing still
+require observation.
+
+### Independent review of 68c6ffc
+
+**BLOCKED for installation and merge.** The independent reviewer
+confirmed the delayed Watch write was addressed, then found two other
+places where the original Start could expire. Authorization could take
+12 seconds before the coordinator started counting. The phone's reply
+could also arrive just before expiry and be saved just after it. The
+Watch could then begin motion from an out-of-date request.
+
+The project director accepted both findings for regression tests on
+the same 12-second user action. The correction must preserve existing
+offline continuation after real acquisition. No change to the owner's
+recordings, consent, limits, court protocol or distribution scope.
+The setup remains a local development experiment.
