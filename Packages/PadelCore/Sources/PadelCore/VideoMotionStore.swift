@@ -224,6 +224,53 @@ public final class VideoMotionStore {
         return try VideoMotionStore(base: base, existingOnly: true)
     }
 
+    /// Identity only. Withdrawal must leave the owner able to request deletion
+    /// without granting access to media, labels or an old capture authority.
+    public struct DeletionSet: Equatable, Sendable {
+        public let practiceID: UUID, recordingID: UUID
+        public let createdAtUnixSeconds: Double
+        fileprivate let bindingDigest: String
+    }
+
+    public static func retainedSetsForDeletion(base: URL, current: OwnerChannelSnapshot,
+        transfers: [OwnerPracticeBundleSnapshot]) throws -> [DeletionSet] {
+        guard let owner = current.authority else { throw OwnerPracticeError.staleAuthority }
+        let anchor = try OwnerBundleAnchor(base)
+        guard let store = try existingForDeletion(base: base) else {
+            try anchor.check()
+            return []
+        }
+        defer { store.close() }
+        let names = try AnnotationFiles.names(store.directoryFD, limit: 2_048)
+        let checked = try store.rootAdmission(names, readOnly: true)
+        if !checked.unresolved.isEmpty {
+            // A removed session can leave the same two reservations as a
+            // completed deletion. Only the latter has a pinned ledger proof.
+            var owed = PracticeHistoryAdmission.Obligations()
+            try admissionPractices(names, directory: store.directoryFD, base: store.baseFD,
+                history: OwnerPracticeDeletion.admissionHistory(base: base), owed: &owed)
+            guard owed.unknown == 0 else { throw VideoMotionError.integrity }
+        }
+        for transfer in transfers {
+            for set in transfer.sets {
+                let context = set.context
+                guard let binding = checked.byRecordingID[context.recordingID] else { continue }
+                guard context.practiceID == binding.practiceID, context.acceptedSetup == binding.preparation.draft,
+                      context.authorityDigest == RecordingChunkCodec.digest(try binding.preparation.authority.encoded())
+                else { throw VideoMotionError.integrity }
+            }
+        }
+        var result: [DeletionSet] = []
+        for binding in checked.byRecordingID.values where checked.practices[binding.practiceID] != nil {
+            try binding.requireSameOwner(owner)
+            result.append(.init(practiceID: binding.practiceID, recordingID: binding.recordingID,
+                createdAtUnixSeconds: binding.createdAtUnixSeconds, bindingDigest: try binding.digest))
+        }
+        try store.checkLive()
+        try anchor.check()
+        return result.sorted { $0.recordingID.uuidString < $1.recordingID.uuidString }
+    }
+
     /// Find exactly one retained set. No namespace creation or adoption of
     /// pending revisions. Callers must reauthorize before exporting any bytes.
     public static func retainedBinding(base: URL, recordingID: UUID,

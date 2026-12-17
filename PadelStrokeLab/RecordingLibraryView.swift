@@ -6,6 +6,7 @@ struct RecordingLibraryView: View {
     @Environment(RecordingLibraryModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     @Environment(\.scenePhase) private var scenePhase
+    @State private var deletionCandidate: IncompleteVideoPractice?
 
     var body: some View {
         ScrollView {
@@ -34,7 +35,11 @@ struct RecordingLibraryView: View {
                     Label(error, systemImage: "exclamationmark.triangle")
                         .font(.callout).practiceCard()
                 }
-                if !model.loading && model.recordings.isEmpty {
+                ForEach(model.incompletePractices) { card in
+                    incompletePractice(card)
+                }
+                if !model.loading && model.recordings.isEmpty && model.incompletePractices.isEmpty &&
+                    model.error == nil && model.practiceSetup?.videoMotionPreparationLocked != true {
                     VStack(alignment: .leading, spacing: 12) {
                         Image(systemName: "applewatch").font(.largeTitle).foregroundStyle(PracticeTheme.accent(scheme))
                         Text("Record your first set on your Watch").font(.title2.bold())
@@ -81,9 +86,58 @@ struct RecordingLibraryView: View {
                 .accessibilityIdentifier("refreshRecordings")
         }
         .task { await model.refresh() }
+        .onChange(of: model.practiceSetup?.videoMotionPreparationLocked) { _, locked in
+            if locked == false { Task { await model.refresh() } }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.refresh() } }
         }
+        .onChange(of: model.incompletePractices) { _, current in
+            if let deletionCandidate, !current.contains(deletionCandidate) { self.deletionCandidate = nil }
+        }
+        .alert("Delete entire practice?", isPresented: Binding(
+            get: { deletionCandidate != nil },
+            set: { if !$0 { deletionCandidate = nil } }
+        ), presenting: deletionCandidate) { card in
+            Button("Delete entire practice", role: .destructive) {
+                Task { await model.confirmIncompletePracticeDeletion(card) }
+            }
+            .accessibilityIdentifier("confirmIncompletePracticeDeletion")
+            Button("Cancel", role: .cancel) {}
+        } message: { card in
+            Text("\(practiceReference(card))\n\nThis permanently removes every set in the practice, including any video, audio, motion, labels, app heart rate data and local exports. Watch cleanup stays pending until confirmed. Shared copies and Apple Health originals remain.")
+        }
+    }
+
+    private func incompletePractice(_ card: IncompleteVideoPractice) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label(card.retryOperationID == nil ? "Incomplete Video + Motion practice" : "Practice deletion incomplete",
+                  systemImage: "exclamationmark.triangle")
+                .font(.headline).accessibilityAddTraits(.isHeader)
+            Text(practiceReference(card)).font(.subheadline)
+            if card.retryOperationID == nil {
+                Text(card.missingCount == 1
+                    ? "One iPhone reservation has no verified Watch transfer. Video and audio may be missing or interrupted."
+                    : "\(card.missingCount) iPhone reservations have no verified Watch transfer. Video and audio may be missing or interrupted.")
+                if !card.received.isEmpty {
+                    Text("Deleting this practice also removes its transferred sets.")
+                }
+            } else {
+                Text("Retry to finish removing all sets in this practice.")
+            }
+            Button(card.retryOperationID == nil ? "Delete entire practice" : "Retry practice deletion",
+                   role: .destructive) { deletionCandidate = card }
+                .disabled(model.busy || model.loading)
+                .accessibilityIdentifier("deleteIncompletePractice")
+        }
+        .practiceCard()
+        .accessibilityIdentifier("incompleteVideoPractice")
+    }
+
+    private func practiceReference(_ card: IncompleteVideoPractice) -> String {
+        let reference = "Practice \(card.id.uuidString.prefix(8))"
+        guard let seconds = card.firstReservation else { return reference }
+        return Date(timeIntervalSince1970: seconds).formatted(date: .abbreviated, time: .standard) + " · " + reference
     }
 
     private func recordingDate(_ recording: RecordingReview) -> String {

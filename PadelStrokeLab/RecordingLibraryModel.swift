@@ -67,6 +67,21 @@ nonisolated struct OwnerPracticeReview: Sendable {
     let recoveryByRecordingID: [UUID: OwnerRecoverySummary]
 }
 
+nonisolated struct IncompleteVideoPractice: Identifiable, Equatable, Sendable {
+    let id: UUID
+    let sets: [VideoMotionStore.DeletionSet]
+    let received: Set<UUID>
+    let retryOperationID: UUID?
+    var missingCount: Int { sets.filter { !received.contains($0.recordingID) }.count }
+    var firstReservation: Double? { sets.map(\.createdAtUnixSeconds).min() }
+}
+
+nonisolated struct PracticeDeletionInventory: Sendable {
+    var practices: [IncompleteVideoPractice] = []
+    var watchPending = Set<UUID>()
+    var warning: String?
+}
+
 nonisolated struct RecordingLabelDraft: Sendable {
     var attemptID: UUID?
     var category: ContactCategory = .uncertain
@@ -141,11 +156,84 @@ actor RecordingLibraryRepository {
         return matches.first
     }
 
+    /// Read the durable operation first. A failed removal can already have
+    /// removed the last session or part of a receipt when Sessions reopens.
+    private func deletionHistory(owner: OwnerPracticeIdentity) throws -> (PracticeDeletionInventory, Set<UUID>) {
+        var result = PracticeDeletionInventory()
+        let statuses = try OwnerPracticeDeletion.pending(base: base)
+        for status in statuses where !status.peerComplete {
+            let command = status.command
+            try command.requireOwner(owner)
+            if status.localComplete {
+                if command.requester == .phone { result.watchPending.insert(command.practiceID) }
+            } else if command.schemaVersion == 2 {
+                result.practices.append(.init(id: command.practiceID, sets: [], received: [],
+                                              retryOperationID: command.operationID))
+            }
+        }
+        return (result, Set(statuses.map { $0.command.practiceID }))
+    }
+
+    func deletionInventory(current: OwnerChannelSnapshot,
+                           transfers: [OwnerPracticeBundleSnapshot]? = nil) throws -> PracticeDeletionInventory {
+        guard deletingPractice == nil, let owner = current.authority else { throw OwnerPracticeBundleError.unavailable }
+        let (history, deleting) = try deletionHistory(owner: owner)
+        var result = history
+        do {
+            let snapshots = try transfers ?? OwnerPracticeTransferInventory.snapshots(base: base)
+            let sets = try VideoMotionStore.retainedSetsForDeletion(base: base, current: current, transfers: snapshots)
+            for (id, group) in Dictionary(grouping: sets, by: \.practiceID) where !deleting.contains(id) {
+                let matched = snapshots.filter { $0.receipt.practiceID == id }
+                guard matched.allSatisfy({ Self.matches($0, owner: owner) }) else { throw OwnerPracticeBundleError.conflict }
+                let card = IncompleteVideoPractice(id: id, sets: group,
+                    received: Set(matched.flatMap { $0.receipt.recordingIDs }), retryOperationID: nil)
+                if card.missingCount > 0 { result.practices.append(card) }
+            }
+        } catch is CancellationError { throw CancellationError() }
+        catch VideoMotionError.busy {
+            result.warning = "Video + Motion is in use. Refresh after closing the camera or review."
+        } catch {
+            result.practices.removeAll { $0.retryOperationID == nil }
+            result.warning = "Some Video + Motion practice details could not be verified. Refresh to check again."
+        }
+        result.practices.sort {
+            if $0.firstReservation == $1.firstReservation { return $0.id.uuidString < $1.id.uuidString }
+            return ($0.firstReservation ?? .infinity) > ($1.firstReservation ?? .infinity)
+        }
+        return result
+    }
+
+    func sessions(current: OwnerChannelSnapshot?) throws -> ([RecordingReview], PracticeDeletionInventory) {
+        guard deletingPractice == nil else { throw OwnerPracticeBundleError.unavailable }
+        let transfers: [OwnerPracticeBundleSnapshot]
+        do { transfers = try OwnerPracticeTransferInventory.snapshots(base: base) }
+        catch is CancellationError { throw CancellationError() }
+        catch {
+            guard let owner = current?.authority else { throw error }
+            var inventory = try deletionHistory(owner: owner).0
+            inventory.warning = "Watch transfers could not be verified. Refresh to check again."
+            return ([], inventory)
+        }
+        var inventory = PracticeDeletionInventory()
+        if let current, current.authority != nil {
+            inventory = try deletionInventory(current: current, transfers: transfers)
+        }
+        let reserved = Set(inventory.practices.flatMap { $0.sets.map(\.recordingID) })
+        return try (list(owner: current?.authority, transfers: transfers, reserved: reserved,
+                         verifyUnassigned: inventory.warning != nil || current?.authority == nil), inventory)
+    }
+
     func list(owner: OwnerPracticeIdentity? = nil) throws -> [RecordingReview] {
         guard deletingPractice == nil else { throw OwnerPracticeBundleError.unavailable }
+        return try list(owner: owner, transfers: OwnerPracticeTransferInventory.snapshots(base: base),
+                        reserved: [], verifyUnassigned: true)
+    }
+
+    private func list(owner: OwnerPracticeIdentity?, transfers practices: [OwnerPracticeBundleSnapshot],
+                      reserved: Set<UUID>, verifyUnassigned: Bool) throws -> [RecordingReview] {
+        guard deletingPractice == nil else { throw OwnerPracticeBundleError.unavailable }
         var result: [RecordingReview] = []
-        let practices = try OwnerPracticeTransferInventory.snapshots(base: base)
-        let ownedIDs = Set(practices.flatMap { $0.receipt.recordingIDs })
+        let ownedIDs = Set(practices.flatMap { $0.receipt.recordingIDs }).union(reserved)
         let names = try FileManager.default.contentsOfDirectory(atPath: paths.rawRoot.path).filter {
             UUID(uuidString: $0)?.uuidString == $0
         }
@@ -154,7 +242,11 @@ actor RecordingLibraryRepository {
         for name in names.sorted() {
             try Task.checkCancellation()
             guard let id = UUID(uuidString: name), id.uuidString == name else { continue }
-            if !ownedIDs.contains(id) { result.append(try review(id, includeStatistics: false)) }
+            guard !ownedIDs.contains(id) else { continue }
+            // Failed video discovery is never permission to present a retained
+            // set as a legacy recording without its owner and receipt.
+            if verifyUnassigned, VideoMotionStore.retainedRecordingEvidence(base: base, recordingID: id) != .absent { continue }
+            result.append(try review(id, includeStatistics: false))
         }
         var seen: Set<UUID> = []
         for practice in practices where Self.matches(practice, owner: owner) && seen.insert(practice.receipt.practiceID).inserted {
@@ -500,6 +592,19 @@ final class RecordingLibraryModel {
     var detailReviewDidComplete: (@MainActor @Sendable (UUID) async -> Void)?
     #endif
     private(set) var recordings: [RecordingReview] = []
+    private var deletionInventory = PracticeDeletionInventory()
+    private var inventoryOwner: OwnerPracticeIdentity?
+    var incompletePractices: [IncompleteVideoPractice] {
+        guard let inventoryOwner, practiceSetup?.channel?.authority == inventoryOwner,
+              practiceSetup?.videoMotionPreparationLocked == false else { return [] }
+        return deletionInventory.practices.filter {
+            $0.retryOperationID != nil || connectivity?.practiceDeletionIngress.allows(inventoryOwner, practiceID: $0.id) == true
+        }
+    }
+    var pendingWatchCleanupCount: Int {
+        guard let inventoryOwner, practiceSetup?.channel?.authority == inventoryOwner else { return 0 }
+        return deletionInventory.watchPending.count
+    }
     private(set) var selected: RecordingReview?
     private(set) var selectedPractice: OwnerPracticeReview?
     private(set) var practiceExportPreview: OwnerPracticeBundleSnapshot?
@@ -517,7 +622,13 @@ final class RecordingLibraryModel {
     private(set) var transferMessage = "Waiting for a verified Watch recording."
     private(set) var exportURL: URL?
     private(set) var pendingDeletion: UUID?
-    private(set) var practiceDeletionMessage: String?
+    private var deletionNotice: String?
+    var practiceDeletionMessage: String? {
+        let count = pendingWatchCleanupCount
+        guard count > 0 else { return deletionNotice }
+        let pending = count == 1 ? "Watch cleanup pending." : "Watch cleanup pending for \(count) practices."
+        return [deletionNotice, pending].compactMap { $0 }.joined(separator: " ")
+    }
     let repository: RecordingLibraryRepository?
     private(set) var connectivity: RecordingConnectivity?
     private(set) var practiceSetup: PracticeSetupModel?
@@ -644,12 +755,19 @@ final class RecordingLibraryModel {
             if isSyntheticUIReview { try await syntheticReplay?.value }
             #endif
             await practiceSetup?.load()
-            let owner = practiceSetup?.channel?.authority
-            let values = try await repository.list(owner: owner)
-            guard practiceSetup?.channel?.authority == owner, libraryGeneration == request, !Task.isCancelled else { return }
+            let current = practiceSetup?.channel
+            let (values, inventory) = try await repository.sessions(current: current)
+            guard practiceSetup?.channel?.authority == current?.authority,
+                  libraryGeneration == request, !Task.isCancelled else { return }
             recordings = values
+            inventoryOwner = current?.authority
+            deletionInventory = inventory
+            error = inventory.warning
         } catch is CancellationError { } catch {
-            if libraryGeneration == request { self.error = error.localizedDescription }
+            if libraryGeneration == request {
+                deletionInventory.practices.removeAll()
+                self.error = error.localizedDescription
+            }
         }
     }
 
@@ -781,13 +899,48 @@ final class RecordingLibraryModel {
     }
 
     func requestDeletion(_ id: UUID) { guard !busy else { return }; pendingDeletion = id }
+    func confirmIncompletePracticeDeletion(_ card: IncompleteVideoPractice) async {
+        guard !busy, let practiceSetup, let repository, let owner = inventoryOwner,
+              incompletePractices.contains(card) else { return }
+        let request = libraryGeneration
+        busy = true
+        do {
+            // Read the retained channel on its serial owner. A confirmation
+            // belongs only to the displayed set inventory or exact retry.
+            try await practiceSetup.preflightDeletion(.local(card.id))
+            guard let current = practiceSetup.channel, current.authority == owner else {
+                throw OwnerPracticeError.staleAuthority
+            }
+            let checked = try await repository.deletionInventory(current: current)
+            guard !Task.isCancelled, libraryGeneration == request, !deletionReserved,
+                  practiceSetup.channel?.authority == owner, checked.practices.contains(card),
+                  incompletePractices.contains(card) else { throw OwnerPracticeBundleError.conflict }
+        } catch {
+            busy = false
+            if libraryGeneration == request {
+                deletionInventory.practices.removeAll { $0.id == card.id }
+                self.error = "Could not verify this practice. Refresh and check the details before deleting."
+            }
+            return
+        }
+        await deletePractice(card.id).value
+        guard deletionInventory.practices.contains(card) else { return }
+        await refresh()
+        // A failure before intent publication can leave only the process
+        // fence. Do not bypass that fence or invite a retry that cannot run.
+        if card.retryOperationID == nil, deletionInventory.practices.contains(card),
+           connectivity?.practiceDeletionIngress.allows(owner, practiceID: card.id) == false {
+            deletionNotice = "Deletion incomplete. Close and reopen the app, then check Sessions before retrying."
+        }
+    }
+
     @discardableResult func deletePractice(_ practiceID: UUID) -> Task<Void, Never> {
         practiceSetup?.fencePracticeDeletion(practiceID)
         videoReview.close()
         videoCopy.cancel(for: practiceID)
-        generation = UUID(); libraryGeneration = UUID(); exportURL = nil; practiceExportPreview = nil
+        generation = UUID(); libraryGeneration = UUID(); loading = false; exportURL = nil; practiceExportPreview = nil
         selected = nil; selectedPractice = nil
-        busy = true; practiceDeletionMessage = "Deleting this practice…"
+        busy = true; deletionNotice = "Deleting this practice…"
         return Task { [weak self] in
             guard let self else { return }
             defer { busy = false }
@@ -795,7 +948,7 @@ final class RecordingLibraryModel {
                 _ = try await performPracticeDeletion(.local(practiceID))
                 connectivity?.resumePracticeDeletions()
             } catch {
-                practiceDeletionMessage = "Deletion incomplete. Retry to finish removing this practice."
+                deletionNotice = "Deletion incomplete. Retry to finish removing this practice."
                 self.error = error.localizedDescription
             }
         }
@@ -848,12 +1001,23 @@ final class RecordingLibraryModel {
     }
     private func practiceDeleted(_ acknowledgment: OwnerPracticeDeletionAcknowledgment, reconciled: Bool) {
         let ids = Set(acknowledgment.effectiveRecordingIDs)
-        generation = UUID(); libraryGeneration = UUID(); exportURL = nil; practiceExportPreview = nil
+        generation = UUID(); libraryGeneration = UUID(); loading = false; exportURL = nil; practiceExportPreview = nil
+        let command = acknowledgment.command
+        if inventoryOwner != practiceSetup?.channel?.authority {
+            deletionInventory = PracticeDeletionInventory()
+            inventoryOwner = practiceSetup?.channel?.authority
+        }
+        deletionInventory.practices.removeAll { $0.id == command.practiceID }
+        if reconciled { deletionInventory.watchPending.remove(command.practiceID) }
+        else if command.requester == .phone { deletionInventory.watchPending.insert(command.practiceID) }
         recordings.removeAll { ids.contains($0.id) }
         if let selected, ids.contains(selected.id) { closeDetail() }
         if let pendingDeletion, ids.contains(pendingDeletion) { self.pendingDeletion = nil }
-        practiceDeletionMessage = reconciled ? "Practice deleted on iPhone and Watch." :
-            "Deleted on this iPhone. Watch cleanup pending."
+        if reconciled {
+            deletionNotice = pendingWatchCleanupCount == 0 ? "Practice deleted on iPhone and Watch." : nil
+        } else {
+            deletionNotice = "Deleted on this iPhone."
+        }
     }
     func cancelDeletion() { pendingDeletion = nil }
     func confirmDeletion(_ id: UUID) async -> Bool {

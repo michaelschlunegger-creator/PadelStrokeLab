@@ -644,12 +644,229 @@ private nonisolated enum O9AppFixtureFailure: Error { case invariant, timeout }
     }
 }
 
-@MainActor private func a1pBinding(_ f: O9PhoneFixture, recordingID: UUID = UUID()) throws -> VideoMotionBinding {
-    let draft = try PracticeSetupDraft(originInstallationEpoch: f.authority.phoneInstallationEpoch,
+@Suite(.serialized) @MainActor struct IncompleteVideoPracticeTests {
+    // Do not seed any Watch set, raw copy or receipt on either device.
+    private func withoutTransfer(_ body: (O9PhoneFixture) async throws -> Void) async throws {
+        let f = try O9PhoneFixture()
+        await f.setup.load()
+        do { try await body(f); await f.close() }
+        catch { await f.close(); throw error }
+    }
+
+    @Test(arguments: [false, true])
+    func noWatchSetAllowsExplicitWholeDeletionAndOfflineReconciliation(partial: Bool) async throws {
+        try await withoutTransfer { f in
+            let binding = try a1pBinding(f), store = try VideoMotionStore(base: f.phone)
+            let session = try store.create(binding, authority: f.authority)
+            let folder = try store.sessionDirectoryURL(binding)
+            let media = try store.beginMedia(binding, authority: f.authority, configuration: .init(), generation: UUID())
+            if partial {
+                let output = try store.mediaOutputURL(binding, sequence: 0)
+                try Data("synthetic interrupted media".utf8).write(to: output)
+                let retained = try media.next(state: .partial, gaps: [.init(reason: "Interrupted")],
+                    unverified: [output.lastPathComponent])
+                try store.publishMedia(retained, binding: binding, expectedDigest: media.digest)
+                try store.publish(session.next(retention: .partial, interruptionReason: "Interrupted"),
+                    expectedDigest: session.digest, authority: f.authority)
+            }
+            store.close()
+            if partial { try await f.withdraw() }
+            await f.library.refresh()
+            #expect(f.library.recordings.isEmpty)
+            let card = try #require(f.library.incompletePractices.first)
+            #expect(card.id == f.practiceID && card.missingCount == 1)
+            #expect(FileManager.default.fileExists(atPath: folder.path))
+            #expect(try f.status() == nil)
+            await f.library.confirmIncompletePracticeDeletion(card)
+            let observed = try f.status(), local = try #require(observed)
+            #expect(local.command.recordingIDs == [binding.recordingID])
+            #expect(local.command.schemaVersion == 2 && local.localComplete && !local.peerComplete)
+            #expect(!FileManager.default.fileExists(atPath: folder.path))
+            #expect(FileManager.default.fileExists(atPath: a1pTombstone(f.paths, binding.recordingID).path))
+            #expect(f.library.incompletePractices.isEmpty)
+            await f.restart()
+            await f.library.refresh()
+            #expect(f.library.incompletePractices.isEmpty)
+            #expect(f.library.pendingWatchCleanupCount == 1)
+            let ack = try f.remote.delete(local.command)
+            f.connection.receiveUserInfo(["kind": "PSLOwnerPracticeDeleteAck2", "payload": try ack.encoded()])
+            try await f.drainConnection()
+            #expect(try f.status()?.peerComplete == true)
+            #expect(f.library.pendingWatchCleanupCount == 0)
+        }
+    }
+
+    @Test(arguments: ["owner", "phone", "watch"])
+    func foreignBindingDoesNotExposeDeletionMetadata(change: String) async throws {
+        try await withoutTransfer { f in
+            let foreign = try OwnerPracticeIdentity.enrolled(ownerID: change == "owner" ? UUID() : f.authority.ownerID,
+                phoneInstallationEpoch: change == "phone" ? UUID() : f.authority.phoneInstallationEpoch,
+                watchInstallationEpoch: change == "watch" ? UUID() : f.authority.watchInstallationEpoch,
+                attestsWatchAccountOwner: true, acceptsMotionStudy: true, includesHeartRate: true,
+                decisionID: UUID(), confirmedAtUnixSeconds: 1_800_000_000, policyDigest: OwnerPracticePolicy.digest)
+            let recordingID = f.source.contexts[0].recordingID
+            try FileManager.default.copyItem(at: f.source.paths.rawRoot.appendingPathComponent(recordingID.uuidString),
+                to: f.paths.rawRoot.appendingPathComponent(recordingID.uuidString))
+            let binding = try a1pBinding(f, recordingID: recordingID, authority: foreign)
+            let store = try VideoMotionStore(base: f.phone)
+            _ = try store.create(binding, authority: foreign)
+            store.close()
+            await f.library.refresh()
+            #expect(f.library.incompletePractices.isEmpty)
+            #expect(f.library.recordings.isEmpty)
+            #expect(f.library.pendingWatchCleanupCount == 0)
+            #expect(try f.status() == nil)
+        }
+    }
+
+    @Test func oneAcknowledgmentCannotHideAnotherPracticesPendingCleanup() async throws {
+        try await withoutTransfer { f in
+            let first = try a1pBinding(f), store = try VideoMotionStore(base: f.phone)
+            let second = try VideoMotionBinding(sessionID: UUID(), recordingID: UUID(),
+                preparation: OwnerPreparation(authority: f.authority, practiceID: UUID(), draft: first.preparation.draft),
+                createdAtUnixSeconds: 1_800_000_300, appBuild: "test")
+            for binding in [first, second] { _ = try store.create(binding, authority: f.authority) }
+            store.close()
+            await f.library.refresh()
+            let cards = f.library.incompletePractices
+            try #require(cards.count == 2)
+            for card in cards { await f.library.confirmIncompletePracticeDeletion(card) }
+            #expect(f.library.pendingWatchCleanupCount == 2)
+            let observed = try f.status(), local = try #require(observed)
+            let ack = try f.remote.delete(local.command)
+            f.connection.receiveUserInfo(["kind": "PSLOwnerPracticeDeleteAck2", "payload": try ack.encoded()])
+            try await f.drainConnection()
+            #expect(f.library.pendingWatchCleanupCount == 1)
+            #expect(f.library.practiceDeletionMessage?.contains("Watch cleanup pending") == true)
+        }
+    }
+
+    @Test func verifiedSetHasNoDuplicateCardAndMissingSiblingRequiresFreshConfirmation() async throws {
+        let f = try CopyFixture(partial: true, reserved: false)
+        defer { try? FileManager.default.removeItem(at: f.root) }
+        await f.library.refresh()
+        #expect(f.library.incompletePractices.isEmpty)
+        #expect(f.library.recordings.map(\.id) == [f.binding.recordingID])
+        func addReservation() throws {
+            let store = try VideoMotionStore(base: f.base)
+            defer { store.close() }
+            let binding = try VideoMotionBinding(sessionID: UUID(), recordingID: UUID(), preparation: f.binding.preparation,
+                createdAtUnixSeconds: 1_800_000_200, appBuild: "test")
+            _ = try store.create(binding, authority: binding.preparation.authority)
+        }
+        try addReservation()
+        await f.library.refresh()
+        let old = try #require(f.library.incompletePractices.first)
+        #expect(old.missingCount == 1)
+        try addReservation()
+        await f.library.confirmIncompletePracticeDeletion(old)
+        #expect(try OwnerPracticeDeletion.status(base: f.base, practiceID: old.id) == nil)
+        await f.library.refresh()
+        #expect(f.library.incompletePractices.count == 1)
+        #expect(f.library.incompletePractices.first?.missingCount == 2)
+        await f.library.practiceSetup?.closeForTesting()
+    }
+
+    @Test func activeWriterAndVanishedSessionCannotAuthorizeAnOldCard() async throws {
+        try await withoutTransfer { f in
+            let binding = try a1pBinding(f), store = try VideoMotionStore(base: f.phone)
+            _ = try store.create(binding, authority: f.authority)
+            let folder = try store.sessionDirectoryURL(binding)
+            await f.library.refresh()
+            #expect(f.library.incompletePractices.isEmpty)
+            store.close()
+            await f.library.refresh()
+            let card = try #require(f.library.incompletePractices.first)
+            f.setup.setVideoMotionPreparationLocked(true)
+            #expect(f.library.incompletePractices.isEmpty)
+            await f.library.confirmIncompletePracticeDeletion(card)
+            #expect(try f.status() == nil)
+            f.setup.setVideoMotionPreparationLocked(false)
+            try FileManager.default.removeItem(at: folder)
+            await f.library.confirmIncompletePracticeDeletion(card)
+            #expect(try f.status() == nil)
+            #expect(f.connection.practiceDeletionIngress.allows(f.authority, practiceID: f.practiceID))
+        }
+    }
+
+    @Test func failureBeforeDurableIntentPreservesTheSetAndExplainsHowToRetry() async throws {
+        try await withoutTransfer { f in
+            let binding = try a1pBinding(f), store = try VideoMotionStore(base: f.phone)
+            _ = try store.create(binding, authority: f.authority)
+            let folder = try store.sessionDirectoryURL(binding)
+            store.close()
+            await f.library.refresh()
+            let card = try #require(f.library.incompletePractices.first)
+            f.setup.practiceDeletionFault = { if $0 == .beforeIntent { throw O9PhoneFailure.injected } }
+            await f.library.confirmIncompletePracticeDeletion(card)
+            #expect(try f.status() == nil)
+            #expect(FileManager.default.fileExists(atPath: folder.path))
+            #expect(f.library.incompletePractices.isEmpty)
+            #expect(f.library.practiceDeletionMessage?.contains("reopen") == true)
+            await f.restart()
+            await f.library.refresh()
+            #expect(f.library.incompletePractices == [card])
+        }
+    }
+
+    @Test func interruptedDeletionSurvivesLossOfLastVideoDirectoryAndRelaunch() async throws {
+        try await withoutTransfer { f in
+            let store = try VideoMotionStore(base: f.phone)
+            _ = try store.create(a1pBinding(f), authority: f.authority)
+            store.close()
+            await f.library.refresh()
+            let card = try #require(f.library.incompletePractices.first)
+            f.setup.practiceDeletionFault = { if $0 == .videoRemoved { throw O9PhoneFailure.injected } }
+            await f.library.confirmIncompletePracticeDeletion(card)
+            let observed = try f.status(), prior = try #require(observed)
+            #expect(!prior.localComplete)
+            await f.restart()
+            await f.library.refresh()
+            let retry = try #require(f.library.incompletePractices.first)
+            #expect(retry.retryOperationID == prior.command.operationID)
+            await f.library.confirmIncompletePracticeDeletion(retry)
+            let resumed = try f.status(), completed = try #require(resumed)
+            #expect(completed.command == prior.command && completed.localComplete && !completed.peerComplete)
+            #expect(f.library.incompletePractices.isEmpty)
+        }
+    }
+
+    @Test func watchDeletionAlreadyAtIngressWinsAgainstOldCard() async throws {
+        try await withoutTransfer { f in
+            let store = try VideoMotionStore(base: f.phone)
+            _ = try store.create(a1pBinding(f), authority: f.authority)
+            store.close()
+            await f.library.refresh()
+            let card = try #require(f.library.incompletePractices.first)
+            let command = try OwnerPracticeDeletionCommand.wholePractice(operationID: UUID(), authority: f.authority,
+                practiceID: card.id, recordingIDs: [], requester: .watch)
+            let barrier = O9PAsyncBarrier(), original = try #require(f.connection.onPracticeDeletion)
+            defer { Task { await barrier.release() } }
+            f.connection.onPracticeDeletion = { incoming in
+                await barrier.hold()
+                return try await original(incoming)
+            }
+            f.connection.receiveUserInfo(["kind": "PSLOwnerPracticeDelete2", "payload": try command.encoded()])
+            try await o9pEventually { await barrier.entered }
+            await f.library.confirmIncompletePracticeDeletion(card)
+            #expect(try f.status() == nil)
+            await barrier.release()
+            try await f.drainConnection()
+            let observed = try f.status(), result = try #require(observed)
+            #expect(result.command == command && result.localComplete)
+            #expect(f.library.incompletePractices.isEmpty)
+        }
+    }
+}
+
+@MainActor private func a1pBinding(_ f: O9PhoneFixture, recordingID: UUID = UUID(),
+                                  authority supplied: OwnerPracticeIdentity? = nil) throws -> VideoMotionBinding {
+    let authority = supplied ?? f.authority
+    let draft = try PracticeSetupDraft(originInstallationEpoch: authority.phoneInstallationEpoch,
         preparationID: UUID(), revision: 1, preferences: .init(currentRacketArm: .right, usualHand: .right,
             intendedDrill: .otherUnclassified, captureMode: .videoMotionMixedReferenceV1))
     return try VideoMotionBinding(sessionID: UUID(), recordingID: recordingID,
-        preparation: OwnerPreparation(authority: f.authority, practiceID: f.practiceID, draft: draft),
+        preparation: OwnerPreparation(authority: authority, practiceID: f.practiceID, draft: draft),
         createdAtUnixSeconds: 1_800_000_000, appBuild: "app-activation-test")
 }
 private func a1pTombstone(_ paths: RecordingPaths, _ id: UUID) -> URL {
