@@ -1,3 +1,8 @@
+## 17 December · Additional fixes, installation still on hold
+
+Both signed development products passed verification. The [latest results](testing/261217_Court_Deadline_and_Receipts_v1.0.md)
+include an open local playback failure. No paired installation or release.
+
 ## 17 December 2026 · Installation on hold
 
 The [revised build](testing/261217_Court_Recovery_v1.0.md) passed four

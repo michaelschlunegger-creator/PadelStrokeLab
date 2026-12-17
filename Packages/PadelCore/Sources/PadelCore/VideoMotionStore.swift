@@ -538,7 +538,10 @@ public final class VideoMotionStore {
         let name = VideoMotionMediaSegment.name(receipt.sequence, pending: true)
         guard try Self.exists(name, in: media) else { throw VideoMotionError.integrity }
         try Self.requireMediaIndexSlot(index)
-        try Self.exclusive(receipt.encoded(), name: Self.receiptName(receipt.sequence), directory: index)
+        let receiptName = Self.receiptName(receipt.sequence)
+        // Reject duplicates before staging. The final exclusive rename also covers races.
+        guard try !Self.exists(receiptName, in: index) else { throw VideoMotionError.conflict }
+        try publishImmutable(receipt.encoded(), name: receiptName, directory: index)
     }
     /// File witnesses name only sealed, receipt-verified media. The owner of
     /// this exclusive Store rechecks the witness immediately before handing
@@ -827,7 +830,14 @@ public final class VideoMotionStore {
 
     private func publishImmutable(_ bytes: Data, revision: Int, directory: Int32,
                                   withPublication: (_ rename: () throws -> Void) throws -> Void = { try $0() }) throws {
-        let name = Self.revisionName(revision), temporary = ".pending-" + UUID().uuidString
+        try publishImmutable(bytes, name: Self.revisionName(revision), directory: directory,
+                             withPublication: withPublication)
+    }
+
+    private func publishImmutable(_ bytes: Data, name: String, directory: Int32,
+                                  withPublication: (_ rename: () throws -> Void) throws -> Void = { try $0() }) throws {
+        try AnnotationFiles.safeName(name)
+        let temporary = ".pending-" + UUID().uuidString
         let fd = openat(directory, temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard fd >= 0 else { throw AnnotationFiles.error("stage video metadata") }
         defer { Darwin.close(fd) }

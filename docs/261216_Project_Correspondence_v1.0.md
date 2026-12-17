@@ -66,6 +66,12 @@ simulator playback check is open. The Mac reported its lid closed.
 Device eligibility was checked separately from actual connectivity.
 Record only sanitized status and decisions in this public repository.
 
+The next review of `5f6a2bc` found an iPhone Start crossing the setup
+deadline and a possible interrupted segment receipt. Both were reproduced.
+The [correction and test report](testing/261217_Court_Deadline_and_Receipts_v1.0.md)
+records the fixes. The local audio check still needs an open, unlocked Mac.
+Both devices remain unverified. The owner has been asked to reconnect the phone.
+
 ## Next acceptance decision
 
 1. Check the exact submitted revision on GitHub. Record any failed or missing job and the independent review verdict against the same revision.

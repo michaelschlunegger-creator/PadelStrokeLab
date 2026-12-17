@@ -24,8 +24,11 @@ nonisolated struct PhoneVideoMotionAdmission: Sendable {
     var onPreparationLockChanged: (@MainActor (Bool) -> Void)?
     var phase: VideoMotionPhase? { ended ? .terminal : protocolState?.phase }
     var peerStatus: VideoMotionPeerStatus { protocolState?.peerStatus ?? .unknown }
+    private var capturePrepared: Bool {
+        sceneActive && capture.isPreviewReady && mappingUsable && armTimingConfirmed
+    }
     var isReadyForWatch: Bool {
-        phase == .armed && mappingUsable && armTimingConfirmed && localOperation == nil && !closing && !closed
+        phase == .armed && capturePrepared && localOperation == nil && !closing && !closed
             && protocolState?.isArmLive(at: uptime()) == true
     }
     var canCountdown: Bool { mappingUsable && protocolState?.canCountdown == true && !ended && !closing && !closed }
@@ -331,17 +334,26 @@ nonisolated struct PhoneVideoMotionAdmission: Sendable {
             return result.receipt
         }
         guard !work.isCancelled else { throw OwnerTransportFailure.cancelled }
-        if case .start = control.message {
-            guard mappingUsable, capture.isPreviewReady, sceneActive else { throw VideoMotionError.invalid("phone not armed") }
-        }
         var candidate = try requireProtocol()
         let result = try candidate.receive(control, at: receivedAt)
+        let beginsCapture = result.effects.contains(.beginLocalCapture)
+        if beginsCapture && !capturePrepared { throw VideoMotionError.invalid("phone not armed") }
         try await retain(.control(control, result.receipt, observer: .phone), permission: permission,
                          ticket: ticket, work: work, duringStop: terminalControl)
         try check(ticket, duringStop: terminalControl)
         guard permission.isCurrent(), !work.isCancelled else { throw OwnerTransportFailure.cancelled }
+        if beginsCapture {
+            // Storage can outlast either deadline. The original arm owns the lease,
+            // while the proposed Start owns the separate acquisition deadline.
+            let now = uptime()
+            guard capturePrepared, protocolState?.isArmLive(at: now) == true,
+                  now >= receivedAt, try candidate.tick(at: now).isEmpty else {
+                scheduleStop(reason: "Readiness changed before Start")
+                throw VideoMotionError.retired
+            }
+        }
         try acceptPeerState(candidate, at: receivedAt)
-        if result.effects.contains(.beginLocalCapture) {
+        if beginsCapture {
             let writer = try requireWriter(), writerGeneration = self.writerGeneration
             try await capture.beginCapture(generation: writerGeneration, sampleSink: { sample in _ = writer.append(sample) })
             try check(ticket); guard permission.isCurrent() else { throw OwnerPracticeError.staleAuthority }

@@ -333,6 +333,61 @@ import Testing
         await f.coordinator.close()
     }
 
+    @Test func watchStartRetainedAfterArmExpiryCannotStartPhoneCapture() async throws {
+        try await expectStartRejectedAfterWrite(arrival: VideoMotionProtocol.armLeaseSeconds - 0.001,
+                                               afterWrite: VideoMotionProtocol.armLeaseSeconds + 0.001)
+    }
+
+    @Test func watchStartRetainedAfterStartupDeadlineCannotUseRenewedArm() async throws {
+        let arrival = 7.0, heartbeat = 6.0, afterWrite = arrival + VideoMotionProtocol.startupDeadlineSeconds
+        try #require(afterWrite < heartbeat + VideoMotionProtocol.armLeaseSeconds)
+        try await expectStartRejectedAfterWrite(arrival: arrival, afterWrite: afterWrite, heartbeat: heartbeat)
+    }
+
+    private func expectStartRejectedAfterWrite(arrival: Double, afterWrite: Double, heartbeat: Double? = nil) async throws {
+        let f = try VMPhoneFixture(), coordinator = f.coordinator
+        defer { f.remove() }
+        do {
+            let scope = try await f.ready()
+            if let heartbeat {
+                f.clock.set(heartbeat)
+                _ = try await f.deliver(f.peerControl(scope, sequence: 1, message: .heartbeat))
+            }
+            let command = try f.startCommand(scope, sequence: heartbeat == nil ? 1 : 2)
+            f.clock.set(arrival)
+            try #require(coordinator.isReadyForWatch)
+            // Only advance on the authority check after the real storage commit.
+            let work = OwnerPreparationWork(timeout: 5)
+            f.onAuthorityCheck = { [clock = f.clock] in
+                if work.didCommit { clock.set(afterWrite) }
+            }
+            await #expect(throws: VideoMotionError.retired) {
+                try await coordinator.receive(VideoMotionTransportRequest(control: command), work: work)
+            }
+            f.onAuthorityCheck = nil
+            try #require(work.didCommit && f.clock.now == afterWrite)
+            #expect(f.hardware.starts == 0 && !f.capture.isCaptureRequested && f.hardware.sink == nil)
+            #expect(coordinator.cameraState == .saving || coordinator.cameraState == .cancelled)
+            await coordinator.stop() // Join the automatic cancellation without a poll.
+            #expect(coordinator.cameraState == .cancelled && !coordinator.isReadyForWatch && coordinator.lastError == nil)
+            #expect(!f.capture.isPreviewReady && f.transport.phoneStarts.isEmpty)
+            let facts = try f.savedEvidence(scope).facts
+            #expect(facts.contains {
+                if case .control(let control, let receipt, .phone) = $0 {
+                    control == command && receipt.acceptedAt == arrival && receipt.phase == .starting
+                } else { false }
+            })
+            let replacement = try await coordinator.arm()
+            #expect(replacement.armGeneration != scope.armGeneration && coordinator.phase == .armed)
+            await #expect(throws: VideoMotionError.integrity) { try await f.deliver(command) }
+            #expect(f.hardware.starts == 0 && coordinator.scope == replacement)
+        } catch {
+            await coordinator.close()
+            throw error
+        }
+        await coordinator.close()
+    }
+
     @Test func watchStopAfterLastArmedPhoneHeartbeatPublishesTerminalCutoffBeforeNextPoll() async throws {
         let f = try VMPhoneFixture(), coordinator = f.coordinator
         defer { f.remove() }
@@ -487,6 +542,10 @@ import Testing
             f.clock.set(5)
             try await coordinator.refresh()
             try #require(!coordinator.isReadyForWatch && f.transport.probes == 3)
+            await #expect(throws: VideoMotionError.invalid("phone not armed")) {
+                try await f.deliver(f.startCommand(scope))
+            }
+            try #require(f.hardware.starts == 0 && coordinator.phase == .armed)
             f.transport.rejectUsableMappings = repeatFailure
             f.clock.set(10)
             try await coordinator.refresh()
@@ -881,6 +940,7 @@ import Testing
     let capture: PhoneVideoCapture
     let link: RecordingConnectivity
     var acceptanceAvailable = true
+    var onAuthorityCheck: (@Sendable () -> Void)?
     lazy var coordinator = PhoneVideoMotionCoordinator(base: root, capture: capture, connectivity: link,
         admission: { [unowned self] in
             guard acceptanceAvailable, permission.allowed else { throw OwnerPracticeError.staleAuthority }
@@ -920,7 +980,10 @@ import Testing
         let current = OwnerChannelSnapshot(storeInstanceID: UUID(), authority: authority, acknowledged: nil, latest: nil,
             retainedTransitionCount: 0, journalByteCount: 0, pending: nil, phonePractice: nil, unqueuedRestriction: .none,
             admissionBlocked: !permission.allowed, motionAccessBlocked: !permission.allowed, heartRateAccessBlocked: false)
-        return PhoneVideoMotionAuthority(current: current, isCurrent: { permission.matches(token) })
+        return PhoneVideoMotionAuthority(current: current, isCurrent: { [onAuthorityCheck] in
+            onAuthorityCheck?()
+            return permission.matches(token)
+        })
     }
     func ready() async throws -> VideoMotionTransportScope {
         await coordinator.setSceneActive(true); let scope = try await coordinator.arm()

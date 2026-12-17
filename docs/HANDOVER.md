@@ -1,3 +1,13 @@
+## 17 December · Additional recording safeguards
+
+The latest [test report](testing/261217_Court_Deadline_and_Receipts_v1.0.md)
+covers the iPhone Start deadline and atomic segment receipt publication.
+Targeted checks reproduced both failures before correction. Local playback
+remains blocked while the Mac reports a closed lid and a stationary audio
+clock. Confirm the local suite, exact-source CI and independent review before
+installing this build. Follow the [project log](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+for results recorded after publication.
+
 ## 17 December 2026 · Build 8 on hold
 
 See the [correction log](testing/261217_Court_Recovery_v1.0.md), [project

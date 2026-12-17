@@ -1,3 +1,9 @@
+## 17 December · Keep preparation and media publication safe
+
+The iPhone rechecks its original setup and acquisition deadlines after saving
+a Start request. A segment receipt now becomes visible only after a complete
+write and sync. See the [tests and outstanding checks](testing/261217_Court_Deadline_and_Receipts_v1.0.md).
+
 ## 17 December 2026 · Build 8 development checkpoint
 
 Only current peer messages can renew setup. Opening a verified set can

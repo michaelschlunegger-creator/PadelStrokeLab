@@ -1,3 +1,10 @@
+## 17 December · iPhone Start and recovery metadata
+
+[Latest test evidence](testing/261217_Court_Deadline_and_Receipts_v1.0.md) · [Input manifest](testing/261217_Court_Deadline_Inputs_v1.0.sha256)
+
+Both specific regressions passed after correction. The full iPhone app
+run had 181 passes, one playback timeout and one hardware-only skip.
+
 ## 17 December 2026 · Local verification incomplete
 
 [Combined source and tests](testing/261217_Court_Recovery_v1.0.md) ·

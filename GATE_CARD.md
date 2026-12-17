@@ -1,5 +1,23 @@
 # Padel Master · Build 8 · Hold installation
 
+**17 December 2026 · [Latest corrections and verification](docs/testing/261217_Court_Deadline_and_Receipts_v1.0.md) · [192 inputs](docs/testing/261217_Court_Deadline_Inputs_v1.0.sha256) · [Live verification record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)**
+
+The prior revision `5f6a2bc` passed [all hosted jobs](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49939785986).
+The independent review then identified an iPhone Start that could cross
+a deadline while waiting for storage and an interrupted receipt write
+that could prevent recovery of earlier media. The corrective tests now
+pass. The local iPhone audio failure is still open.
+
+**Next action.** With the Mac open and unlocked, check audio clock progress
+and verify the iPhone app suite with the same playback assertion. Confirm
+hosted checks and review on the same source before installing either app.
+The [indoor protocol](docs/261215_Court_Test_Readiness_v1.0.md) still
+precedes all court collection. No installation, merge or distribution.
+
+## Earlier check · 17 December
+
+# Padel Master · Build 8 · Hold installation
+
 **17 December 2026 · [Recovery evidence](docs/testing/261217_Court_Recovery_v1.0.md) · [192 inputs](docs/testing/261217_Court_Recovery_Inputs_v1.0.sha256) · [Project archive](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/README.md)**
 
 All seven GitHub checks passed at `e6efc50`. Independent review blocked

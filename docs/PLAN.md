@@ -2,7 +2,7 @@
 
 **17 December 2026 · First private recording trial · Court collection on hold**
 
-Start with the [three review corrections and playback check](testing/261217_Court_Recovery_v1.0.md).
+Start with the [latest review corrections and playback check](testing/261217_Court_Deadline_and_Receipts_v1.0.md).
 
 The [December direction](261214_Development_Direction_v1.0.md) describes seven
 steps for the first trial. The [product specification](product/261016_App_Specifications_PSL-SPEC-001_v1.1.txt)
@@ -14,7 +14,7 @@ to both, including the iOS and watchOS 27 minimum and the two-stroke scope.
 | Delivery | Work to finish | Evidence required |
 | --- | --- | --- |
 | Capture and protect | Retain original video, audio, motion, provenance, label edits and deletion history. Keep ordinary motion-only practice available. | Open two different sets, recover an interrupted operation and independently verify the exported originals. Missing samples, ambiguous ownership or a missing receipt must remain explicit. |
-| Prove the build | Complete the iPhone, Watch and shared tests. Verify the [source inventory](testing/261217_Court_Recovery_Inputs_v1.0.sha256), signatures and both app versions. | Preserve each failure in the [test record](testing/261215_Court_Review_v1.0.md). Publish the approved candidate, run GitHub checks and obtain an independent review of that commit. |
+| Prove the build | Complete the iPhone, Watch and shared tests. Verify the [source inventory](testing/261217_Court_Deadline_Inputs_v1.0.sha256), signatures and both app versions. | Preserve each failure in the [test record](testing/261215_Court_Review_v1.0.md). Publish the approved candidate, run GitHub checks and obtain an independent review of that commit. |
 | Indoor rehearsal | Install on the paired devices. Follow the [bench checklist](261215_Court_Test_Readiness_v1.0.md) with disposable sets. | One forehand and one backhand, audible cue, wrist data, corrected labels, transfer after reconnect, local file verification and confirmed deletion on both devices. |
 | Court experiment | Record ten forehands then ten backhands. Speak clean, mishit or unsure. Review manually on iPhone. | Account for every attempt, including uncertain, missing or unmatched examples. Retain the originals privately. Repeat on another day before interpreting patterns. |
 
