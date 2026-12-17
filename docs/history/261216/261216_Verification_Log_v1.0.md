@@ -211,3 +211,60 @@ and deletion plan. Correct each in a bounded package with regression
 coverage. Revalidate the combined revision locally and on GitHub, then
 obtain a fresh independent review before physical installation. The
 existing signed products and successful CI apply only to the older code.
+
+## 17 December · Corrected build 5f6a2bc
+
+**Hold installation.** [Submitted source](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7) · [Local evidence](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/docs/testing/261217_Court_Recovery_v1.0.md) · [192 verified inputs](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/docs/testing/261217_Court_Recovery_Inputs_v1.0.sha256)
+
+The owner asked for all project correspondence, decisions and documentation
+in Git. The three scoped changes were committed together with the results
+of their combined tests. The new draft revision preserves all three
+earlier findings, including the independent BLOCKED verdict on e6efc50.
+
+| Correction | Regression evidence |
+| --- | --- |
+| [Readiness 0ca7324](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/0ca7324bc51d37d9573732facb76b753f3c2976d) | Only accepted peer heartbeats renew pre-start readiness. The Watch checks Start again after suspended work. The stale readiness test passed in the hosted Watch suite. |
+| [Media recovery b821756](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/b821756ada01afe32dc907f0a5980aa47a4edf33) | The library can recover sealed segments of an authorized interrupted set. Both empty and nonempty abandoned tails passed their tests. |
+| [Owner deletion 65a02f3](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/65a02f34cebf25685b7346a073efeb9d86b708cf) | Sessions lists incomplete practices without granting media access. The incomplete-practice suite passed on the new phone worker. |
+
+The [first GitHub attempt](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49939785986/attempts/1)
+passed all seven jobs on `5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7`.
+
+- All four Core groups passed. The local serial run passed 667 tests in 72 suites.
+- [Watch](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49939785986/job/153931284134) passed 159 app tests and
+  nine UI executions. The hosted worker used the pinned 27.2 simulator pair.
+- [iPhone](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49939785986/job/153931284195) passed 180 of 181 app tests
+  and all 33 UI executions. It skipped only the file protection check that
+  requires a real phone. The native video playback test passed in 2.054
+  seconds. The Files cancellation and second preview passed in 112.901 seconds.
+- The [aggregate result](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49939785986/job/153984446854) succeeded.
+  The local and published heads agreed. All 608 files and all 192 inputs
+  were verified. There were 411 files under docs on the source branch.
+
+The local Mac still had a closed lid and locked console. Its independent
+silent audio check showed no clock progress, and local native playback had
+timed out. Keep the full local result of 179 passes, one failure and one
+hardware-only skip alongside the hosted success. The owner was asked to
+open the Mac and reconnect the iPhone. On recheck there was no USB iPhone,
+the network connection was inactive and the physical Watch was unavailable.
+No Build 8 installation was attempted. Both development signatures and all
+four Release builds passed on this source. A fresh review was requested
+after CI completed. No merge or public distribution was requested.
+
+### Independent review of 5f6a2bc · BLOCKED
+
+The reviewer confirmed the frozen source and its 192 checksums. Two
+software risks remained despite a full GitHub pass.
+
+1. A Start can reach the [phone coordinator](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/PadelStrokeLab/PhoneVideoMotionCoordinator.swift#L320-L356)
+   just before preparation expires and finish saving after expiry. Check
+   the original lease again at the point where capture would start.
+2. A crash while writing a [segment receipt](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/Packages/PadelCore/Sources/PadelCore/VideoMotionStore.swift#L536-L541)
+   can leave a truncated record that prevents reading earlier segments.
+   Write and sync the temporary record before a no-overwrite rename.
+   Preserve strict validation for existing corrupt records.
+
+The reviewer reported no further finding on incomplete-practice deletion
+or post-start offline continuation. Both corrections require tests at the
+identified boundaries, a new input inventory and renewed verification.
+The outstanding local playback and paired-device checks remain separate.
