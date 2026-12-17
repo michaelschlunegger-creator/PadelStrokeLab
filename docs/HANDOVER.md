@@ -1,3 +1,11 @@
+## 18 December · Watch deadlines
+
+[Current software and local checks](testing/261218_Court_Watch_Start_v1.0.md) · [Submitted commit, CI and review](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+
+Check the live log before installation. Confirm the exact signed products
+on both devices before the indoor rehearsal. Build 7 was last observed
+on both before this correction.
+
 ## 17 December · Watch Start correction
 
 The [current candidate](testing/261217_Court_Watch_Deadline_v1.0.md) passed local playback,

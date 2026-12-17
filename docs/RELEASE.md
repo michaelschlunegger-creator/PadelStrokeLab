@@ -1,3 +1,9 @@
+## 18 December · Owner trial
+
+[Watch admission changes](testing/261218_Court_Watch_Start_v1.0.md) passed local verification. Follow
+the [commit-specific release decision](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md) for installation status.
+No court clearance, merge, TestFlight upload or App Store release.
+
 ## 17 December · Private owner test only
 
 [Local builds and signing](testing/261217_Court_Watch_Deadline_v1.0.md) passed for both apps.

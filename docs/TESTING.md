@@ -1,3 +1,10 @@
+## 18 December · Watch startup
+
+[Failure and verification report](testing/261218_Court_Watch_Start_v1.0.md) · [192 inputs](testing/261218_Court_Watch_Start_Inputs_v1.0.sha256) · [CI and review](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+
+The Watch passed 162 app tests and nine interface executions. The new
+cases cover delayed consent, proof storage and native source admission.
+
 ## 17 December · Start deadlines and playback
 
 [Reproduction, failures and results](testing/261217_Court_Watch_Deadline_v1.0.md) · [Input manifest](testing/261217_Court_Watch_Deadline_Inputs_v1.0.sha256) · [After publication](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)

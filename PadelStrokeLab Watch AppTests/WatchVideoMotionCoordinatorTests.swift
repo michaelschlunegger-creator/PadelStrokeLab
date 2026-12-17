@@ -172,7 +172,8 @@ import Testing
         }
     }
 
-    @Test func localStartRetainedAtStartupDeadlineCannotUseRenewedArm() async throws {
+    @Test(arguments: [1, 2])
+    func localStartRetainedAtStartupDeadlineCannotUseRenewedArm(readsBeforeDelay: Int) async throws {
         let f = try await VMWatchFixture()
         do {
             f.runtime.freeze()
@@ -185,9 +186,9 @@ import Testing
             f.runtime.advance(1)
             try #require(f.combined.canStart)
             let tap = f.runtime.now
-            // Start reads the clock for canStart and then for the local intent.
-            // The write returns exactly at the startup deadline, before arm expiry.
-            f.runtime.delayAfterReads(2, by: VideoMotionProtocol.startupDeadlineSeconds)
+            // Reach the same tap-relative deadline during authorization (one read)
+            // or publication of the local intent (two reads), before arm expiry.
+            f.runtime.delayAfterReads(readsBeforeDelay, by: VideoMotionProtocol.startupDeadlineSeconds)
             await #expect(throws: OwnerCaptureFailure.stale) { try await f.combined.start() }
             #expect(f.runtime.now == tap + VideoMotionProtocol.startupDeadlineSeconds)
             #expect(f.runtime.now < heartbeat + VideoMotionProtocol.armLeaseSeconds)
@@ -200,6 +201,62 @@ import Testing
             #expect(replacement.armGeneration != scope.armGeneration)
             #expect(f.combined.scope == replacement && f.combined.phase == .armed)
             #expect(f.peer.starts == 0 && f.life.motion.starts.isEmpty)
+        } catch { await f.close(); throw error }
+        await f.close()
+    }
+
+    @Test func phoneProofSavedAfterStartupDeadlineCannotStartWatchMotion() async throws {
+        let f = try await VMWatchFixture()
+        do {
+            f.runtime.freeze()
+            _ = try await f.arm()
+            try await f.sendMapping()
+            try await f.beginPracticeAndCheck()
+            let tap = f.runtime.now
+            try await f.combined.start()
+            try #require(f.peer.starts == 1 && f.life.motion.starts.isEmpty)
+            // The proof arrives just in time, but saving it crosses the original deadline.
+            f.runtime.advance(VideoMotionProtocol.startupDeadlineSeconds - 0.125)
+            f.runtime.delayAfterReads(1, by: 0.25)
+            await #expect(throws: OwnerCaptureFailure.stale) { try await f.phoneStarted() }
+            #expect(f.runtime.now == tap + VideoMotionProtocol.startupDeadlineSeconds + 0.125)
+            #expect(f.life.motion.starts.isEmpty && !f.combined.didGo)
+            try await f.life.wait { f.combined.phase == .terminal }
+            await f.combined.stop()
+            #expect(f.peer.starts == 1 && f.life.motion.starts.isEmpty && !f.combined.canStart)
+        } catch { await f.close(); throw error }
+        await f.close()
+    }
+
+    @Test(arguments: [VideoMotionProtocol.startupDeadlineSeconds - 0.125, VideoMotionProtocol.startupDeadlineSeconds])
+    func motionAuthorizationChecksLocalDeadlineWithoutPolling(delay: Double) async throws {
+        let f = try await VMWatchFixture()
+        do {
+            f.runtime.freeze()
+            f.life.motion.authorizationStatus = .notDetermined
+            _ = try await f.arm()
+            try await f.sendMapping()
+            try await f.beginPracticeAndCheck()
+            try await f.combined.start()
+            // The Watch acquisition window begins with the proof, two seconds after the tap.
+            f.runtime.advance(2)
+            let proof = try await f.phoneStarted()
+            try await f.life.wait { f.life.motion.authorizations.count == 1 }
+            try #require(f.combined.phoneStart == proof && f.life.motion.starts.isEmpty)
+            let grant = try #require(f.life.motion.authorizations.first)
+            f.runtime.advance(delay)
+            grant(nil)
+            // No refresh or timer. Observe the callback's own admission or retirement.
+            try await f.life.wait { !f.life.motion.starts.isEmpty || f.combined.phase == .terminal }
+            if delay < VideoMotionProtocol.startupDeadlineSeconds {
+                #expect(f.life.motion.starts.count == 1 && f.life.motion.running)
+            } else {
+                #expect(f.combined.phase == .terminal)
+                #expect(f.life.motion.startAttempts == 0 && f.life.motion.deviceMotionStarts == 0)
+                #expect(f.life.motion.starts.isEmpty && !f.life.motion.running)
+            }
+            #expect(f.peer.starts == 1 && f.peer.motionReady.isEmpty)
+            #expect(!f.combined.canCountdown && !f.combined.didGo)
         } catch { await f.close(); throw error }
         await f.close()
     }

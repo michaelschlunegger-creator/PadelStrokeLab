@@ -1,3 +1,18 @@
+# Padel Master · Build 8 · Watch recording admission
+
+**18 December 2026 · [Start deadlines](docs/testing/261218_Court_Watch_Start_v1.0.md) · [192 inputs](docs/testing/261218_Court_Watch_Start_Inputs_v1.0.sha256) · [Post-push results](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)**
+
+The Watch now charges authorization and the phone proof write to the
+original request. A separate check prevents a late sensor start after
+motion authorization. The full Watch suite and signed builds passed locally.
+
+**Next action** — check the hosted run and independent review of this
+revision in the live record above before installing on the paired devices.
+Keep court testing on hold until the [indoor rehearsal](docs/261215_Court_Test_Readiness_v1.0.md)
+passes. No merge or public release.
+
+## Earlier checkpoints
+
 # Padel Master · Build 8 · Local playback verified
 
 **17 December 2026 · [Watch Start and local verification](docs/testing/261217_Court_Watch_Deadline_v1.0.md) · [192 inputs](docs/testing/261217_Court_Watch_Deadline_Inputs_v1.0.sha256) · [Live verification record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)**

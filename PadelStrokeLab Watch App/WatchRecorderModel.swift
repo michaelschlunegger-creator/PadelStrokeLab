@@ -118,7 +118,8 @@ final class WatchRecorderModel {
     private var deletedRecordings: Set<UUID> = []
     private var pauseGate = WatchPauseGate()
     private(set) var videoMotion: WatchVideoMotionCoordinator?
-    private var videoMotionBinding: VideoMotionBinding?
+    private var videoMotionScope: VideoMotionTransportScope?
+    private var videoMotionBinding: VideoMotionBinding? { videoMotionScope?.binding }
     private var videoMotionGeneration: UUID?
     private var videoMotionInitialBridge: VideoMotionClockBridge?
     var isVideoMotion: Bool { preparation.accepted?.draft.preferences.captureMode == .videoMotionMixedReferenceV1 }
@@ -388,7 +389,7 @@ final class WatchRecorderModel {
         guard canBeginNextSet || (state.isTerminal && practice?.canBeginPractice == true && writerDrainComplete && liveSourceWitness != nil) else { return }
         rawStopTime = nil; drainRequestID = nil; writerDrainComplete = false
         engine = nil; attempt = nil; snapshot = nil; activeRecordingID = nil; drainingAttemptID = nil
-        videoMotionBinding = nil; videoMotionGeneration = nil; videoMotionInitialBridge = nil
+        videoMotionScope = nil; videoMotionGeneration = nil; videoMotionInitialBridge = nil
         state = .ready; preparation.reset(); capturedMetadata = nil; message = nil; pauseGate.reset()
         ownerChanged()
     }
@@ -462,11 +463,13 @@ final class WatchRecorderModel {
     }
     private func startMotion(engine: MotionCaptureEngine, generation: UUID) {
         do {
-            if let binding = videoMotionBinding, let scope = videoMotion?.scope, let metadata = capturedMetadata {
-                guard scope.binding == binding else { throw OwnerCaptureFailure.stale }
+            if let scope = videoMotionScope {
+                guard let videoMotion, let metadata = capturedMetadata,
+                      metadata.recordingID == scope.binding.recordingID else { throw OwnerCaptureFailure.stale }
                 videoMotionInitialBridge = try WatchVideoMotionCoordinator.measureClockBridge(
                     runtimeEpoch: scope.watchEpoch, sourceClockDomainID: metadata.clock.domainID)
                 videoMotionGeneration = generation
+                try videoMotion.checkMotionStart(for: scope)
             }
             if let syntheticMotion { try syntheticMotion.start(engine: engine, generation: generation) }
             else {
@@ -510,7 +513,7 @@ final class WatchRecorderModel {
     }
     func startVideoMotion(_ scope: VideoMotionTransportScope) throws {
         guard canStartVideoMotion(scope) else { throw OwnerCaptureFailure.physicalCheck }
-        videoMotionBinding = scope.binding
+        videoMotionScope = scope
         startLocal(recordingID: scope.binding.recordingID)
         guard state == .starting else { throw OwnerCaptureFailure.unavailable }
     }

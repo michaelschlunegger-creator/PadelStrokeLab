@@ -1,6 +1,6 @@
 # Padel Master project correspondence and decisions
 
-**17 December 2026 · Build 8 · Owner trial · [Issue 4](https://github.com/michaelschlunegger-creator/PadelStrokeLab/issues/4) · [Draft PR 5](https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/5)**
+**18 December 2026 · Build 8 · Owner trial · [Issue 4](https://github.com/michaelschlunegger-creator/PadelStrokeLab/issues/4) · [Draft PR 5](https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/5)**
 
 This record summarizes the product owner's requests, the team's responses and the evidence behind each delivery decision. It is a public project record. Personal messages, recordings, voices, health samples, signing material, device identifiers and raw diagnostic logs stay private.
 
@@ -83,6 +83,15 @@ issues and the local playback pass with the Mac open. The owner requested
 a complete record in Git. The [archive](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/README.md)
 links the earlier specifications, plans, public correspondence and
 [commit-by-commit outcomes](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md).
+
+## 18 December · Start timing after review
+
+The previous source passed all seven hosted jobs. The independent review
+of `68c6ffc` blocked installation on two waits that could consume the
+original Start budget. The team reproduced both and found a related
+motion permission delay. The [report](testing/261218_Court_Watch_Start_v1.0.md) documents each
+test before the correction and the final Watch suite. Review and
+[hosted results](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md) must follow the new revision.
 
 ## Next acceptance decision
 

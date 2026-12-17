@@ -1,3 +1,9 @@
+## 18 December · Watch request timing
+
+Bound Start from the player's tap through authorization and phone proof.
+Reject a motion callback that arrives at or after the local start deadline.
+See [regressions and unchanged behavior](testing/261218_Court_Watch_Start_v1.0.md).
+
 ## 17 December · Prevent a delayed Watch Start
 
 Check both time limits after saving the Watch request. Confirm automatic

@@ -19,10 +19,11 @@ nonisolated struct WatchVideoMotionAuthority: Sendable {
     var phoneStart: VideoMotionPhoneStart? { protocolState?.phoneStart }
     var peerStatus: VideoMotionPeerStatus { protocolState?.peerStatus ?? .unknown }
     var phase: VideoMotionPhase? { ended ? .terminal : protocolState?.phase }
-    var canStart: Bool {
-guard !closed, !closing, !deletionDraining, localOperation == nil, phase == .armed, let scope,
+    var canStart: Bool { canStart(at: uptime()) }
+    private func canStart(at time: Double) -> Bool {
+        guard !closed, !closing, !deletionDraining, localOperation == nil, phase == .armed, let scope,
               protocolState?.clockMapping?.driftPPMRange != nil,
-              protocolState?.isArmLive(at: uptime()) == true else { return false }
+              protocolState?.isArmLive(at: time) == true else { return false }
         return recorder?.canStartVideoMotion(scope) == true
     }
     var canCountdown: Bool { !closed && !closing && !ended && protocolState?.canCountdown == true }
@@ -69,22 +70,36 @@ private var drainedScope: VideoMotionTransportScope?
     isolated deinit { ticker?.cancel(); stopping?.cancel() }
 
     func requestStart() {
-        let ticket = generation
+        let ticket = generation, requestedAt = uptime()
         Task { [weak self] in
-            do { try await self?.start() }
+            guard let self, self.generation == ticket else { return }
+            do { try await self.start(at: requestedAt) }
             catch {
-                guard let self, !self.closed, self.generation == ticket else { return }
+                guard !self.closed, self.generation == ticket else { return }
                 self.lastError = error.localizedDescription
             }
         }
     }
-    func start() async throws {
-        guard canStart, let scope else { throw OwnerCaptureFailure.physicalCheck }
+    func start() async throws { try await start(at: uptime()) }
+    private func start(at requestedAt: Double) async throws {
+        guard canStart(at: requestedAt), let scope else { throw OwnerCaptureFailure.physicalCheck }
         let operation = UUID(); localOperation = operation; defer { release(operation) }
         let ticket = generation
         let permission = try await authorize(ticket: ticket, requireAcceptance: true)
         guard recorder?.canStartVideoMotion(scope) == true else { throw OwnerCaptureFailure.physicalCheck }
-        try await send(.start, permission: permission, ticket: ticket, durable: true)
+        try await send(.start, permission: permission, ticket: ticket, durable: true, startRequestedAt: requestedAt)
+    }
+
+    // Permission and engine admission can outlast the local acquisition window
+    // even if the periodic refresh has not run. Never retire a replacement arm.
+    func checkMotionStart(for requestedScope: VideoMotionTransportScope) throws {
+        guard scope == requestedScope, !closed, !closing, !ended, !deletionDraining,
+              var state = protocolState, state.phase == .starting, state.phoneStart != nil,
+              state.motionReady == nil else { throw OwnerCaptureFailure.stale }
+        guard try state.tick(at: uptime()).isEmpty else {
+            scheduleStop(reason: "Watch motion acquisition deadline reached")
+            throw OwnerCaptureFailure.stale
+        }
     }
 
     func receive(_ request: VideoMotionTransportRequest, work: OwnerPreparationWork) async throws -> VideoMotionControlReceipt? {
@@ -162,6 +177,16 @@ guard !closing || terminalControl, !deletionDraining || terminalControl,
         try await retain(facts, permission: permission, ticket: ticket, work: work, duringStop: terminalControl)
         try check(ticket, duringStop: terminalControl)
         guard permission.isCurrent(), !work.isCancelled else { throw OwnerCaptureFailure.stale }
+        if result.effects.contains(.beginLocalCapture) {
+            // The proposed proof starts a new local clock. Check the original
+            // wait for that proof through persistence before accepting it.
+            var waiting = try requiredProtocol()
+            let now = uptime()
+            guard now >= receivedAt, try waiting.tick(at: now).isEmpty else {
+                scheduleStop(reason: "Startup expired before Watch motion could start")
+                throw OwnerCaptureFailure.stale
+            }
+        }
         try acceptPeerState(state, at: receivedAt)
         if result.effects.contains(.beginLocalCapture) {
             guard let scope, let recorder else { throw VideoMotionError.closed }
@@ -288,7 +313,7 @@ func drainForDeletion(practiceID: UUID) async throws {
         } catch { lastError = error.localizedDescription }
     }
     private func send(_ message: VideoMotionControlMessage, permission: WatchVideoMotionAuthority,
-                      ticket: UUID, durable: Bool, duringStop: Bool = false) async throws {
+                      ticket: UUID, durable: Bool, duringStop: Bool = false, startRequestedAt: Double? = nil) async throws {
         guard let scope, let operation = localOperation else { throw VideoMotionError.closed }
         try check(ticket, duringStop: duringStop); guard permission.isCurrent() else { throw OwnerCaptureFailure.stale }
         if durable, pendingReceipts.count >= VideoMotionEvidence.maximumFacts { throw VideoMotionError.capacity }
@@ -297,8 +322,17 @@ func drainForDeletion(practiceID: UUID) async throws {
             armGeneration: scope.armGeneration, phoneEpoch: scope.phoneEpoch, watchEpoch: scope.watchEpoch,
             sender: .watch, sequence: sequence, message: message)
         var state = try requiredProtocol()
+        // Authorization and storage both consume the budget that began at the tap.
         let issuedAt = uptime()
-        let result = try state.receive(control, at: issuedAt)
+        let result = try state.receive(control, at: startRequestedAt ?? issuedAt)
+        if case .start = message {
+            guard let startRequestedAt, issuedAt >= startRequestedAt,
+                  protocolState?.isArmLive(at: issuedAt) == true,
+                  try state.tick(at: issuedAt).isEmpty else {
+                scheduleStop(reason: "Readiness changed before Start")
+                throw OwnerCaptureFailure.stale
+            }
+        }
         // A preceding native or transport wait may have crossed a deadline.
         // The reducer emits the cutoff once, even on a maintenance control.
         if !duringStop, result.effects.contains(.stopLocalCapture) {
