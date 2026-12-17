@@ -53,6 +53,19 @@ verified 27.2 pair with limited startup time. Retain the missing hosted
 27.0 Watch coverage as a limitation. [Project records](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/README.md)
 include historical documents, public correspondence and the running evidence log.
 
+## 17 December · Review before installation
+
+The owner wants a complete, traceable record and a working court trial.
+The project director kept installation on hold after the independent
+review found three software risks on the passing `e6efc50` revision.
+The [review record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+and [corrective work](testing/261217_Court_Recovery_v1.0.md) describe
+the risks, tests and outcomes. The fixes address stale Watch readiness,
+video left by a force-quit and practices without Watch data. The iPhone
+simulator playback check is open. The Mac reported its lid closed.
+Device eligibility was checked separately from actual connectivity.
+Record only sanitized status and decisions in this public repository.
+
 ## Next acceptance decision
 
 1. Check the exact submitted revision on GitHub. Record any failed or missing job and the independent review verdict against the same revision.

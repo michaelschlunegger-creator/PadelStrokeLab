@@ -6,12 +6,12 @@ An iPhone and Apple Watch prototype investigating whether Watch signals can pred
 
 [Project correspondence and decisions](docs/261216_Project_Correspondence_v1.0.md) · [Development plan](docs/PLAN.md) · [Handover](docs/HANDOVER.md)
 
-**16 December 2026 · Build 8 signed locally · Hold court testing.**
+**17 December 2026 · Build 8 signed locally · Hold installation and court testing.**
 The owner can review synthetic mixed sets in the iPhone simulator. The current
 milestone is a private trial with 10 forehands and 10 backhands. Real paired
 capture, court readiness and automatic stroke recognition remain unproven.
 
-[Development direction](docs/261214_Development_Direction_v1.0.md) · [Court checklist](docs/261215_Court_Test_Readiness_v1.0.md) · [Evidence](docs/testing/261215_Court_Review_v1.0.md) · [Current blockers](GATE_CARD.md)
+[Development direction](docs/261214_Development_Direction_v1.0.md) · [Court checklist](docs/261215_Court_Test_Readiness_v1.0.md) · [Evidence](docs/testing/261217_Court_Recovery_v1.0.md) · [Project archive](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/README.md) · [Current blockers](GATE_CARD.md)
 
 ## Earlier records
 

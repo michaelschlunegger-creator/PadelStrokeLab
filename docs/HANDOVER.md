@@ -1,3 +1,14 @@
+## 17 December 2026 · Build 8 on hold
+
+See the [correction log](testing/261217_Court_Recovery_v1.0.md), [project
+records](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/README.md) and [Gate Card](../GATE_CARD.md).
+The earlier `e6efc50` passed the hosted jobs but failed independent review.
+The revised code includes new checks for expired readiness, recovered
+video and incomplete practices. The full local phone run still has a
+playback failure. Check the audio clock on an open and unlocked Mac.
+There is no authorization to skip the test or approve installation on
+the strength of an earlier revision. No Build 8 device result exists.
+
 ## 16 December 2026 · Court trial on hold
 
 The [candidate](testing/261216_Watch_27_2_Inputs_v1.0.sha256) is Padel Master

@@ -1,3 +1,10 @@
+## 17 December 2026 · Build 8 development checkpoint
+
+Only current peer messages can renew setup. Opening a verified set can
+recover sealed video after an interruption. Sessions provides an explicit
+owner deletion route for incomplete practices without a Watch transfer.
+See the [verification record](testing/261217_Court_Recovery_v1.0.md).
+
 ## 16 December 2026 · Verification
 
 The first GitHub worker was unavailable and the next reached the existing

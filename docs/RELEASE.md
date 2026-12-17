@@ -1,3 +1,10 @@
+## 17 December 2026 · Installation on hold
+
+The [revised build](testing/261217_Court_Recovery_v1.0.md) passed four
+Release builds and both development signing checks. Native playback
+remains unverified after a timeout. No installation, merge, TestFlight
+distribution or court clearance. The earlier code failed independent review.
+
 ## 16 December 2026 · Court trial
 
 Both 1.0 (8) development products are signed. Local playback passed. CI

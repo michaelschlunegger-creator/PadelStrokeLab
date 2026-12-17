@@ -1,3 +1,25 @@
+# Padel Master · Build 8 · Hold installation
+
+**17 December 2026 · [Recovery evidence](docs/testing/261217_Court_Recovery_v1.0.md) · [192 inputs](docs/testing/261217_Court_Recovery_Inputs_v1.0.sha256) · [Project archive](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/README.md)**
+
+All seven GitHub checks passed at `e6efc50`. Independent review blocked
+installation because of stale preparation, inaccessible interrupted media
+and missing deletion access for phone-only practices. The three corrections
+have targeted regression coverage. The earlier CI result applies only to
+the earlier commit.
+
+The corrected code passed 667 Core tests, 159 Watch app tests and both
+UI suites. On iPhone, 179 app tests passed, one requires a physical device
+and native playback timed out. The Mac audio clock also failed to advance
+with its lid closed. The latest hardware checks could not reach either device.
+
+**Next action.** Recheck the Mac audio clock with the console active. Require
+a passing iPhone app suite with the original playback checks before clearing
+local verification. Check the exact committed candidate in CI and a fresh
+independent review. Only then install and run the [indoor trial](docs/261215_Court_Test_Readiness_v1.0.md).
+
+## Earlier evidence · 16 December
+
 # Padel Master · Version 1.0 (8) · Court test on hold
 
 [Plan](docs/261214_Development_Direction_v1.0.md) ·

@@ -1,3 +1,12 @@
+## 17 December 2026 · Local verification incomplete
+
+[Combined source and tests](testing/261217_Court_Recovery_v1.0.md) ·
+[Current manifest](testing/261217_Court_Recovery_Inputs_v1.0.sha256)
+
+The three review corrections passed their new tests. One iPhone playback
+failure and the physical protection check remain open. Preserve the Watch
+27.0 hosted coverage limitation and the historical timing failures below.
+
 ## 16 December 2026 · Court trial
 
 [Watch runtime evidence](testing/261216_Watch_27_2_CI_v1.0.md) · [Shared test coverage and GitHub diagnostics](testing/261216_Core_CI_Coverage_v1.0.md) ·
