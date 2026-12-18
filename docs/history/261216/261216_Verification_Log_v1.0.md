@@ -633,3 +633,20 @@ timestamp alignment, motion continuity, interruption and offline
 recovery, temporary file protection, export read-back and paired deletion.
 The planned ten forehands and ten backhands remain on hold until those
 checks succeed.
+
+### Build 8 indoor test instructions
+
+18 December 2026. The owner requested the exact English controls for both
+devices in the order a player will encounter them. The [printable guide](../261218/261218_Build_8_Indoor_Test_Guide_v1.0.pdf)
+and [text version](../261218/261218_Build_8_Indoor_Test_Guide_v1.0.md) cover setup, wrist changes,
+camera positioning, two shadow strokes, Watch Start and Stop, transfer,
+replay, manual labels, local copies and a result sheet. Phone and Watch
+labels were checked against the views at `64f28a5`, including the separate
+video label editor and the two different export paths. Apple permission
+prompts, dynamic times and physical results can vary.
+
+The guide uses a right-handed player wearing the Watch on the left as an
+example and includes the alternative placements. Both dry swings use
+**Unsure** because there is no ball contact. The steps describe expected
+behavior. They add no physical pass, release authorization or code change.
+Retain the original recordings privately for the remaining checks.

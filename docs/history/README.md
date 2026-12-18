@@ -2,6 +2,8 @@
 
 **18 December 2026 · Padel Master 1.0 (8) · Owner trial**
 
+[**Indoor test guide · PDF**](261218/261218_Build_8_Indoor_Test_Guide_v1.0.pdf) · [Step-by-step instructions](261218/261218_Build_8_Indoor_Test_Guide_v1.0.md) · [Troubleshooting](261218/261218_Build_8_Indoor_Test_Guide_v1.0.md#6-if-something-goes-wrong)
+
 [Paired installation of Build 8](261216/261216_Verification_Log_v1.0.md#paired-installation-of-build-8) · [Latest decision and test log](261216/261216_Verification_Log_v1.0.md#18-december--motion-only-recovery-at-64f28a5) · [Submitted source](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/64f28a5226e68201842a1733024d7ab032658ac5) · [Hosted verification](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50207445718)
 
 Open the [project correspondence](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/64f28a5226e68201842a1733024d7ab032658ac5/docs/261216_Project_Correspondence_v1.0.md)
