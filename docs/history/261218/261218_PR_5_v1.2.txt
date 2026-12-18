@@ -1,0 +1,31 @@
+GitHub discussion · PR #5 · Add local Watch-controlled video and motion review
+Snapshot taken on 18 December 2026. Historical record only.
+https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/5
+
+## Build 8 · Private forehand and backhand trial
+
+**Draft · Installation blocked by independent review.** Review [97f4d4a](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/97f4d4a8b1f0f729fb46cb08a1ba1d100672a555) on `feature/watch-video-motion` against `feature/guided-padel-setup` at `2e6e4df`. See #4.
+
+[Watch timing and local results](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/97f4d4a8b1f0f729fb46cb08a1ba1d100672a555/docs/testing/261218_Court_Watch_UI_v1.0.md) · [192 inputs](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/97f4d4a8b1f0f729fb46cb08a1ba1d100672a555/docs/testing/261218_Court_Watch_UI_Inputs_v1.0.sha256) · [Checks](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50182326352) · [Correspondence](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/97f4d4a8b1f0f729fb46cb08a1ba1d100672a555/docs/261216_Project_Correspondence_v1.0.md) · [Verification log](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+
+### Recording safety
+
+After [the prior review](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261218/261218_PR_5_v1.0.txt), we reproduced stale Start during authorization and while persisting the phone confirmation. We also reproduced a late permission callback. Watch now counts time from the original tap and checks the local acquisition deadline at sensor handoff. Ongoing offline recording remains bounded. The [startup verification](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/97f4d4a8b1f0f729fb46cb08a1ba1d100672a555/docs/testing/261218_Court_Watch_Start_v1.0.md) covers these changes.
+
+The previous hosted run passed both app suites and failed two interface checks. This revision adjusts Watch test navigation when a row stops moving. Product inputs are unchanged. All 162 local Watch app tests, nine Watch UI executions and the targeted iPhone launch and deletion test passed. Four Release builds and both development product checks passed on the previous product inputs.
+
+[Seven checks](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50182326352) passed at this revision. Independent review confirmed the timing and navigation fixes. A rejected video start can leave its identity on the recorder and interrupt the next valid motion-only session. Correct this before installation.
+
+### What the player can try after clearance
+
+Prepare the rear camera on an unlocked iPhone. Confirm wrist and fit and explicitly start on Watch. Wait for both streams before playing. Speak clean, mishit or unsure, then stop and save. Review video, original audio, wrist acceleration and rotation on iPhone. Correct labels manually and verify any exported copies.
+
+The prototype keeps the original media on iPhone and uses verified paired transfer for wrist data. Unknown timing and missing samples remain visible. Motion-only practice is retained. No cloud recording upload, automatic quality score, guest capture or public release.
+
+### Evidence for the previous revision
+
+[Earlier checks and discussions](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/README.md) · [Playback recovery](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/97f4d4a8b1f0f729fb46cb08a1ba1d100672a555/docs/testing/261217_Court_Watch_Deadline_v1.0.md) · [Phone and receipt fix](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/97f4d4a8b1f0f729fb46cb08a1ba1d100672a555/docs/testing/261217_Court_Deadline_and_Receipts_v1.0.md)
+
+### Remaining checks
+
+Follow the [indoor rehearsal](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/97f4d4a8b1f0f729fb46cb08a1ba1d100672a555/docs/261215_Court_Test_Readiness_v1.0.md). Verify launches, both shadow strokes, real sound and motion timing, interruptions, offline reconciliation, file protection, export and paired deletion before any court collection. No merge, TestFlight or public release.

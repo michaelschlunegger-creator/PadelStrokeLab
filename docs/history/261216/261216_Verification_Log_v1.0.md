@@ -541,3 +541,58 @@ and the embedded companion were checked again. Xcode reported both
 physical devices paired on OS 27.2.1, with Padel Master 1.0 (7) installed.
 Neither app was running. Device discovery does not establish usable
 camera, microphone, Health or motion permissions.
+
+### Independent review of 97f4d4a
+
+**BLOCKED for installation and merge.** The reviewer confirmed the
+deadline fixes, the exact 192 inputs and the successful hosted run.
+A separate fallback issue remained. A video request installed its
+recording identity before the recorder refreshed storage and Watch
+settings. Rejection while still ready could leave the old identity
+attached to the recorder. A subsequent valid motion-only set could
+then fail its identity check in the same Watch process.
+
+The team accepted this finding for a focused test. Require the new
+motion-only set to start with a fresh identifier without restarting
+the app. Preserve all scope and deadline checks for admitted video.
+No loss of existing recordings was observed.
+
+## 18 December · Motion-only recovery at 64f28a5
+
+[Source](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/64f28a5226e68201842a1733024d7ab032658ac5) · [Local report](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/64f28a5226e68201842a1733024d7ab032658ac5/docs/testing/261218_Court_Mode_Switch_v1.0.md) · [192 inputs](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/64f28a5226e68201842a1733024d7ab032658ac5/docs/testing/261218_Court_Mode_Switch_Inputs_v1.0.sha256) · [Hosted checks](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50207445718)
+
+The team reproduced the independent review finding on the same Watch
+recorder without a relaunch. The ordinary set received a fresh ID but
+did not start motion. Xcode exited 65. The corrected recorder installs
+the session identity only after the current preparation succeeds.
+The new regression passed in 2.705 seconds. All 163 Watch app tests,
+nine interface executions and four Release builds passed. The signed
+development products verified as Padel Master 1.0 (8).
+
+GitHub matched the local revision `64f28a5226e68201842a1733024d7ab032658ac5` including
+all 618 files and modes, 421 under docs. The public [code record](../261218/261218_PR_5_v1.2.txt)
+and [archive record](../261218/261218_PR_6_v1.2.txt) retain the preceding
+review decision. No user recording, private conversation, signing data
+or raw diagnostic archive was uploaded.
+
+### Hosted checks on 64f28a5
+
+[Run 50207445718](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50207445718/attempts/1) passed all seven
+required jobs on the first attempt. The development checkout, remote
+branch, PR head and run identified `64f28a5226e68201842a1733024d7ab032658ac5`.
+The base remained `feature/guided-padel-setup` at `2e6e4df`.
+
+| Job | Verified result |
+| --- | --- |
+| Shared | 667 tests passed. [Admission](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50207445718/job/154843340339) 65, [deletion](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50207445718/job/154843340258) 18, [retirement](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50207445718/job/154843340064) 1 and [remaining](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50207445718/job/154843340547) 583. |
+| [Watch](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50207445718/job/154848665396) | 163 app tests and nine UI executions passed. The new fallback case passed in 5.562 seconds. The cancellation check passed in 36.900 seconds. |
+| [iPhone](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50207445718/job/154848665327) | 182 app tests and all 33 UI executions passed. Two complete simulated sets passed in 112.845 seconds and playback passed in 1.621 seconds. The sole skip was physical file protection. |
+| [Aggregate](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50207445718/job/154886916785) | All four Core groups and both platforms succeeded. |
+
+Before any deployment the owner had authorized routine Git handling and
+private installation after software clearance. Both app signatures and
+provisioning checks were repeated on matching sources. The iPhone 15 Pro
+and Apple Watch Ultra 2 each reported OS 27.2.1, developer mode enabled
+and Padel Master 1.0 (7). Neither app process was running. Passcodes
+were required on both devices. The app cannot attest to actual wrist fit,
+permission prompts or device Focus state from the Mac.
