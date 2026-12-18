@@ -596,3 +596,40 @@ and Apple Watch Ultra 2 each reported OS 27.2.1, developer mode enabled
 and Padel Master 1.0 (7). Neither app process was running. Passcodes
 were required on both devices. The app cannot attest to actual wrist fit,
 permission prompts or device Focus state from the Mac.
+
+### Paired installation of Build 8
+
+**18 December 2026 · Private indoor trial only · Court collection on hold**
+
+The independent Codex reviewer found no remaining software blocker to
+installing [64f28a5](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/64f28a5226e68201842a1733024d7ab032658ac5) for the
+owner's indoor checks. The reviewer verified all 192 inputs, both PR refs
+and [seven passing checks](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50207445718).
+The review confirmed that motion-only preparation starts with a fresh
+identity after a rejected video request. The prior deadlines, owner
+checks and receipt protections remain in place.
+
+**Merge verdict — BLOCKED solely on required physical evidence.**
+The owner authorized private installation. No merge, TestFlight upload,
+App Store release, automatic scoring or court clearance follows from it.
+
+| Physical device | Before | Installation and read-back | Launch |
+| --- | --- | --- | --- |
+| iPhone 15 Pro · iOS 27.2.1 | Padel Master 1.0 (7) | Xcode installation receipt matched the phone target. A separate inventory query confirmed Padel Master 1.0 (8). | Pending unlock |
+| Apple Watch Ultra 2 · watchOS 27.2.1 | Padel Master 1.0 (7) | Xcode installation receipt matched the companion target. A separate inventory query confirmed Padel Master 1.0 (8). | Pending unlock |
+
+An interruption occurred after iPhone installation. The next read
+confirmed Build 8 on iPhone and Build 7 on Watch, so only Watch needed
+installation. The standalone Watch executable matched the embedded
+companion. Both devices reported passcodes required after the update.
+No app process was running then. The project director requested an
+unlock to verify launch. Raw receipts and identifiers stay private.
+
+**Next physical step** — unlock the paired devices, verify both launches
+and follow the [indoor rehearsal](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/64f28a5226e68201842a1733024d7ab032658ac5/docs/261215_Court_Test_Readiness_v1.0.md).
+Keep video and health data local. Use a shadow forehand and backhand
+before any court trial. Verify real permission prompts, the spoken cue,
+timestamp alignment, motion continuity, interruption and offline
+recovery, temporary file protection, export read-back and paired deletion.
+The planned ten forehands and ten backhands remain on hold until those
+checks succeed.

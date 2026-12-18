@@ -1,0 +1,31 @@
+GitHub discussion · PR #5 · Add local Watch-controlled video and motion review
+Snapshot taken on 18 December 2026 before the installation update. Historical record only.
+https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/5
+
+## Build 8 · Private forehand and backhand trial
+
+**Draft · Verification pending.** [64f28a5](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/64f28a5226e68201842a1733024d7ab032658ac5) on `feature/watch-video-motion` against `feature/guided-padel-setup` at `2e6e4df`. See #4.
+
+[Recording fallback and results](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/64f28a5226e68201842a1733024d7ab032658ac5/docs/testing/261218_Court_Mode_Switch_v1.0.md) · [192 inputs](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/64f28a5226e68201842a1733024d7ab032658ac5/docs/testing/261218_Court_Mode_Switch_Inputs_v1.0.sha256) · [Checks](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50207445718) · [Correspondence](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/64f28a5226e68201842a1733024d7ab032658ac5/docs/261216_Project_Correspondence_v1.0.md) · [Live log](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+
+### Recording safety
+
+The [prior review](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261218/261218_PR_5_v1.2.txt) found that an unsuccessful video start could interfere with a later motion-only set. We reproduced this by changing storage availability during startup. The Watch now stores a video identity only when it commits to recording. The next motion-only set started in the same practice with a new recording identifier.
+
+All 163 local Watch app tests and nine interface executions passed. Four Release builds passed. Both signed products verified as Padel Master 1.0 (8).
+
+GitHub and a new independent reviewer must verify this revision before installation.
+
+### What the player can try after clearance
+
+Prepare the rear camera on an unlocked iPhone. Confirm wrist and fit and explicitly start on Watch. Wait for both streams before playing. Speak clean, mishit or unsure, then stop and save. Review video, original audio, wrist acceleration and rotation on iPhone. Correct labels manually and verify any exported copies.
+
+The prototype keeps the original media on iPhone and uses verified paired transfer for wrist data. Unknown timing and missing samples remain visible. Motion-only practice is retained. No cloud recording upload, automatic quality score, guest capture or public release.
+
+### Evidence for the previous revision
+
+[Full history](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/README.md) · [Navigation](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/64f28a5226e68201842a1733024d7ab032658ac5/docs/testing/261218_Court_Watch_UI_v1.0.md) · [Watch timing](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/64f28a5226e68201842a1733024d7ab032658ac5/docs/testing/261218_Court_Watch_Start_v1.0.md) · [Playback](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/64f28a5226e68201842a1733024d7ab032658ac5/docs/testing/261217_Court_Watch_Deadline_v1.0.md)
+
+### Remaining checks
+
+Follow the [indoor rehearsal](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/64f28a5226e68201842a1733024d7ab032658ac5/docs/261215_Court_Test_Readiness_v1.0.md). Verify launches, both shadow strokes, real sound and motion timing, interruptions, offline reconciliation, file protection, export and paired deletion before any court collection. No merge, TestFlight or public release.

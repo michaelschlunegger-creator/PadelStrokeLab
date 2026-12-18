@@ -2,7 +2,7 @@
 
 **18 December 2026 · Padel Master 1.0 (8) · Owner trial**
 
-[Latest decision and test log](261216/261216_Verification_Log_v1.0.md#18-december--motion-only-recovery-at-64f28a5) · [Submitted source](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/64f28a5226e68201842a1733024d7ab032658ac5) · [Hosted verification](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50207445718)
+[Paired installation of Build 8](261216/261216_Verification_Log_v1.0.md#paired-installation-of-build-8) · [Latest decision and test log](261216/261216_Verification_Log_v1.0.md#18-december--motion-only-recovery-at-64f28a5) · [Submitted source](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/64f28a5226e68201842a1733024d7ab032658ac5) · [Hosted verification](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50207445718)
 
 Open the [project correspondence](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/64f28a5226e68201842a1733024d7ab032658ac5/docs/261216_Project_Correspondence_v1.0.md)
 for the owner's decisions and the [current authority](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/64f28a5226e68201842a1733024d7ab032658ac5/docs/PRODUCT_AUTHORITY.md)
@@ -22,6 +22,8 @@ Use the links to the submitted revision for current development records.
 | What is needed before court use? | [Indoor rehearsal](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/64f28a5226e68201842a1733024d7ab032658ac5/docs/261215_Court_Test_Readiness_v1.0.md) · [Handover](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/64f28a5226e68201842a1733024d7ab032658ac5/docs/HANDOVER.md) · [Release status](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/64f28a5226e68201842a1733024d7ab032658ac5/docs/RELEASE.md) |
 
 ## GitHub correspondence
+
+The [code discussion](261218/261218_PR_5_v1.3.txt) and [archive discussion](261218/261218_PR_6_v1.3.txt) preserve the descriptions before the installation update.
 
 The [code review decision](261218/261218_PR_5_v1.2.txt) and [archive update](261218/261218_PR_6_v1.2.txt) cover `97f4d4a`.
 
