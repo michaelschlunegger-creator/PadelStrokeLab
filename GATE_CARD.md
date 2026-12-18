@@ -1,3 +1,17 @@
+# Padel Master · Build 8 · Returning to motion-only recording
+
+**18 December 2026 · [Current build and regression](docs/testing/261218_Court_Mode_Switch_v1.0.md) · [192 inputs](docs/testing/261218_Court_Mode_Switch_Inputs_v1.0.sha256) · [Live status and decision](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)**
+
+A rejected video request no longer leaves a session identity on the
+ready Watch recorder. A fresh ordinary set started in the same practice.
+All Watch tests and four Release builds passed locally.
+
+**Next action** — use the live log above to verify hosted checks, source
+review and paired installation before beginning the [indoor checks](docs/261215_Court_Test_Readiness_v1.0.md).
+Court collection depends on the physical results. No merge or distribution.
+
+## Earlier results
+
 # Padel Master · Build 8 · Interface verification
 
 **18 December 2026 · [Watch navigation and iPhone startup](docs/testing/261218_Court_Watch_UI_v1.0.md) · [192 inputs](docs/testing/261218_Court_Watch_UI_Inputs_v1.0.sha256) · [Live decision and results](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)**

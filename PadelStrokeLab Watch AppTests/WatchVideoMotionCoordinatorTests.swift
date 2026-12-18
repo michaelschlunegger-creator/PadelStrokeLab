@@ -261,6 +261,49 @@ import Testing
         await f.close()
     }
 
+    @Test func rejectedMixedStartDoesNotBlockFreshMotionOnlySet() async throws {
+        @MainActor final class Storage { var issue: String? }
+        let storage = Storage()
+        let f = try await VMWatchFixture(storageValidation: { storage.issue })
+        do {
+            f.runtime.freeze()
+            let scope = try await f.arm()
+            try await f.sendMapping()
+            try await f.beginPracticeAndCheck()
+            try await f.combined.start()
+            // Fail the recorder's fresh local check only after the phone has started.
+            storage.issue = "Storage unavailable at motion admission"
+            await #expect(throws: OwnerCaptureFailure.unavailable) { try await f.phoneStarted() }
+            try #require(f.life.model.state == .ready && f.life.model.capabilityIssue == storage.issue)
+            try #require(f.life.model.capturedMetadata == nil && f.life.motion.starts.isEmpty)
+            try await f.life.wait { f.combined.phase == .terminal }
+            await f.combined.stop()
+
+            // Keep the same practice and recorder. No relaunch or newSet reset.
+            storage.issue = nil
+            let previous = scope.binding.preparation
+            let draft = try PracticeSetupDraft(originInstallationEpoch: previous.authority.phoneInstallationEpoch,
+                preparationID: UUID(), revision: previous.draft.identity.revision + 1,
+                preferences: f.life.preparation.draft.preferences)
+            let ordinary = try OwnerPreparation(authority: previous.authority, practiceID: previous.practiceID, draft: draft)
+            let correlation = OwnerPreparationCorrelation(requestID: UUID(), generations: f.life.owner.generations,
+                preparation: ordinary.identity)
+            _ = try await f.life.owner.receive(.prepare(correlation: correlation, preparation: ordinary))
+            try #require(f.life.owner.acceptedPreparation == ordinary && !f.life.model.isVideoMotion)
+            f.life.preparePhysical()
+            try #require(f.life.model.canStart)
+            f.life.model.start()
+            let metadata = try #require(f.life.model.capturedMetadata)
+            #expect(metadata.recordingID != scope.binding.recordingID)
+            try await f.life.wait { !f.life.motion.starts.isEmpty || f.life.model.state.isTerminal }
+            try #require(f.life.motion.starts.count == 1 && f.life.motion.running)
+            f.life.motion.emitPair(at: ProcessInfo.processInfo.systemUptime)
+            try await f.life.wait { f.life.model.state == .recording }
+            #expect(f.peer.starts == 1 && f.peer.motionReady.isEmpty && !f.combined.didGo)
+        } catch { await f.close(); throw error }
+        await f.close()
+    }
+
     @Test func localStartRequiresFreshPhysicalCheckAndActualPhoneFact() async throws {
         let f = try await VMWatchFixture(); let scope = try await f.arm()
         try await f.sendMapping()
@@ -746,6 +789,7 @@ import Testing
     private var sampleTimes: [RecordingStream: Double] = [:]
     var lastPhoneControl: VideoMotionControlEnvelope?
     init(mixed: Bool = true, afterInspection: (@MainActor () async -> Void)? = nil,
+         storageValidation: @escaping @MainActor () -> String? = { nil },
          beforeWriterDrain: (@MainActor () async -> Void)? = nil, appOwned: Bool = false) async throws {
         let runtime = VMWatchRuntime(), peer = VMWatchPeer()
         self.runtime = runtime; self.peer = peer
@@ -759,7 +803,8 @@ import Testing
         } else {
             factory = nil
         }
-        life = try await OwnerLifecycleFixture(beforeWriterDrain: beforeWriterDrain, connectivityFactory: factory)
+        life = try await OwnerLifecycleFixture(beforeWriterDrain: beforeWriterDrain,
+            storageValidation: storageValidation, connectivityFactory: factory)
         base = try #require(life.services.environment.base); paths = try #require(life.services.paths)
         let old = life.preparation
         let draft = try PracticeSetupDraft(originInstallationEpoch: old.authority.phoneInstallationEpoch,

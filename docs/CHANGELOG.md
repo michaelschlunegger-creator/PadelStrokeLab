@@ -1,3 +1,8 @@
+## 18 December · Switching to motion only
+
+Bind the video session when Watch preparation is consumed. The next
+ordinary set keeps its own identity. [Reproduction and verification](testing/261218_Court_Mode_Switch_v1.0.md).
+
 ## 18 December · Watch simulator navigation
 
 Use a native swipe when a measured drag leaves a setup control in place.

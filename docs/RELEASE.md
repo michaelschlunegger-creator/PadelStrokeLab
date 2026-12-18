@@ -1,3 +1,8 @@
+## 18 December · Owner trial after mode switch correction
+
+[Local builds and signing](testing/261218_Court_Mode_Switch_v1.0.md) passed. Check the [commit-specific record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+for installation and physical evidence. No merge, TestFlight or release.
+
 ## 18 December · Verification update
 
 A [test navigation change](testing/261218_Court_Watch_UI_v1.0.md) leaves signed product inputs unchanged.

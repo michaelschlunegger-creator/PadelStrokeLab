@@ -100,6 +100,13 @@ checks. The team reviewed the artifacts, corrected Watch test navigation
 and kept the iPhone check unchanged. See the [local results](testing/261218_Court_Watch_UI_v1.0.md)
 and [verification log](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md). No product workflow changed.
 
+## 18 December · Video to motion-only recovery
+
+Independent review of `97f4d4a` found that a fresh motion-only set could
+inherit a rejected video's identity. The team reproduced the failure
+and [verified the fix](testing/261218_Court_Mode_Switch_v1.0.md) on the same Watch session. The
+[archive](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md) records earlier PR descriptions and hosted outcomes.
+
 ## Next acceptance decision
 
 1. Check the exact submitted revision on GitHub. Record any failed or missing job and the independent review verdict against the same revision.

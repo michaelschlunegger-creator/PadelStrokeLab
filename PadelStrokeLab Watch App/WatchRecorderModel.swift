@@ -258,21 +258,27 @@ final class WatchRecorderModel {
         if isVideoMotion { videoMotion?.requestStart(); return }
         startLocal()
     }
-    private func startLocal(recordingID: UUID? = nil) {
+    private func startLocal(videoScope: VideoMotionTransportScope? = nil) {
         guard state == .ready else { return }
         refreshPreparation()
-        guard canStartLocally, !isVideoMotion || recordingID == videoMotionBinding?.recordingID,
-              let coordinator, let paths, let changes else { return }
+        if let videoScope {
+            guard canStartVideoMotion(videoScope) else { return }
+        } else {
+            guard canStartLocally, !isVideoMotion else { return }
+        }
+        guard let coordinator, let paths, let changes else { return }
         do {
             guard let practice else { throw OwnerCaptureFailure.unavailable }
             try practice.setWillStart()
             let rawBefore = ProcessInfo.processInfo.systemUptime
-            let metadata = try makeMetadata(recordingID: recordingID ?? UUID())
+            let metadata = try makeMetadata(recordingID: videoScope?.binding.recordingID ?? UUID())
             let calibrationInstant = try practice.now()
             let rawAfter = ProcessInfo.processInfo.systemUptime
             let confirmation = coordinator.confirmPhysical(wrist: configuredWrist, crown: crownDescription,
                 fit: preparation.isComplete)
             guard let confirmation, preparation.consume() else { return }
+            // A rejected preparation must leave no video scope on the ready recorder.
+            videoMotionScope = videoScope
             capturedMetadata = metadata; activeRecordingID = metadata.recordingID
             pauseGate.reset(); state = .starting; message = "Checking accepted phone preparation."
             startupTask = Task { [weak self] in
@@ -513,8 +519,7 @@ final class WatchRecorderModel {
     }
     func startVideoMotion(_ scope: VideoMotionTransportScope) throws {
         guard canStartVideoMotion(scope) else { throw OwnerCaptureFailure.physicalCheck }
-        videoMotionScope = scope
-        startLocal(recordingID: scope.binding.recordingID)
+        startLocal(videoScope: scope)
         guard state == .starting else { throw OwnerCaptureFailure.unavailable }
     }
     func stopVideoMotion(reason: String?) {

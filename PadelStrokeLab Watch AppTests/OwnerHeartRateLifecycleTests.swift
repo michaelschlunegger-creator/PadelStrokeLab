@@ -1360,6 +1360,7 @@ final class OwnerLifecycleFixture {
          beforeWriterDrain: (@MainActor () async -> Void)? = nil,
          beforeTelemetryPublication: (@MainActor (OwnerPracticeTelemetry) async throws -> Void)? = nil,
          baselineInstant: OwnerTelemetryInstant? = nil, injectDeletionConnectivity: Bool = false,
+         storageValidation: @escaping @MainActor () -> String? = { nil },
          connectivityFactory: (@MainActor (RecordingPaths) -> RecordingConnectivity)? = nil) async throws {
         try requireOwnerLifecycleHost()
         let environment = try WatchRuntimeEnvironment.resolve(arguments: ["--owner-watch-fixture=\(UUID().uuidString)"], environment: [:])
@@ -1396,7 +1397,7 @@ final class OwnerLifecycleFixture {
         let source = try WatchMotionSource(hardware: motion, environment: environment)
         let model = WatchRecorderModel(preparationSettingsProvider: {
             .init(wrist: .right, crownDescription: "Crown right", unavailableReason: nil, frequencyDescription: "Injected native motion")
-        }, services: services, motionSource: injectMotion ? source : nil, beforeWriterDrain: beforeWriterDrain, storageValidation: { nil })
+        }, services: services, motionSource: injectMotion ? source : nil, beforeWriterDrain: beforeWriterDrain, storageValidation: storageValidation)
         self.services = services; self.owner = owner; self.preparation = preparation
         self.practice = try #require(services.practice)
         self.workout = workout; self.driver = driver; self.heart = heart; self.heartRate = heartRate

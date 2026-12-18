@@ -1,3 +1,9 @@
+## 18 December · Recovery after rejection
+
+The [latest correction](testing/261218_Court_Mode_Switch_v1.0.md) permits a fresh motion-only start after a
+failed video setup. Check the [live record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md) for hosted results,
+independent review and device status. Complete the indoor checks before court use.
+
 ## 18 December · Interface verification
 
 Review the [local interface results](testing/261218_Court_Watch_UI_v1.0.md) and [hosted verdict and installation record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
