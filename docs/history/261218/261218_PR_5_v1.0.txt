@@ -1,0 +1,33 @@
+GitHub discussion · PR #5 · Add local Watch-controlled video and motion review
+Snapshot taken on 18 December 2026. Historical record only.
+https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/5
+
+## Build 8 · Private forehand and backhand trial
+
+**Draft · Blocked after independent review. Hold installation and court testing.** This is [68c6ffc](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/68c6ffce52f0f2ace6df2c15a65913bc3f96a7cc) on `feature/watch-video-motion` against `feature/guided-padel-setup` at `2e6e4df`. See #4.
+
+[Latest tests](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/68c6ffce52f0f2ace6df2c15a65913bc3f96a7cc/docs/testing/261217_Court_Watch_Deadline_v1.0.md) · [192 inputs](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/68c6ffce52f0f2ace6df2c15a65913bc3f96a7cc/docs/testing/261217_Court_Watch_Deadline_Inputs_v1.0.sha256) · [Decisions](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/68c6ffce52f0f2ace6df2c15a65913bc3f96a7cc/docs/261216_Project_Correspondence_v1.0.md) · [Project archive](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/README.md) · [Verification log](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+
+### Recording safety
+
+The previous build [passed seven GitHub checks](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49971706559). Independent review confirmed the iPhone deadline and receipt fixes, then identified an equivalent Watch risk. A slow write could outlast the 12-second start window while the 15-second phone readiness check still passed. The Watch now checks both after storage. The new test failed before correction and passed afterward.
+
+Local playback passed. The iPhone app suite passed 182 and skipped one physical file-protection test. The Watch app passed 160. The UI suites passed 33 iPhone and nine Watch executions. Both devices and simulators built for Release. Both development signatures and device provisioning checks passed.
+
+[All seven checks](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50041314038/attempts/5) passed on the exact commit. Core passed 667 tests across four groups. Watch passed 160 app tests and nine UI executions. The iPhone passed 182 app tests and all 33 UI executions. Complete file protection requires a physical iPhone. The [verification log](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md#hosted-checks-on-68c6ffc) retains the earlier worker, connection and timeout failures.
+
+**Review of `68c6ffc` — BLOCKED.** The Watch must count authorization time and the time to save the phone’s confirmation against the same Start deadline. Both corrections require regression tests before installation.
+
+### What the player can try after clearance
+
+Prepare the rear camera on an unlocked iPhone. Confirm wrist and fit and explicitly start on Watch. Wait for both streams before playing. Speak clean, mishit or unsure, then stop and save. Review video, original audio, wrist acceleration and rotation on iPhone. Correct labels manually and verify any exported copies.
+
+The prototype keeps the original media on iPhone and uses verified paired transfer for wrist data. Unknown timing and missing samples remain visible. Motion-only practice is retained. No cloud recording upload, automatic quality score, guest capture or public release.
+
+### Evidence for the previous revision
+
+[Previous checks and discussions](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261217/261217_PR_5_v1.0.txt) · [Phone and receipt fix](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/68c6ffce52f0f2ace6df2c15a65913bc3f96a7cc/docs/testing/261217_Court_Deadline_and_Receipts_v1.0.md) · [Recovery and deletion](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/68c6ffce52f0f2ace6df2c15a65913bc3f96a7cc/docs/testing/261217_Court_Recovery_v1.0.md)
+
+### Remaining checks
+
+Follow the [physical rehearsal](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/68c6ffce52f0f2ace6df2c15a65913bc3f96a7cc/docs/261215_Court_Test_Readiness_v1.0.md). Verify installation, a short forehand and backhand rehearsal, audio and motion timing, interruptions, offline reconciliation, file protection, export and paired deletion before any court collection. No merge, TestFlight or public release.

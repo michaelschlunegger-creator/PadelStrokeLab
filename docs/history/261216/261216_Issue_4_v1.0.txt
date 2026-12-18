@@ -1,0 +1,77 @@
+Public GitHub record · Issue #4 · Implement local Watch-controlled video, motion and review
+Snapshot taken 16 December 2026. Text below is historical. See the linked thread for updates.
+
+Opening post · 2026-10-25 · https://github.com/michaelschlunegger-creator/PadelStrokeLab/issues/4
+
+## Implementation authorized — 25 October 2026
+
+The owner explicitly requested implementing video/motion recording and analysis, then confirmed local device recording. Default: video/audio on iPhone, Watch-local motion with verified paired-phone transfer; already-running local capture continues through temporary link loss, peer state remains unknown and no automatic cloud upload is introduced.
+
+Work branch: `feature/watch-video-motion`, stacked on the current app at `2e6e4df46040c48dd2aaae0e19c3bdfbbad7dde8`; `main` remains the initial commit. The [Astra architecture](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/60c8af853154963b94bbe355c1b6aeab2cf8aefd/docs/architecture/261025_Watch_Controlled_Video_Motion_Plan_v1.0.md) and [independent review/director ratification](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/60c8af853154963b94bbe355c1b6aeab2cf8aefd/docs/reviews/261025_Video_Motion_Architecture_Review_v1.0.md) are published. Planning verdict: CLEARED FOR DIRECTOR RATIFICATION; root ratified the corrected contract. This is not implementation, device or merge evidence.
+
+Active: Astra tests-first A0, explicit versioned mixed-mode preparation/admission. Remaining bounded packages cover local media, timing/control, coordinated capture, deletion/export and phone replay/charts/annotations. No automatic technique score, speech-to-label assignment, external AI, guest mode, release or merge is included.
+
+---
+
+## Owner-requested direction — 25 October 2026
+
+Add optional permanent Video Analysis to Padel Master, reusing the same capture system for (1) development reference collection (Teach the App) and (2) future customer technique review. This records the requested direction; architecture, proposed defaults and implementation remain subject to the existing approval/review gates. No app code changes are authorized by this issue alone.
+
+### Confirmed customer workflow
+
+1. On the paired iPhone, open Padel Master, complete phone-led setup and choose video recording. Position the camera so the player and full racket swing stay visible. Leave its camera screen ready.
+2. Go onto court. Retain the brief current Watch placement/orientation/fit checks. One explicit local Start on Watch initiates both Watch motion and iPhone video/audio capture. One Watch Stop controls both.
+3. Confirm both recorders actually started before indicating combined Recording; propose a short countdown/haptic. The player then performs mixed forehands/backhands and speaks perceived contact labels immediately after the relevant shot rather than tapping the phone after each shot.
+4. Review synchronised video, audio/voice labels and wrist-motion charts on iPhone. Pause, scrub or replay a stroke and correct/confirm its type and contact label. Keep uncertain and unlabelled examples explicitly unresolved.
+
+### Recommended device roles / scope proposals
+
+Use iPhone as the primary camera/microphone and paired Watch controller/receiver. Mac/iPad can be later review/import options; a separate camera adds another clock and import workflow. Camera recording is optional: preserve ordinary motion-only play. Initially retain the existing 120-active-second recording limit; longer capture needs its own duration/battery/lifecycle package. Proposed first camera setting is 1080p/60fps where supported, with actual frame timings/availability recorded and a supported fallback. This is a proposal, not measured camera performance.
+
+### Technical constraints and required plan
+
+- The iPhone camera screen must be open, foreground and unlocked before Watch Start. Maintain its screen-awake state during camera-ready/capture mode and restore normal behavior on exit. A Watch message cannot be treated as permission or capability to secretly launch background/locked-camera recording. See [Apple camera background restriction](https://developer.apple.com/documentation/avfoundation/avcapturesession/interruptionreason/videodevicenotavailableinbackground).
+- Capture video plus microphone audio together through public [AVFoundation movie capture](https://developer.apple.com/documentation/avfoundation/avcapturemoviefileoutput). Speech transcription can be proposed through [SpeechAnalyzer](https://developer.apple.com/documentation/speech/speechanalyzer), with runtime device/language/asset checks and replay/manual correction fallback. Preserve the original audio. Voice recognition is not currently implemented or validated against court noise/distance.
+- Give related assets one explicit session identity. Retain each device's source clock and actual media/sample timestamps. Design and physically measure clock offset/drift and alignment uncertainty; simultaneous button intent is not proof of simultaneous frames/samples. Prototype a visible wrist-motion calibration marker and validate it before collection.
+- Spoken labels refer to a preceding contact; speech timestamps are not impact timestamps. Proposed initial vocabulary: forehand clean, backhand mishit, unsure. Check reference assignment against visible contacts and motion; missing, late or ambiguous speech must not silently become clean. Audio peaks may be racket contact or wall bounce.
+- Current metadata selects one intended stroke per set, and current attempt labels do not encode a per-attempt stroke type. Mixed collection therefore needs an explicit versioned protocol/annotation extension; do not label an entire mixed recording as Forehand. Existing recordings and provenance remain intact.
+- Specify start/stop acknowledgements, timeouts, link loss, camera interruption/background/lock, permissions, low storage, heat and partial-file recovery. Do not show combined Recording before both starts are verified, or combined Saved before both retained assets are verified. Preserve incomplete assets with truthful status; do not silently substitute motion-only capture when paired video was requested.
+- Plan linked playback, export, retention and whole-session deletion for private video/audio plus motion and labels. Default local storage; uploads/exports remain explicit. Self-reported contact quality remains owner reference, and video does not prove a reliable clean-contact detector, ball speed or racket-head speed.
+
+### Current state and next gate
+
+Source baseline: feature/guided-padel-setup at 2e6e4df46040c48dd2aaae0e19c3bdfbbad7dde8. That exact source's Core/Phone/Watch/foundation CI run39938807875 passed; physical capture, video/motion synchronisation and court performance are not established by CI. Existing manual time-matched labels allow video as an evidence source, but there is no native camera/audio capture, spoken-label transcription, synchronised video review or mixed per-shot annotation implementation.
+
+Next: prepare an Astra architecture/risk/test plan and independent challenge for bounded capture, control/synchronisation, annotation/review and retention/export packages before production implementation. Start acceptance with one short real-device clip containing a few strokes and spoken labels; validate audio intelligibility, data completeness, alignment and failure handling before requesting a large dataset. No merge, release, installation, new paid service or real recording upload is authorized by this proposal.
+
+----------------------------------------
+
+Comment 6396843257 · 2026-10-25 · https://github.com/michaelschlunegger-creator/PadelStrokeLab/issues/4#issuecomment-6396843257
+
+## Owner direction — AI assessment and professional video references (2026-10-25)
+
+The owner requests video + Watch motion assessment, and proposes importing professional-player videos as visual technique references or future model-training material. This extends the requirements proposal; it is not an implemented capability or an approved architecture.
+
+### Proposed behaviour
+- Support imported reference clips independently of the player's synchronised video/motion recordings. Professional clips without Watch recordings provide visual evidence only; do not fabricate corresponding wrist sensor signals.
+- Begin with forehand/backhand stroke phases: preparation, backswing, contact region and follow-through. Investigate body-pose tracking and phase-aligned side-by-side or skeleton comparisons. Account for handedness, camera viewpoint, frame timing, occlusion, player proportions and shot context.
+- Use a diverse set of professional styles and ordinary players. An elite player's movement is a reference, not a universal correctness target. Include off-balance strokes, handling and uncertain/unusable examples.
+- Distinguish reference playback/comparison from actual model training. Uploading a clip must not be described as automatically teaching or improving the model. Training requires curated labels, rights appropriate to the intended use, a versioned dataset/model and evaluation on held-out players/sessions/source clips. Keep near-duplicate frames and clips from the same source out of both training and evaluation.
+- Start with footage owned, licensed or otherwise authorised for the intended use; do not assume public broadcast/social-media availability permits commercial training, storage or redistribution.
+- Visual footage can support assessment of visible technique. It cannot by itself establish impact quality, exact racket-face angle, ball spin or wrist forces; low visibility/confidence must produce an uncertain result. Do not infer clean/mishit labels from professional status.
+- Keep measured observations, model inferences and practice suggestions visibly distinct. Link any assessment to the relevant video frames/motion evidence, and allow owner correction. A generative explanation is not independent validation.
+- Investigate Vision/Core ML for visual analysis and dedicated validated motion models. Apple Foundation Models may explain structured findings on supported devices, with an availability check and non-generative fallback. Do not assume its documented language model analyses raw video.
+- External AI processing is optional and requires explicit permission before uploading private video/audio/sensor data, with a defined retention/deletion policy. No cloud provider, paid service or additional data collection is approved by this note.
+
+### Recommended sequence
+1. Reliable Watch-controlled video/audio + raw motion recording and synchronised replay.
+2. Owner-reviewed forehand/backhand clips and spoken contact labels.
+3. Authorised professional reference comparison and a measured pose-tracking feasibility test.
+4. Evaluate recognition/assessment on unseen sessions and players; then expose evidence-grounded AI explanations.
+
+Astra architecture/risk/test planning and independent review remain the next gate before capture/sync/AI implementation.
+
+### Primary technical references
+- [Apple: creating an action classifier](https://developer.apple.com/documentation/createml/creating-an-action-classifier-model) — labelled video examples and body landmarks over time; action recognition is not a validated padel quality assessment.
+- [Apple: 3D body-pose detection](https://developer.apple.com/documentation/vision/detecting-human-body-poses-in-3d-with-vision) — a feasibility building block, subject to visibility requirements.
+- [Apple: Foundation Models capabilities and availability](https://developer.apple.com/documentation/foundationmodels/generating-content-and-performing-tasks-with-foundation-models) — language understanding/generation, availability checks and fallback.

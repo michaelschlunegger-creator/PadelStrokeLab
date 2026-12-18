@@ -1,0 +1,11 @@
+GitHub discussion · PR #6 · Preserve the Padel Master project record and Build 8 verification history
+Snapshot taken on 17 December 2026. Historical record only.
+https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/6
+
+[Project index](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/README.md) · [Verification log](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md) · [Build under test](https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/5)
+
+This documentation-only branch records the five prior GitHub discussions and ten comments, this archive PR, earlier requirements, the original development plan, foundation handover and ongoing verification. The owner's request for routine Git publication and a public account of project decisions is recorded in the [correspondence summary](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/68aa325c82a5ead9d4cd61d9f40f081ce57391f6/docs/261216_Project_Correspondence_v1.0.md).
+
+Google Docs and Word paragraph text matched in both versions. All 507 paragraphs of v1.1 match the Git copy. The archive checks verified links to the archived documents and submitted revision, the discussion inventory, two historical checksum references and the privacy exclusions. Private conversations are summarized. Recordings, device identifiers, signing material, personal paths and raw logs are excluded.
+
+This archive began at `68aa325`. The latest code under review is `5f6a2bc`. [All seven hosted jobs](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49939785986) passed on the first attempt. Local audio playback and physical checks are still required. This PR changes only docs/history. No app modifications, merge or distribution.

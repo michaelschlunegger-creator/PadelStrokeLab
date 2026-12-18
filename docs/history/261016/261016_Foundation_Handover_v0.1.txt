@@ -1,0 +1,62 @@
+PadelStrokeLab — Foundation Handover
+Foundation build v0.1 | 16 October 2026
+
+
+Status
+Local preparation foundation verified. The source and automated evidence archives are saved in Google Drive and confirmed visible through the Drive connector. This is not yet the Watch recording app or a release-ready build.
+
+
+Model
+A dedicated gpt-6-astra agent, configured with Extra High reasoning, reviewed and completed the initially drafted foundation, integrated the shared module, and ran final verification. The main chat model itself was not changed. This implementation work does not replace the later independent review of committed code.
+
+
+Implemented scope
+Shared practice metadata and owner self-assessment labels: clean contact, mishit, uncertain, air swing and non-stroke. Versioned metadata validation, stable identities, provenance, label revisions and deterministic metadata JSON.
+iPhone preparation/reference-label screen and Watch playing-arm confirmation. Changing the selected arm clears confirmation.
+Shared local package integrated into both apps, with all 12 deployment settings aligned to iOS/watchOS 27.0. Six original targets, signing configuration and companion relationships retained. No external dependencies.
+Six production files, 308 changed lines against the pre-foundation backup.
+No motion capture, workout session, durable recording storage, Watch-to-phone transfer, hit-quality scoring or AI explanation is implemented. Both screens explicitly state that recording is unavailable.
+
+
+Verification
+Xcode 27.0 (27A266a), Swift 6.4 and both OS 27 SDKs verified.
+Shared PadelCore: 29 tests passed, including parameterized integrity cases.
+iPhone Release simulator build: passed.
+Watch Release simulator build: passed.
+iPhone simulator suite: passed; seven executions across four distinct tests, zero failures/skips.
+Watch scheme simulator suite: passed; 12 executions across eight distinct tests, zero failures/skips. This scheme exercised all four generated app-test targets.
+No automatic retries. Existing generated app unit tests are empty placeholders; UI tests mainly cover launch/smoke/performance. Meaningful metadata integrity coverage is in PadelCore. Simulator results do not prove physical sensor, pairing, background, battery or court performance.
+All 22 source/configuration/asset fingerprints were independently rechecked after testing. The historical v2.0 PDF is unchanged.
+
+
+Source identity
+Active local working copy: [local PadelStrokeLab checkout]
+Branch: chore/project-governance
+HEAD, origin/main and live remote main: f21bfab4dd6da9f96d7104bdfa3f06c5e4c92ea8; ahead/behind 0/0; no upstream or PR.
+Foundation changes remain uncommitted. No commit, push, PR, merge or release occurred.
+Source fingerprint manifest SHA-256: ae46545352968c0a6bd00f15df0aa01df26c53f8e2ecd9b475e4e71fcc27e0ca
+Current product authority is PSL-SPEC-001 v1.1, with the retained mandatory OS 27 baseline. Its snapshot, architecture, test contract, plan, evidence and handover are included in the source archive.
+
+
+Google Drive deliverables
+Source archive: 261016_Foundation_Working_Copy_v0.1.zip
+[private Drive reference omitted]
+42 source/document files, plus archive metadata. ZIP contents and per-file checksums verified locally. Git history and user-specific Xcode/build state are excluded; the pre-foundation recovery archive remains separately preserved.
+ZIP SHA-256: 17e57e990ffcc382f0444b5035943e991c5d035f7f02c23e41fa586df6c615b6
+
+
+Automated evidence: 261016_Foundation_Automated_Evidence_v0.1.zip
+[private Drive reference omitted]
+Includes full logs, test summaries, result bundles, launch screenshots and repository evidence documents. ZIP contents and per-file checksums verified locally.
+ZIP SHA-256: bb208a9e1d98b8a8d27639a2542c99b95b10497de353ce6e9d4a8053d5bb3966
+
+
+Open gates and next action
+Owner reviews the foundation and authorizes the initial scoped commit if accepted. Repository AGENTS.md and ENGINEERING_GOVERNANCE.md explicitly require approval before committing or publishing.
+CI, independent committed-HEAD review, relevant physical-device checks, owner acceptance and merge remain open. No merge-ready verdict is issued.
+The next implementation package is a bounded Watch recording experiment with explicit session controls, interruption/gap handling and a separately reviewed capture/storage contract. Its purpose is to collect your own practice signals and self-labels before deciding whether clean-versus-mishit discrimination is feasible.
+No mandatory coach or paid study is introduced. Apple Intelligence remains a later explanation layer for validated findings.
+
+
+Approved specification
+[private Drive reference omitted]

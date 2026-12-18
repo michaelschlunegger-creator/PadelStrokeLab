@@ -1,0 +1,87 @@
+PadelStrokeLab — Development Readiness and First Build Plan
+Version 1.0 | 16 October 2026 | Status: readiness assessment and proposed implementation sequence
+
+
+1. Direction
+Current request: start from App Specifications PSL-SPEC-001 v1.1, including the owner-led, cost-controlled pilot. Codex implements; Xcode builds/tests; independent review remains required. Apple Watch is worn on the playing arm. No mandatory paid coach is introduced.
+
+
+2. Verified local state
+Repository: [local PadelStrokeLab checkout]
+Remote: https://github.com/michaelschlunegger-creator/PadelStrokeLab.git
+Branch: chore/project-governance
+HEAD and remote main: f21bfab4dd6da9f96d7104bdfa3f06c5e4c92ea8
+Ahead/behind against origin/main: 0/0. No PR was returned.
+The repository has modified/untracked existing work: generated iPhone/Watch applications and tests, project settings, governance, documentation and an older design PDF. These have not been committed. Existing Swift views are generated Hello World placeholders, not a recorder.
+No existing files have been changed during this readiness audit. No commit, push, branch switch, build, test or deployment has been performed.
+
+
+3. Toolchain
+Xcode 27.0, build 27A266a, is installed at /Applications/Xcode.app.
+iOS 27 and watchOS 27 SDKs were successfully listed using this Xcode.
+The global command-line developer path points to CommandLineTools. A project-scoped DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer successfully selects the installed Xcode without a global setting change.
+The generated app and test deployment targets still say 26.5. The existing repository's recorded owner amendment requires iOS/watchOS 27 for all phases. Platform alignment must be performed in a scoped, approved configuration package before product builds/tests.
+This audit's SDK/version queries are environment checks, not application build or test evidence.
+
+
+4. Hardware
+[Reference to an earlier device pair omitted.]
+No physical iPhone or Watch was visible in the current Xcode device listing. Current OS versions, pairing, Developer Mode, signing/install access and high-rate sensor availability are unverified.
+Device model names do not prove capture capability. The first physical recording test must check actual API support and received samples.
+
+
+5. Specification reconciliation
+The current Drive master is PSL-SPEC-001 v1.1. The local repository still adopts PSA-PRD-001 v2.0 dated 24 August 2026.
+The local PDF was verified as 67 pages with SHA-256 939c5858420124a4fe3753e3812c7ad594f3a2755c7225b7f2ebe6c13238af25. It must remain unchanged.
+The latest explicit owner direction is the v1.1 owner-led pilot. Before implementation, record its adoption/amendment in repository authority documents, retain the immutable older PDF as a clearly labelled reference, and reconcile differing product/release assumptions.
+Retain the existing mandatory iOS/watchOS 27 decision: v1.1's older minimum-OS suggestion was explicitly provisional, not an approved exception.
+Do not carry the older PDF's centre/off-centre thresholds or trial counts into the new self-labelled personal experiment as silently approved acceptance criteria.
+
+
+6. Google Drive
+The local Drive project folder exists. Its 05_Project_Source_and_Docs/06_Xcode_Project folder is empty.
+The existing repository remains under Documents/GitHub. It has not been moved or copied during this audit.
+Before making Drive the active project location, verify downloaded/offline availability and retain a recovery copy of existing uncommitted work. Keep generated build files outside the synced project and use one active Mac. Do not create two independent active source copies.
+
+
+7. Reasoning recommendation
+Owner model decision, 16 October 2026: use Astra (gpt-6-astra) with Extra High reasoning for foundational coding. The existing draft must be reviewed and completed under Astra before the foundation is reported as verified. This is a stage-specific model instruction.
+The main chat model could not be changed through the available controls. The foundational implementation is assigned to a dedicated Astra agent configured with Extra High reasoning, under the repository's bounded-agent workflow. No claim is made that the main chat model itself changed.
+
+
+8. Proposed implementation sequence
+Package A — Foundation: reconcile authority and version references; preserve the existing work; confirm devices and signing; decide the active source location; align required app/test deployment settings to 27. Establish the exact baseline. No sensors, scoring, AI or community.
+Package B — Recording contracts and durable session state: define Watch session ownership, identifiers, timestamps, chunk metadata, storage acknowledgements and interrupted-session behavior. Write production-path tests before implementation.
+Package C — Watch capture: user-controlled start/pause/stop, valid workout lifecycle, runtime high-rate capability checks, raw sample retention and gap reporting. Heavy processing stays off the sensor-delivery path.
+Package D — Retrieval and labels: verified Watch-to-phone transfer/export, retry/duplicate handling, clean/mishit/uncertain and non-stroke labels, and session review.
+Package E — First physical evidence: installation on both devices, a short recording and verified export, followed by normal-practice collection. No automatic quality score or paid coach is required.
+
+
+Each implementation package must freeze allowed files, invariants, failure cases and tests. Split packages before exceeding the repository's eight-production-file, 2,500-changed-line or two-Risk-Level-3-domain limit. These packages are a proposed sequence, not a claim that the architecture/test approval gates have already passed.
+
+
+9. First recorder acceptance
+Recording requires an explicit user action and playing-arm confirmation.
+A session is called saved only after durable storage succeeds.
+A disconnected phone does not prevent local Watch recording.
+Transfer interruption does not delete the source; duplicates do not create duplicate sessions.
+Invalid/incomplete data is marked explicitly. Manual labels do not alter raw data.
+The owner retrieves a verified export and can distinguish captured facts from labels or estimates.
+Simulator/build success does not prove physical sensing or battery behavior.
+
+
+10. Required next actions and controls
+First: connect and unlock the iPhone on this Mac, with the paired Watch nearby. Verify present device/OS and pairing information.
+Then finish the scoped foundation/architecture/test contract and obtain any required acceptance before production changes.
+Existing repository rules require separate explicit approval for commits, pushes, PR creation, merges and releases. None is authorized merely by this report.
+The first useful outcome is a trustworthy recording tool for personal tests, not a finished contact classifier.
+
+
+Read-only audit issues retained: the first default xcodebuild/xctrace checks failed because the global developer directory selected CommandLineTools; project-scoped Xcode 27 checks succeeded. The first PDF reader attempt failed because fitz was unavailable; the bundled pypdf reader then verified the artifact. An initial [earlier app] document search used the inner Xcode folder; the corrected repository-root search found the device records. These are environment/read failures, not application build or test results.
+
+
+References
+App Specifications v1.1:
+[private Drive reference omitted]
+Repository:
+https://github.com/michaelschlunegger-creator/PadelStrokeLab

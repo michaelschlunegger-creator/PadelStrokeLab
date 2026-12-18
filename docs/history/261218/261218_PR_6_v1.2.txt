@@ -1,0 +1,11 @@
+GitHub discussion · PR #6 · Preserve the Padel Master project record and Build 8 verification history
+Snapshot taken on 18 December 2026. Historical record only.
+https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/6
+
+[Project index](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/README.md) · [Verification log](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md) · [Build under test](https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/5)
+
+This documentation-only branch records the five prior GitHub discussions and ten comments, this archive PR, earlier requirements, the original development plan, foundation handover and ongoing verification. The owner's request for routine Git publication and a public account of project decisions is recorded in the [correspondence summary](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/68c6ffce52f0f2ace6df2c15a65913bc3f96a7cc/docs/261216_Project_Correspondence_v1.0.md).
+
+Google Docs and Word paragraph text matched in both versions. All 507 paragraphs of v1.1 match the Git copy. The archive checks verified links to the archived documents and submitted revision, the discussion inventory, two historical checksum references and the privacy exclusions. Private conversations are summarized. Recordings, device identifiers, signing material, personal paths and raw logs are excluded.
+
+This archive began at `68aa325`. The code under test is [`97f4d4a`](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/97f4d4a8b1f0f729fb46cb08a1ba1d100672a555). [All seven jobs](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50182326352) passed. The next review identified a failed-start condition when switching to motion only. Retain the software hold until that correction is verified. This PR changes only docs/history. No merge or distribution.

@@ -1,0 +1,81 @@
+GitHub discussion · PR #5 · Add local Watch-controlled video and motion review
+Snapshot taken on 17 December 2026. Historical record only.
+https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/5
+
+## Build 8 · Private forehand and backhand trial
+
+**Draft. BLOCKED after independent review. Hold installation and court collection.** The owner approved work on `feature/watch-video-motion` against `feature/guided-padel-setup` at `2e6e4df`. The submitted head is `5f6a2bc`. Reference #4.
+
+### 17 December · Revised development checkpoint
+
+[Changes and local evidence](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/docs/testing/261217_Court_Recovery_v1.0.md) · [192 inputs](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/docs/testing/261217_Court_Recovery_Inputs_v1.0.sha256) · [Project record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/5f6a2bc4b9285bbb5b091dbe895b837e1074b8f7/docs/261216_Project_Correspondence_v1.0.md)
+
+- `0ca7324` limits pre-start renewal to peer heartbeats and checks expiry before Start.
+- `b821756` recovers sealed iPhone video after an interruption with owner and deletion checks.
+- `65a02f3` adds a confirmed whole-practice deletion route when Watch data is missing.
+
+Core 667 passed, Watch 159 app tests and 8 UI cases passed, iPhone 30 UI cases passed. The iPhone app suite passed 179, failed native playback and skipped one device-only protection test. A separate Mac audio clock probe showed zero progress with the lid closed. Four Release builds and development signature checks passed. The previous CI result and review apply only to the previous source.
+
+[GitHub run 49939785986](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49939785986) passed all seven jobs on the first attempt. The iPhone simulator passed native playback in 2.054 seconds, 180 app tests overall and 33 UI executions. One device-only check was skipped. The local Mac audio test is still open.
+
+**Independent review of 5f6a2bc — BLOCKED.** A delayed phone Start can cross the preparation deadline while saving the intent. An interrupted receipt write can prevent recovery of older sealed video. Follow the [project verification log](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md) for both corrections and the required retest.
+
+### What the player can try after clearance
+
+Prepare the rear camera on an unlocked iPhone. Confirm wrist and fit and explicitly start on Watch. Wait for both streams before playing. Speak clean, mishit or unsure, then stop and save. Review video, original audio, wrist acceleration and rotation on iPhone. Correct labels manually and verify any exported copies.
+
+The prototype keeps the original media on iPhone and uses verified paired transfer for wrist data. Unknown timing and missing samples remain visible. Motion-only practice is retained. No cloud recording upload, automatic quality score, guest capture or public release.
+
+### Evidence for the previous revision
+
+- [Correspondence, scope and decisions](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/e6efc50f57aa51eb7e236440afc3b1de37ac91c3/docs/261216_Project_Correspondence_v1.0.md) · [Development direction](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/e6efc50f57aa51eb7e236440afc3b1de37ac91c3/docs/261214_Development_Direction_v1.0.md) · [Court protocol](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/e6efc50f57aa51eb7e236440afc3b1de37ac91c3/docs/261215_Court_Test_Readiness_v1.0.md)
+- [Media checkpoint deaf3fe](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/deaf3fe0857331d5ca960c778ec01a81324c56dc) and [tested code dc06e3e](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/dc06e3e030f652d3e885dd3e7fb22c05906a3518). The documentation commit preserves the [191 original tested inputs](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/e6efc50f57aa51eb7e236440afc3b1de37ac91c3/docs/testing/261215_Court_Candidate_v1.0.sha256) unchanged.
+- [Local results and failed attempts](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/e6efc50f57aa51eb7e236440afc3b1de37ac91c3/docs/testing/261215_Court_Review_v1.0.md#local-verification-after-audio-recovery). Xcode 27, iOS and watchOS 27. Shared logic 667 passed. iPhone 168 app and 30 UI cases passed. Watch 158 app and 8 UI cases passed. One physical-only file protection check skipped. The two signed development products are version 1.0 (8).
+- Playback passed twice after Mac audio recovered. The earlier deletion drain timeout under heavy load passed on a subsequent full run without changes to the deadline. Review these failures, long-running storage cases, offline recovery and paired deletion.
+
+### Remaining checks
+
+- Fix the phone start deadline and atomic receipt publication, verify local playback on the unlocked Mac and repeat the affected suites, clean CI and independent review.
+- Verify both physical installations and run the indoor two-set protocol, including file protection, offline recovery and deletion. Only then collect ten forehands and ten backhands on court.
+
+### Verification log
+
+- [Attempt 1](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49759419117/attempts/1) ended after GitHub could not assign a hosted runner. Core ran zero steps. The platform jobs were skipped and the aggregate check failed.
+- [Attempt 2](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49759419117/attempts/2) verified the code and Xcode 27 on the same commit, then reached the 15-minute Core step limit. The available log shows 328 completed declarations with no recorded assertion failure. Platform testing was skipped.
+- [Revised CI at 5b56d58](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49770519955) uses four mandatory Core groups with the same 15-minute step limit, 667 fully qualified tests and 907 parameterized invocations. Local coverage passed after isolating the child crash test's report. [Contract, failures and local results](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/e6efc50f57aa51eb7e236440afc3b1de37ac91c3/docs/testing/261216_Core_CI_Coverage_v1.0.md) · [Earlier 192 inputs](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/e6efc50f57aa51eb7e236440afc3b1de37ac91c3/docs/testing/261216_Court_CI_Inputs_v1.0.sha256). App inputs are unchanged.
+- [First attempt on 5b56d58](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49770519955/attempts/1) had zero test steps on all four jobs. GitHub recorded no hosted runner assignment for any group. [Attempt 2](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49770519955/attempts/2) used unchanged inputs. All 667 shared tests and 907 parameterized invocations passed coverage checks. Step durations were 8m46s for deletion, 10m22s for retirement, 11m52s for admission and 8m27s for the other suites. Each stayed within 15 minutes.
+- The Watch job in attempt 2 built Release successfully. The subsequent test build failed with Xcode exit 70 before any Watch test ran. The [Watch job](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49770519955/job/153352549155) retained six available watchOS 27.0 simulators after creation, then zero available in the final inventory. Xcode reported the selected runtime profile missing. The phone job continued independently. A request for the Watch job alone was declined while the workflow was still running.
+
+- [iPhone attempt 2](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49770519955/job/153352549064) passed including 33 UI executions. Of 169 app tests, 168 passed and the hardware-only file protection test was skipped. A [separate Watch worker on attempt 3](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49770519955/job/153423467482) again lost the 27.0 runtime after Release. No Watch tests ran. Both attempts remain failed.
+- [Watch boot order at 68aa325](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49801652084) starts the selected Watch before the builds. Phone order and all six Xcode invocations remain unchanged. All 16 controlled boot checks passed, with 20 shell steps validated. [Runtime evidence](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/e6efc50f57aa51eb7e236440afc3b1de37ac91c3/docs/testing/261216_Watch_CI_Runtime_v1.0.md) · [Earlier boot-order inventory](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/e6efc50f57aa51eb7e236440afc3b1de37ac91c3/docs/testing/261216_Court_Watch_CI_Inputs_v1.0.sha256). The published tree matches all 604 local files, including 407 documentation files.
+
+- [Attempt 1 at 68aa325](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49801652084/attempts/1) passed admission and retirement. GitHub could not assign hosted runners for deletion or the remaining suites. Those jobs had zero steps, platform tests were skipped and the aggregate failed. [Attempt 2](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49801652084/attempts/2) retained the two successful groups and requested only the missing work. [PR 6](https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/6) preserves [correspondence and original plans](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/README.md) and [subsequent verification](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md) separately from the submitted code.
+
+- Attempts 2–4 at `68aa325` never assigned all required runners. A [fresh dispatch](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49815295872) on that commit passed all four Core groups and the iPhone job. Watch reached the two-hour job limit during startup before any test ran. The three worker inventories all showed duplicate watchOS 27.0 registrations. The root cause remains unconfirmed.
+- [Submitted e6efc50](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49848106982) uses one verified 27.2 simulator pair on the Watch worker with distinct boot and status deadlines. Xcode, SDKs, deployment targets, phone worker and test coverage are unchanged. Minimum-version Watch simulator evidence remains local only. [Decision and 76 negative checks](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/e6efc50f57aa51eb7e236440afc3b1de37ac91c3/docs/testing/261216_Watch_27_2_CI_v1.0.md) · [Current 192 inputs](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/e6efc50f57aa51eb7e236440afc3b1de37ac91c3/docs/testing/261216_Watch_27_2_Inputs_v1.0.sha256). All 606 published files matched Git.
+
+- [Attempt 4 at e6efc50](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49848106982/attempts/4) passed all seven jobs. All 667 Core tests passed. Watch passed 158 app tests and 9 UI executions. Phone passed 168 app tests with one hardware-only skip and 33 UI executions. The [verification log](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md) retains earlier missing runner assignments and the delayed Files picker. The same Files test passed unchanged in 121.505 seconds.
+- **Independent review of e6efc50 on 17 December 2026 — BLOCKED.** The Watch could advertise stale pre-start readiness, an interrupted writer could leave sealed phone video inaccessible, and a phone-only recording without a Watch set could lack an owner deletion route. [Findings and scope](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md#independent-review-of-e6efc50--blocked). No supervised installation until the corrected software clears verification.
+
+- [5f6a2bc](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49939785986) includes the three corrective packages. The 608 remote files match the local tree. See [the verification log](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md) for the previous review, failures and subsequent results.
+
+<details><summary>Earlier implementation notes, superseded by Build 8</summary>
+
+Add an optional local recording workflow: prepare the iPhone camera, start/stop from Watch, retain video/audio plus wrist motion, and review matching footage/charts and per-shot labels on iPhone.
+
+This is a **draft implementation**, stacked on `feature/guided-padel-setup`. The current app baseline and its existing PRs remain unmerged. Scope is owner-only short recordings; no cloud uploads, automatic quality grades, guests or release is included.
+
+Current changes:
+
+- Published the Astra architecture and independent non-author challenge/director ratification. Two planning blockers were corrected: truthful mixed-mode admission and completed-writer readiness proof.
+- Added explicit versioned mixed-mode preparation/context identity while preserving legacy canonical bytes and the normal forehand/backhand whitelist. Video controls are not exposed yet.
+- Added local immutable session/annotation revisions, safe interrupted-save recovery, conflict checks and practice deletion fences. Added bounded clock mapping and a pure Start/Stop/connection-loss reducer; these do not prove native capture.
+- Remaining bounded packages cover local session/media integrity, actual timestamp mapping, foreground camera acquisition, sole-delegate Watch control, whole-practice deletion/export and linked replay/annotations.
+
+Validation so far: tests-first expected compilation RED retained for each package. A0 compatibility checkpoint passes117tests/7suites. Current A0/A/B suites pass37tests/5suites, exit0. Native camera tests have their expected missing-API RED; camera acquisition and sole-delegate routing are in progress in separate bounded packages. Native camera/Watch behavior, full integrated suites, exact-head CI, final independent committed-head review and physical evidence are pending. This is not court-ready or merge-ready.
+
+See `docs/architecture/261025_Watch_Controlled_Video_Motion_Plan_v1.0.md`, `docs/reviews/261025_Video_Motion_Architecture_Review_v1.0.md`, `docs/testing/261025_Video_Motion_Implementation_Evidence_v1.0.md` and `GATE_CARD.md`.
+
+Refs #4. No merge/release is authorized.
+
+</details>
