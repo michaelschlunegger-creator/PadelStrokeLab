@@ -464,3 +464,80 @@ All 614 files including 417 under docs were verified against remote Git
 object IDs and modes. Two earlier public descriptions were captured in
 [PR 5](../261218/261218_PR_5_v1.0.txt) and [PR 6](../261218/261218_PR_6_v1.0.txt).
 The code and archive remain separate drafts.
+
+### Hosted checks on 9c224fe
+
+[Attempt 1](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50153525992/attempts/1) passed the retirement
+and admission groups. GitHub reported that no hosted workers acquired
+[remaining](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50153525992/job/154657221041) or
+[deletion](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50153525992/job/154657221192). Both recorded zero
+steps. The platform jobs were skipped and the aggregate failed.
+The team requested only the unfinished jobs and dependents on the same
+source.
+
+[Attempt 2](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50153525992/attempts/2) again failed to acquire
+[remaining](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50153525992/job/154669455956) and
+[deletion](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50153525992/job/154669456271) runners. Both jobs had
+zero steps. Replacement workers completed both on
+[attempt 3](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50153525992/attempts/3).
+
+**Attempt 3 failed two interface checks.** The [Watch job](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50153525992/job/154686976290)
+passed 162 app tests including all new timing regressions. Eight of nine
+UI executions passed. The cancellation test could not reveal the fit
+button. Geometry evidence showed that its top edge remained under the
+navigation bar through 13 observations. A separate [iPhone job](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50153525992/job/154686976335)
+passed 182 app tests with one device-only skip. Thirty-two of 33 UI
+executions passed. The accessibility service reported no main window
+while the test waited for Home, before any deletion interaction.
+Both jobs reported exit 65 and the aggregate failed. The team kept both
+failures and the original checks. No app change is inferred from the
+failed test gestures alone.
+
+The private archives matched both published SHA-256 digests. The iPhone
+recording ended on a blank startup screen, and the automation log reported
+a missing accessibility server. A diagnostic process sample timed out.
+No app crash report was found. The underlying cause was unconfirmed.
+The [code discussion](../261218/261218_PR_5_v1.1.txt) and
+[archive discussion](../261218/261218_PR_6_v1.1.txt) preserve the prior
+submission. The test failure record above supersedes their pending status.
+
+## 18 December · Interface checks at 97f4d4a
+
+[Code](https://github.com/michaelschlunegger-creator/PadelStrokeLab/commit/97f4d4a8b1f0f729fb46cb08a1ba1d100672a555) · [Report](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/97f4d4a8b1f0f729fb46cb08a1ba1d100672a555/docs/testing/261218_Court_Watch_UI_v1.0.md) · [192 inputs](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/97f4d4a8b1f0f729fb46cb08a1ba1d100672a555/docs/testing/261218_Court_Watch_UI_Inputs_v1.0.sha256) · [Hosted run](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50182326352)
+
+The Watch test now detects a stationary row after a measured drag, uses
+a native swipe and rechecks the geometry before any tap. All visibility
+and interaction checks remain, with the original 14-step navigation
+budget. No product code or iPhone test changed. All 162 Watch app tests
+and nine UI executions passed locally. The targeted iPhone case passed
+with the original checks in 65.605 seconds. This local result does not
+prove a cause for the hosted launch problem.
+
+GitHub and the checkout matched at `97f4d4a8b1f0f729fb46cb08a1ba1d100672a555`, including
+all 616 file objects and modes and 419 under docs.
+
+### Hosted checks on 97f4d4a
+
+[Attempt 1](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50182326352/attempts/1) passed all four shared
+groups. GitHub cancelled the [Watch](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50182326352/job/154766451320)
+and [phone](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50182326352/job/154766451345) jobs without assigning
+a worker. Both had zero steps. The aggregate correctly failed.
+Only unfinished jobs and the aggregate were requested again.
+
+[Attempt 2](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50182326352/attempts/2) passed all seven jobs at
+`97f4d4a8b1f0f729fb46cb08a1ba1d100672a555`. Both interface failures from the previous
+submission were exercised in full.
+
+| Job | Verified result |
+| --- | --- |
+| Shared | 667 tests passed in four groups, 65 admission, 18 deletion, 1 retirement and 583 remaining. |
+| [Watch](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50182326352/job/154775150791) | 162 app tests and nine UI executions passed. The cancellation test passed in 41.031 seconds. |
+| [iPhone](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50182326352/job/154775150342) | 182 app tests passed. Physical file protection was skipped. All 33 UI executions passed. Startup and deletion passed in 98.872 seconds. Native playback passed in 2.273 seconds. |
+| [Aggregate](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/50182326352/job/154830896045) | The full required matrix succeeded. |
+
+Before deployment, the project director reconfirmed the product source
+and Xcode project were unchanged from `9c224fe`. Both signed products
+and the embedded companion were checked again. Xcode reported both
+physical devices paired on OS 27.2.1, with Padel Master 1.0 (7) installed.
+Neither app was running. Device discovery does not establish usable
+camera, microphone, Health or motion permissions.
