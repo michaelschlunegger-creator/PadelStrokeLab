@@ -1,0 +1,51 @@
+PadelStrokeLab Step 2: v1 capacity-test correction and historical mapping
+10 November 2026. Reviewed tests-only correction promoted; runtime verification pending.
+
+Scope and identities
+Only Packages/PadelCore/Tests/PadelCoreTests/OwnerPracticeDeletionCapacityProbeTests.swift
+changes in this separate correction. Production behavior and v2 tests are untouched.
+Baseline SHA-256 a21fbd6c15931a85eec241f19f77dff6a1c95d37bf949d31d4cd388f78d63ba3.
+Reviewed candidate SHA-256 dda1b590dd62e156ecfc12fc11616db6674694465caa16c77be7c5bd6ed1930e.
+Diff +44/-25 = 69 changed test lines; 155 final lines. Three declarations / six
+executions; one receipt execution checks each of twenty growing receipt prefixes.
+
+Why the expectations changed
+The historical probe deliberately asked v1 to accept expanded retained capacity.
+Those failures remain valid historical characterization. The expanded acceptance
+contract belongs to v2; this separate suite now explicitly preserves v1's limits.
+Independent test review cleared this correction before parent authorized promotion.
+
+Historical-to-current test mapping
+Suite OwnerPracticeDeletionCapacityProbeTests -> OwnerPracticeDeletionV1LimitTests.
+1. realSamePracticeReservationsRemainDeletable
+   -> v1ReservationLimitPreservesTwentyAndRejectsTwentyOne.
+   Twenty reservations retain exact-ID/schema-1 successful deletion checks.
+   Twenty-one must throw exact OwnerTelemetryError.integrity from makeCommand.
+2. legalTwentySetReceiptRevisionsMeasureNestedWireCapacity
+   -> v1ReceiptFixtureHonorsNestedWireLimit.
+   This real twenty-set fixture's prefixes 1...12 must preserve schema 1, exact IDs
+   and revisions, round-trip command/ACK, and fit both <=32,768-byte wire limits.
+   Prefixes 13...20 must throw exact OwnerTelemetryError.capacity. Twelve is specific
+   to this fixture, not a universal revision-count limit or max-width-history claim.
+3. legalOwnedExportCopiesMeasureRealIntentCapacity
+   -> v1OwnedExportLimitPreservesLegalCopiesAndRejectsOversizedIntent.
+   One and 160 real owned copies retain successful schema-1 intent/deletion checks.
+   192 must throw exact OwnerTelemetryError.capacity from perform before persisted intent.
+
+Preservation and evidence limits
+The payload, coordinationLock and requireUnchangedBeforeIntent helpers are byte-for-
+byte unchanged. Rejections still require absent status, all private payload bytes
+preserved, no retirement and no tombstones. Successful cases retain prior assertions.
+Historical source manifests, failure logs and evidence documents remain unchanged;
+this note supplements them and does not reinterpret historical failures as passes.
+Existing v2 tests for 21/256 reservations, 13/20 receipts and 192 copies are unchanged.
+Author performed static diff/helper/hash checks only; no builds, tests or Git actions.
+Parent owns exact-source runtime verification and subsequent evidence/review updates.
+
+2026-11-10 verification correction: the original candidate named the wrong
+error enum in two capacity assertions. Actual unchanged production returns
+OwnerPracticeError.capacity for receipt prefixes13...20 and192 owned copies.
+Only these two expectations changed (final test SHA aa3ec611c5497a8281200e3a51e31815ee98390c98633fbf8368d7c981e36243).
+Reservation21 remains exact OwnerTelemetryError.integrity. GREEN1 failed
+evidence is retained; targeted GREEN2 passed3 declarations/6 executions,
+6.581s, exit0. See lifecycle evidence and89-input V1_Limits_GREEN manifest.

@@ -18,21 +18,44 @@ import Testing
             let timeline = try #require(loadedTimeline)
             let entry = WatchRetainedRecording(id: context.recordingID, status: "Finalized", samples: 4,
                 intendedDrill: context.metadata.drill, timeline: timeline, canTransfer: true)
+            let probe = f.probe
+            let expected = f.receipt
+            f.owner.beforePracticeRename = { probe.mark("publishing") }
+            f.owner.afterPracticeRename = { probe.mark("published") }
+            f.connection.onPracticeChange = { probe.record($0, expected: expected) }
+            defer { f.connection.onPracticeChange = nil }
+            @MainActor func awaitBoundary(_ stage: String, _ condition: () async -> Bool) async throws {
+                do { try await o8wEventually(condition) }
+                catch {
+                    let names = try FileManager.default.contentsOfDirectory(atPath: f.source.paths.outboxRoot.path)
+                    let ledger = names.filter { $0.hasSuffix(".practice.json") }.count
+                    let archives = names.filter { $0.hasSuffix(".pslpractice") }.count
+                    let staged = names.filter { $0.hasSuffix(".practice-staging") }.count
+                    let current = f.services.transfers[context.recordingID] ?? "no status"
+                    let stored = try? OwnerPracticeTransferInventory.snapshots(base: f.base)
+                    let confirmed = stored?.contains(where: { $0.receipt == f.receipt }) == true
+                    let diagnostic = "Watch transfer stopped at \(stage). Current status \(current), events \(probe.events), " +
+                                 "exact receipt \(confirmed), ledgers \(ledger), archives \(archives), " +
+                                 "staged \(staged), transport calls \(f.link.files.count)."
+                    Issue.record("\(diagnostic)")
+                    throw error
+                }
+            }
             model.retryTransfer(entry)
             // Offline queue persists the complete evidence before any network delivery.
-            try await o8wEventually { await f.status()?.state == .queued }
+            try await awaitBoundary("offline queue") { await f.status()?.state == .queued }
             #expect(f.link.files.isEmpty)
             f.link.available = true
             f.connection.resumePracticeTransfers()
-            try await o8wEventually { !f.link.files.isEmpty }
+            try await awaitBoundary("authorized file handoff") { !f.link.files.isEmpty }
             let sent = try #require(f.link.files.first)
             #expect(sent.metadata["kind"] == "PSLOwnerPractice1")
             #expect(sent.metadata["practiceID"] == f.receipt.practiceID.uuidString)
             #expect(try Data(contentsOf: sent.url) == Data(contentsOf: f.bundle))
             sent.complete(.success(()))
-            try await o8wEventually { await f.status()?.state == .sent }
+            try await awaitBoundary("sent ledger") { await f.status()?.state == .sent }
             f.connection.receiveUserInfo(["kind": "PSLOwnerPracticeReceipt1", "payload": try f.receipt.encoded()])
-            try await o8wEventually { await f.status()?.state == .verified }
+            try await awaitBoundary("verified receipt") { await f.status()?.state == .verified }
             for context in f.source.contexts {
                 #expect(try RecordingStore.inspect(root: f.source.paths.rawRoot, recordingID: context.recordingID).metadata == context.metadata)
                 #expect(try notes.loadTimeline(recordingID: context.recordingID) != nil)
@@ -100,17 +123,45 @@ import Testing
         }
     }
 
+    @Test func corruptJournalRejectsImportBeforeThePublicationWorkerIsInvoked() async throws {
+        try await o8wFixture { f in
+            let journal = f.base.appendingPathComponent("OwnerChannel-v2/journal.json")
+            let original = try Data(contentsOf: journal)
+            try Data("corrupt-synthetic-channel".utf8).write(to: journal)
+            #expect(throws: (any Error).self) {
+                let unexpected = try OwnerPracticeBundle.prepareImport(from: f.bundle, destinationBase: f.base)
+                unexpected.cancel()
+            }
+            try original.write(to: journal)
+            let receipt = try OwnerPracticeReceiptStore(base: f.base)
+                .receipt(practiceID: f.receipt.practiceID, revision: 1)
+            #expect(receipt == nil)
+        }
+    }
+
     @Test func liveWorkerRejectsCorruptAuthorityDespiteItsCachedAllowedView() async throws {
         try await o8wFixture { f in
             let cached = f.owner.authority
             #expect(cached?.isCollectionAllowed == true)
             let journal = f.base.appendingPathComponent("OwnerChannel-v2/journal.json")
             let original = try Data(contentsOf: journal)
+            // Lifetime admission also checks the journal. Prepare first so the
+            // corruption reaches the live worker, independently of that gate.
+            let prepared = try OwnerPracticeBundle.prepareImport(from: f.bundle, destinationBase: f.base)
+            defer { prepared.cancel() }
             try Data("corrupt-synthetic-channel".utf8).write(to: journal)
             #expect(f.owner.authority == cached)
-            await o8wReject { _ = try await f.publish(f.bundle) }
+            await #expect(throws: OwnerChannelError.integrity("journal changed or missing")) {
+                _ = try await f.owner.publishVerifiedPractice(scope: prepared.scope, preparedPublication: prepared)
+            }
+            prepared.cancel()
             try original.write(to: journal)
-            await o8wReject { _ = try await f.publish(f.bundle) }
+            let retry = try OwnerPracticeBundle.prepareImport(from: f.bundle, destinationBase: f.base)
+            defer { retry.cancel() }
+            do {
+                _ = try await f.owner.publishVerifiedPractice(scope: retry.scope, preparedPublication: retry)
+                Issue.record("Restored journal bytes revived a poisoned authority worker.")
+            } catch OwnerWatchBootstrap.Failure.poisoned { /* Fresh bootstrap required. */ }
             #expect(try OwnerPracticeReceiptStore(base: f.base).receipt(practiceID: f.receipt.practiceID, revision: 1) == nil)
         }
     }
@@ -143,6 +194,7 @@ import Testing
     let environment: WatchRuntimeEnvironment, base: URL, authority: OwnerPracticeIdentity
     let source: O8WatchHistoricalSource, bundle: URL, receipt: OwnerPracticeReceipt
     let link = O8WFileLink(), connection: RecordingConnectivity, services: WatchRecordingServices
+    let probe = O8WTransferProbe()
     var owner: OwnerCaptureCoordinator { services.coordinator! }
     init(samples: Bool) throws {
         environment = try WatchRuntimeEnvironment.resolve(arguments: ["--owner-watch-fixture=\(UUID().uuidString)"], environment: [:])
@@ -166,8 +218,10 @@ import Testing
         (bundle, receipt) = try source.write()
         connection = RecordingConnectivity(paths: source.paths,
             backgroundStateProvider: { .init(activated: true, hasContentPending: false) }, backgroundTimeout: 2,
-            practiceTransportAdapter: link.adapter)
-        services = WatchRecordingServices(environment: environment, injectedConnectivity: connection)
+            practiceTransportAdapter: link.adapter,
+            afterPracticeQueueInspection: { [probe] in probe.mark("inspected queue copy") })
+        services = WatchRecordingServices(environment: environment, injectedConnectivity: connection,
+            beforePracticeImport: { [probe] _ in probe.mark("exported") })
         try #require(services.coordinator != nil)
     }
     func publish(_ bundle: URL, through coordinator: OwnerCaptureCoordinator? = nil) async throws -> OwnerPracticeReceipt {
@@ -201,6 +255,17 @@ private nonisolated final class O8WWorkerBarrier: @unchecked Sendable {
     var timedOut: Bool { lock.withLock { expired } }
     func hold() { lock.withLock { arrived = true }; if gate.wait(timeout: .now() + 5) != .success { lock.withLock { expired = true } } }
     func release() { gate.signal() }
+}
+private nonisolated final class O8WTransferProbe: @unchecked Sendable {
+    private let lock = NSLock()
+    private var trace: [String] = []
+    var events: [String] { lock.withLock { trace } }
+    func record(_ snapshot: OwnerPracticeTransferSnapshot, expected: OwnerPracticeReceipt) {
+        mark(snapshot.state.rawValue + (snapshot.receipt == expected ? "/exact" : "/different"))
+    }
+    func mark(_ value: String) {
+        lock.withLock { if trace.count < 16 { trace.append(value) } }
+    }
 }
 private nonisolated final class O8WFileLink: @unchecked Sendable {
     struct File: Sendable {

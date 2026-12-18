@@ -1,3 +1,9 @@
+## 15 December 2026 · Court trial
+
+[Owner-approved delivery direction](261214_Development_Direction_v1.0.md) and [first court protocol](261215_Court_Test_Readiness_v1.0.md). The player prepares one practice on iPhone, uses the Watch for short sets, speaks observations and reviews them manually on iPhone. Contact labels describe the player’s own assessment.
+
+## Earlier records
+
 # Padel Master — product and first-build scope
 
 The app is an iPhone-first padel companion with an Apple Watch worn on the racket arm. The current development candidate collects evidence for an owner-led forehand/backhand feasibility study. Minimum platforms are iOS 27 and watchOS 27; the physical baseline is iPhone 15 Pro and Watch Ultra 2.

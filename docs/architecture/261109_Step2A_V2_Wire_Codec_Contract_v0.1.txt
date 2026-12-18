@@ -1,0 +1,115 @@
+Padel Master Step2A — bounded whole-practice v2 wire codec prerequisite
+9 November2026. Director/reviewer proposal, off-tree; production remains held.
+
+MEASURED REASON TO PROCEED
+Root's capacity-probe-1: 20 video reservations delete (command1222, ACK1771,
+Intent4763 bytes);21 reservations fail makeCommand.integrity without payload
+mutation. Twenty-set receipts fit through12 revisions (command23193, ACK31063),
+but13…20 fail capacity. Probe-2:160 owned exports yield Intent29635;192 fail
+before Intent, preserving payload/tombstones. These are exact-source root-run
+measurements, not physical evidence. v1 itself remains a retained valid format.
+
+THIS PACKAGE ONLY
+One production file: Packages/PadelCore/Sources/PadelCore/OwnerPracticeDeletion.swift.
+One new test file: Packages/PadelCore/Tests/PadelCoreTests/OwnerPracticeDeletionV2CodecTests.swift.
+Estimated production <=300 changed lines, tests <=600, docs <=100; hard total1200.
+Risk domains: versioned protocol compatibility; deletion identity/integrity.
+No local Intent redesign, cleanup execution, transport routing/activation, app
+owner wiring, native code, new media, raw codec, Health, UI or physical work.
+Existing v1 makeCommand/perform/acknowledge remain the runtime defaults. New v2
+objects cannot run through v1 perform, v1 Intent or v1 acknowledge. The app does
+not emit v2 until the later execution/transport/app packages are reviewed.
+
+WHY WHOLE-PRACTICE V2
+v2 explicitly authorizes the named owner's whole practice in the named paired
+installation scope. Its IDs are sender-known tombstone seeds, NOT an assertion
+that the peer has the same inventory. It carries no receipt bytes/references.
+Each device later proves its own exact local inventory; this removes redundant
+receipt fan-out and permits independently retained revisions and failed arms.
+v1 keeps its exact supplied inventory/receipt semantics unchanged.
+
+WIRE API/FORMAT TO RATIFY
+Keep existing OwnerPracticeDeletionCommand initializer meaning exactly v1.
+Add an explicit wholePractice(...) factory with the existing operation,
+authority, practiceID, recordingIDs and requester inputs; expose schemaVersion.
+New Body2 has schemaVersion2; existing ownerID/phoneInstallationEpoch/
+watchInstallationEpoch/practiceID/operationID/requester fields; recordingIDBytes
+as Data containing sorted unique16-byte RFC4122 UUID values. No receipt field.
+New checksum domain PSLOwnerPracticeDelete2; command cap32768 bytes unchanged.
+Empty seed IDs are legal. Owner/epoch/requester validation is not weakened.
+v1 revisions access remains exact; v2 cannot masquerade as v1 receipt evidence
+(throw unsupported/integrity if old receipt-only logic asks for v2 revisions).
+
+ID union cap768 is a proposed producer bound to independently ratify, not a
+new recording quota: <=512 lifetime Watch owner-context memberships plus <=256
+lifetime phone arm identities. Watch video mirrors phone-issued bindings; raw
+telemetry and all published/label-revised receipts derive original Watch
+contexts and therefore do not add another20 IDs. Empty deleted reservations
+retain membership and cannot free an ID for reassignment. The existing16KiB
+owner-state limit can reject earlier;768 is an upper bound, not guaranteed
+admission. Historical/imported unions outside this proven lineage must be
+explicitly blocked/preserved; do not silently truncate them. Independent review
+must verify this producer derivation before releasing the v2 codec production.
+
+Keep existing ACK initializer defaulting to no extra IDs. New optional
+additionalRecordingIDs is allowed only for v2. ACK Body2 contains schemaVersion2,
+exact canonical commandBytes, device and packed additionalRecordingIDBytes.
+Domain PSLOwnerPracticeDeleteAck2; ACK cap32768 bytes unchanged. Extra IDs must be
+unique, sorted and disjoint from sender IDs; union count<=768. This reports the
+receiver's additional locally proven IDs without duplicating the sender list.
+Expose additionalRecordingIDs and effectiveRecordingIDs for later reconciliation.
+Do not report peerComplete from ACK decode: semantic reconcile belongs to the
+later execution package. For v1, nonempty additional IDs must reject.
+
+VERSION/CANONICAL GUARANTEES
+Exact old v1 constructor output, domains, sorting,20-ID/20-receipt and32768-byte
+caps are unchanged; old command/ACK/Intent fixtures remain readable byte-for-byte.
+Dispatch by explicit schema only, then strict full canonical domain validation.
+Unknown versions, wrong domain, missing/extra fields, duplicate keys, bad hash,
+trailing bytes, invalid packed length/order/duplicates and mismatched ACK/command
+versions reject. No implicit upgrade/downgrade, no expanding v1 constants.
+
+TESTS FIRST — EXACT ACCEPTANCE CONTRACT
+1. Frozen v1 command+ACK golden bytes, v1 command/ACK decode round-trip,20/21-ID
+   boundary, existing nested ACK rejection and durable v1 deletion/resume tests.
+2. v2 empty seed,1 seed,21 real-style arm IDs and full768 seed IDs; canonical
+   round-trip and equality; retain exact command bytes inside ACK. Print actual
+   byte counts for every maximum-width case.769 seeds rejects before creation.
+3. ACK split matrix sender/additional:0/768,1/767,384/384,767/1,768/0, plus empty.
+   Each exact encoded command and ACK must be<=32768. Include maximal packed
+   octets/base64 slash patterns to catch encoder escaping overhead. Union769,
+   duplicate sender IDs, duplicate extras, overlapping extras, unsorted packed
+   input, malformed/truncated/trailing UUID bytes and illegal requester reject.
+4. Wrong owner/epoch requirements; equal phone/watch epochs; tampered operation,
+   practice and ACK version; unsupported versions/domains; noncanonical JSON.
+5. A v2 command cannot pass v1 perform or resume as a v1 Intent; a v2 ACK cannot
+   mark a v1 pending deletion peerComplete. No content, durable intent or replay
+   retirement may be created by these rejected calls. Capture v1 baseline bytes
+   before the implementation correction, not from the changed codec itself.
+Root promotes the reviewed additive tests and records expected RED against the
+frozen existing source. Author then changes only the one allowed production
+file. Root runs targeted Core tests and existing deletion/transport regressions;
+an independent review challenges the exact diff. No production widening merely
+to satisfy a test. Semantic reader and execution remain separately gated.
+
+LATER PACKAGES — DEFINED, NOT RELEASED HERE
+B. Read-only semantic archive ownership prerequisite: OwnerPracticeBundle.swift
+   (plus an existing raw semantic helper only if necessary), matching tests;
+   <=3 production files /2000 lines. Outer manifest/hash parse is insufficient.
+   Prove evidence/header/context/raw metadata identity/recording-ID equality and
+   expected owner/epochs/practice without importing data or granting authority.
+   Test rehashed foreign/relabelled outer manifests and archive-only crash copies.
+C. Core execution+Intent2+local exact-ID ingress: OwnerPracticeDeletion.swift and
+   RecordingConnectivity.swift, <=2 production files /2500 total lines. Same
+   connection and canonical base, actual leases, local proven ID union, durable
+   effective IDs, sequential per-ID transactions and checked retry/resume.
+   Use existing strict Target JSON; measure maximum canonical target width before
+   choosing the new Intent cap. Do not implement a packed target codec by default.
+   ACK extras reconcile durably before peerComplete; ambiguous raw stays blocked.
+D. Bounded app drain/owner-transfer integration, then export/admission separately.
+   Preserve reusable Phone coordinator and temporarily release/reopen Watch Store.
+   Remove owner-context fallback into unscoped raw transfer. Unresolved whole-
+   practice deletion fences unscoped incoming raw until IDs reconcile; known
+   unrelated scoped work remains separate. New exports must enforce a reviewed
+   staging/admission budget before exceeding current scan bounds. 4096 scan and
+  9216 aggregate target counts are not current producer limits; no such claim.

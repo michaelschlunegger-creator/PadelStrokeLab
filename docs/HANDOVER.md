@@ -1,4 +1,79 @@
-# Current handover context — relevant setup guidance only
+## 18 December · Recovery after rejection
+
+The [latest correction](testing/261218_Court_Mode_Switch_v1.0.md) permits a fresh motion-only start after a
+failed video setup. Check the [live record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md) for hosted results,
+independent review and device status. Complete the indoor checks before court use.
+
+## 18 December · Interface verification
+
+Review the [local interface results](testing/261218_Court_Watch_UI_v1.0.md) and [hosted verdict and installation record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+before the first indoor practice. Earlier failures remain recorded.
+
+## 18 December · Watch deadlines
+
+[Current software and local checks](testing/261218_Court_Watch_Start_v1.0.md) · [Submitted commit, CI and review](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+
+Check the live log before installation. Confirm the exact signed products
+on both devices before the indoor rehearsal. Build 7 was last observed
+on both before this correction.
+
+## 17 December · Watch Start correction
+
+The [current candidate](testing/261217_Court_Watch_Deadline_v1.0.md) passed local playback,
+both interface suites and all Watch app tests. Check the
+[commit-specific record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+for CI, independent review and device access before installing.
+Both products must show Padel Master 1.0 (8). The indoor test remains
+mandatory before collecting forehands or backhands on court.
+
+## Earlier handover notes
+
+## 17 December · Additional recording safeguards
+
+The latest [test report](testing/261217_Court_Deadline_and_Receipts_v1.0.md)
+covers the iPhone Start deadline and atomic segment receipt publication.
+Targeted checks reproduced both failures before correction. Local playback
+remains blocked while the Mac reports a closed lid and a stationary audio
+clock. Confirm the local suite, exact-source CI and independent review before
+installing this build. Follow the [project log](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+for results recorded after publication.
+
+## 17 December 2026 · Build 8 on hold
+
+See the [correction log](testing/261217_Court_Recovery_v1.0.md), [project
+records](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/README.md) and [Gate Card](../GATE_CARD.md).
+The earlier `e6efc50` passed the hosted jobs but failed independent review.
+The revised code includes new checks for expired readiness, recovered
+video and incomplete practices. The full local phone run still has a
+playback failure. Check the audio clock on an open and unlocked Mac.
+There is no authorization to skip the test or approve installation on
+the strength of an earlier revision. No Build 8 device result exists.
+
+## 16 December 2026 · Court trial on hold
+
+The [candidate](testing/261216_Watch_27_2_Inputs_v1.0.sha256) is Padel Master
+1.0 (8), verification revision 10. The code checkpoint is `dc06e3e` on
+`feature/watch-video-motion`, stacked on `feature/guided-padel-setup` at `2e6e4df`.
+The earlier staged work is preserved at `deaf3fe`.
+See [draft PR 5](https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/5)
+and the [project correspondence](261216_Project_Correspondence_v1.0.md).
+
+The [Gate Card](../GATE_CARD.md) and [test record](testing/261215_Court_Review_v1.0.md)
+separate simulator and hardware results. The local suite passed after Mac audio resumed.
+Playback passed twice. One deletion timing failure under high load passed
+on a subsequent run with unchanged code and deadlines. Preserve it for review.
+A device-only file protection check remains for the indoor rehearsal.
+
+The owner approved publication. [First CI attempts and revised coverage](testing/261216_Core_CI_Coverage_v1.0.md)
+record the runner acquisition failure and the single-worker timeout.
+Two hosted Watch workers later lost the selected runtime. See the [workflow change](testing/261216_Watch_CI_Runtime_v1.0.md). Early boot then reached the two-hour job limit. See the [Watch-only 27.2 plan](testing/261216_Watch_27_2_CI_v1.0.md). App inputs still match the signed products. Verify clean CI
+and an independent review of the committed candidate. Check both signed
+apps and install separately. The [indoor and court protocol](261215_Court_Test_Readiness_v1.0.md)
+requires recoverable recordings before collecting strokes.
+
+## Earlier records
+
+# Previous handover context — relevant setup guidance only
 
 23 October 2026. On `feature/guided-padel-setup`, amendment baseline
 `e38f84fa8aa8e65426b1e52317c2a40ea13c4c20`. The owner requests a logical, brief
@@ -49,7 +124,7 @@ run. Earlier checkpoints below are historical.
 
 ---
 
-# Current checkpoint — corrected build7 candidate
+# Previous checkpoint — corrected build7 candidate
 
 23 October2026. Branch `feature/guided-padel-setup`, amendment base `e43eb7fb25dc2bcdafca7ab5ca060d3926a96d64`. CI39880508648 failed two Watch terminal-state tests and one phone independent-reader test; all27 phone UI executions passed. The proven clock-boundary production defect and separately verified fixture race are corrected and source-reviewed. [Deadline correction](testing/261023_Practice_Deadline_Correction_v1.0.md); [phone fixture](testing/261023_Phone_Review_Fixture_Isolation_v1.0.md).
 

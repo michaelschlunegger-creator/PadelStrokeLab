@@ -1,3 +1,53 @@
+## 18 December · Switching to motion only
+
+Bind the video session when Watch preparation is consumed. The next
+ordinary set keeps its own identity. [Reproduction and verification](testing/261218_Court_Mode_Switch_v1.0.md).
+
+## 18 December · Watch simulator navigation
+
+Use a native swipe when a measured drag leaves a setup control in place.
+[Verification](testing/261218_Court_Watch_UI_v1.0.md) covers cancellation and the iPhone launch failure.
+Application code is unchanged.
+
+## 18 December · Watch request timing
+
+Bound Start from the player's tap through authorization and phone proof.
+Reject a motion callback that arrives at or after the local start deadline.
+See [regressions and unchanged behavior](testing/261218_Court_Watch_Start_v1.0.md).
+
+## 17 December · Prevent a delayed Watch Start
+
+Check both time limits after saving the Watch request. Confirm automatic
+shutdown before testing a replacement and observe the native partial-copy
+switch after a single tap. The [test report](testing/261217_Court_Watch_Deadline_v1.0.md) retains both failed
+runs and the local playback result.
+
+## 17 December · Keep preparation and media publication safe
+
+The iPhone rechecks its original setup and acquisition deadlines after saving
+a Start request. A segment receipt now becomes visible only after a complete
+write and sync. See the [tests and outstanding checks](testing/261217_Court_Deadline_and_Receipts_v1.0.md).
+
+## 17 December 2026 · Build 8 development checkpoint
+
+Only current peer messages can renew setup. Opening a verified set can
+recover sealed video after an interruption. Sessions provides an explicit
+owner deletion route for incomplete practices without a Watch transfer.
+See the [verification record](testing/261217_Court_Recovery_v1.0.md).
+
+## 16 December 2026 · Verification
+
+The first GitHub worker was unavailable and the next reached the existing
+15-minute Core step limit. Split the same suite into four mandatory groups.
+Check discovery and execution by full name. Prevent a crash-test subprocess
+from overwriting the parent report. [Results and contract](testing/261216_Core_CI_Coverage_v1.0.md).
+
+## 15 December 2026 · Court trial
+
+Added iPhone playback of the original audio and video with timestamped wrist acceleration and rotation, gap-aware alignment, owner corrections and editable mixed stroke labels. Fixed export of fractional Watch times. Reduced duplicate clock data in retained evidence. [Verification and limitations](testing/261215_Court_Review_v1.0.md).
+
+## Earlier records
+
 # 23 October 2026 — show setup instructions only when relevant
 
 When the reported Watch wrist matches the racket hand, show the short confirmation

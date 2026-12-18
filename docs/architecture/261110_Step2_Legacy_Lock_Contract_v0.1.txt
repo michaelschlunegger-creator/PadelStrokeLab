@@ -1,0 +1,90 @@
+PadelStrokeLab Step 2: legacy v1 transaction/notes lock ordering
+Contract and tests-first draft; 2026-11-10; OFF-TREE ONLY
+
+Scope and source
+- Repository: PadelStrokeLab
+- Parent-reported branch: feature/watch-video-motion; author performs no Git operations.
+- Frozen OwnerPracticeDeletion.swift SHA-256:
+  4cda24f46788d9c46bc6ce47ab43d5b42893e4a8428bddf06d75236361ecddf4
+- Authoring assignment: Astra ExtraHigh. No production change, build, test, app launch,
+  or live test promotion performed for this draft. Independent contract review and
+  parent baseline RED evidence are required before production implementation.
+
+Root cause
+- OwnerPracticeDeletion.perform v1, lines 313-323, takes capture leases, the global
+  exclusive notes flock (nonblocking), receipt publication (nonblocking), then waits
+  for each RecordingLocalTransaction using the existing blocking default.
+- RecordingArchive.importBundle takes that transaction at line 260, verifies its
+  staged archive, invokes beforeAnnotations at line 318, then saves timeline/labels
+  at lines 337-339. SessionAnnotationsStore.saveTimeline/seedLabels take a blocking
+  exclusive notes flock at lines 179/208. This creates a real two-owner cycle:
+  deletion owns notes and waits for transaction; import owns transaction and waits
+  for notes. An ordinary retry cannot recover while both owners remain alive.
+
+Proposed minimal production contract (NOT IMPLEMENTED)
+- Within v1 perform only, move the existing transaction acquisition and lifetime
+  block immediately after capture lease acquisition, before notes/publication.
+- Order: video ownership -> capture leases -> canonically sorted blocking recording
+  transactions -> nonblocking notes -> nonblocking receipt publication -> ledger.
+- Preserve onLeaseContention, blocking wait, one acquisition per recording, all
+  existing lifetime spans, and all post-acquisition inventory/persistence/removal.
+- Do not add a hook or lock abstraction. Do not alter RecordingLocalTransaction's
+  default, v2 execution, schemas, command/ACK wire, limits, codec, native coordination,
+  or recovery operations. Expected production scope: OwnerPracticeDeletion.swift only.
+- Successful deletion still waits for a current importer, then inventories and
+  removes the completed data, creates exact tombstones, and persists local completion.
+- A notes/publication conflict after transactions were acquired must fail before
+  intent, preserve every private payload/retirement marker, release transactions,
+  and permit an explicit retry after the conflicting owner releases its lease.
+- Existing command validation already enforces unique UUID-string-sorted IDs <=20
+  (OwnerPracticeDeletion.swift 66-71), avoiding a multi-transaction ordering cycle.
+
+Compatibility audit
+- Existing realRecordingTransactionIsAcquiredOnceAndCleanupWaitsForItsOwner in
+  OwnerPracticeDeletionTests.swift 134-153 explicitly requires v1 blocking/recovery.
+  Switching to nonblocking transactions would violate that established contract.
+- RecordingCaptureLease uses nonblocking flock (RecordingPaths.swift 18), as do
+  video ownership (VideoMotionStore.swift 65), publication (OwnerPracticeReceipt.swift
+  322), and the v1 ledger. Moving transaction waits before later nonblocking locks
+  creates no new wait edge back through notes/publication on the audited paths.
+- RecordingLocalCopies delete/receipt/inbox helpers and connectivity workers use
+  transaction-first ownership. Their capture acquisition, where present, is NB.
+- OwnerPracticeBundle.write currently takes shared notes NB at line 126 and blocking
+  sorted transactions at lines 129-132. A v1 deletion owning transactions fails its
+  NB notes attempt and releases them, so this change does not create an export cycle.
+- Separate existing follow-up: import holds transaction and blocks on notes while
+  OwnerPracticeBundle.write holds shared notes and blocks on transaction. This is
+  the same independent import/export inversion, without deletion. Record it in the
+  forthcoming export integration package; do not broaden this focused correction.
+
+Additive tests: OwnerPracticeDeletionV1LockOrderTests.swift
+- Two declarations / three cases, built on existing real G1 and archive fixtures.
+- waitingDeletionLeavesNotesAvailableForTheRealImporter pauses a real repeated
+  archive import at beforeAnnotations while its real per-ID transaction is held.
+  v1 deletion's real contention observer probes a separate notes descriptor using
+  LOCK_EX|LOCK_NB. No sleep or fabricated permission flag initiates the overlap.
+- The main test proves raw/notes bytes and absent intent while the importer remains
+  paused. The observer's kernel result controls safe test cleanup: an inverted
+  baseline makes the importer throw BEFORE entering notes acquisition; thus the
+  baseline fails availability/import-success assertions without hanging the suite.
+- Correct order permits the real importer to save notes/receipt and release its
+  transaction, then permits waiting deletion. Assert exact command/local-only
+  completion, raw/notes removal, and exact deletedOnPhone tombstones.
+- busyNotesOrPublicationReleasesTransactionsWithoutDeletion holds a real external
+  notes or publication lock. Assert exact unavailable error, no intent, unchanged
+  complete private payload (coordination lock bytes excluded), then independently
+  acquire each transaction nonblocking and requireAvailable. Release the external
+  owner, retry the same command, and assert the same exact completed deletion.
+- Thread results are NSLock-protected; fixture/channel setup finishes before work.
+  Semaphore/group waits are bounded to ten seconds with cleanup releases/joins.
+  No new production seams or general test/concurrency framework.
+
+Review/run gates owned by parent
+1. Review this contract and tests; correct draft if required. Keep frozen live sources.
+2. Parent promotes only the accepted test and captures unchanged-source RED: the
+   import overlap must fail and terminate; conflict/retry cases should already pass.
+3. Approve narrowly scoped production movement after RED and contract review.
+4. Parent runs focused GREEN plus existing v1 blocking/recovery suite, then broader
+   appropriate regressions and records exact source hashes/evidence in GitHub docs.
+5. Independent code review before any user-approved merge. No merge/readiness claim
+   follows from this uncompiled draft. Target <=2 production files / <=600 total lines.

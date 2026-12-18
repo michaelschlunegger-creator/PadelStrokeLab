@@ -1,4 +1,1041 @@
-# Current checkpoint — relevant setup instructions only
+# Padel Master · Build 8 · Returning to motion-only recording
+
+**18 December 2026 · [Current build and regression](docs/testing/261218_Court_Mode_Switch_v1.0.md) · [192 inputs](docs/testing/261218_Court_Mode_Switch_Inputs_v1.0.sha256) · [Live status and decision](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)**
+
+A rejected video request no longer leaves a session identity on the
+ready Watch recorder. A fresh ordinary set started in the same practice.
+All Watch tests and four Release builds passed locally.
+
+**Next action** — use the live log above to verify hosted checks, source
+review and paired installation before beginning the [indoor checks](docs/261215_Court_Test_Readiness_v1.0.md).
+Court collection depends on the physical results. No merge or distribution.
+
+## Earlier results
+
+# Padel Master · Build 8 · Interface verification
+
+**18 December 2026 · [Watch navigation and iPhone startup](docs/testing/261218_Court_Watch_UI_v1.0.md) · [192 inputs](docs/testing/261218_Court_Watch_UI_Inputs_v1.0.sha256) · [Live decision and results](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)**
+
+A Watch test could not reveal the fit control. The iPhone simulator
+failed to expose the Home window. Both checks passed locally after
+a Watch test navigation change. Application code is unchanged.
+
+**Next action** — confirm hosted checks and independent review on this
+revision before paired indoor installation. The [live record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+tracks the decision. Hold court collection until the indoor checks pass.
+
+## Earlier results
+
+# Padel Master · Build 8 · Watch recording admission
+
+**18 December 2026 · [Start deadlines](docs/testing/261218_Court_Watch_Start_v1.0.md) · [192 inputs](docs/testing/261218_Court_Watch_Start_Inputs_v1.0.sha256) · [Post-push results](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)**
+
+The Watch now charges authorization and the phone proof write to the
+original request. A separate check prevents a late sensor start after
+motion authorization. The full Watch suite and signed builds passed locally.
+
+**Next action** — check the hosted run and independent review of this
+revision in the live record above before installing on the paired devices.
+Keep court testing on hold until the [indoor rehearsal](docs/261215_Court_Test_Readiness_v1.0.md)
+passes. No merge or public release.
+
+## Earlier checkpoints
+
+# Padel Master · Build 8 · Local playback verified
+
+**17 December 2026 · [Watch Start and local verification](docs/testing/261217_Court_Watch_Deadline_v1.0.md) · [192 inputs](docs/testing/261217_Court_Watch_Deadline_Inputs_v1.0.sha256) · [Live verification record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)**
+
+Both devices now recheck the 12-second acquisition deadline and the
+original 15-second readiness window after saving Start. Expired requests
+must retire without triggering recording. Failed test runs are retained.
+Native iPhone playback, the Watch startup regression and the Files
+cancellation path passed locally. Both signed development apps verified.
+
+**Next action** — verify all hosted checks and the independent source
+review for the submitted commit. The live record above tracks those
+results and device availability. Install only after software clearance.
+Run the [indoor rehearsal](docs/261215_Court_Test_Readiness_v1.0.md)
+before any court collection. No merge or distribution.
+
+## Historical checkpoints
+
+# Padel Master · Build 8 · Hold installation
+
+**17 December 2026 · [Latest corrections and verification](docs/testing/261217_Court_Deadline_and_Receipts_v1.0.md) · [192 inputs](docs/testing/261217_Court_Deadline_Inputs_v1.0.sha256) · [Live verification record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)**
+
+The prior revision `5f6a2bc` passed [all hosted jobs](https://github.com/michaelschlunegger-creator/PadelStrokeLab/actions/runs/49939785986).
+The independent review then identified an iPhone Start that could cross
+a deadline while waiting for storage and an interrupted receipt write
+that could prevent recovery of earlier media. The corrective tests now
+pass. The local iPhone audio failure is still open.
+
+**Next action.** With the Mac open and unlocked, check audio clock progress
+and verify the iPhone app suite with the same playback assertion. Confirm
+hosted checks and review on the same source before installing either app.
+The [indoor protocol](docs/261215_Court_Test_Readiness_v1.0.md) still
+precedes all court collection. No installation, merge or distribution.
+
+## Earlier check · 17 December
+
+# Padel Master · Build 8 · Hold installation
+
+**17 December 2026 · [Recovery evidence](docs/testing/261217_Court_Recovery_v1.0.md) · [192 inputs](docs/testing/261217_Court_Recovery_Inputs_v1.0.sha256) · [Project archive](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/README.md)**
+
+All seven GitHub checks passed at `e6efc50`. Independent review blocked
+installation because of stale preparation, inaccessible interrupted media
+and missing deletion access for phone-only practices. The three corrections
+have targeted regression coverage. The earlier CI result applies only to
+the earlier commit.
+
+The corrected code passed 667 Core tests, 159 Watch app tests and both
+UI suites. On iPhone, 179 app tests passed, one requires a physical device
+and native playback timed out. The Mac audio clock also failed to advance
+with its lid closed. The latest hardware checks could not reach either device.
+
+**Next action.** Recheck the Mac audio clock with the console active. Require
+a passing iPhone app suite with the original playback checks before clearing
+local verification. Check the exact committed candidate in CI and a fresh
+independent review. Only then install and run the [indoor trial](docs/261215_Court_Test_Readiness_v1.0.md).
+
+## Earlier evidence · 16 December
+
+# Padel Master · Version 1.0 (8) · Court test on hold
+
+[Plan](docs/261214_Development_Direction_v1.0.md) ·
+[Court checklist](docs/261215_Court_Test_Readiness_v1.0.md) ·
+[Results and failures](docs/testing/261215_Court_Review_v1.0.md) ·
+[Current CI inventory](docs/testing/261216_Watch_27_2_Inputs_v1.0.sha256) · [Core checks](docs/testing/261216_Core_CI_Coverage_v1.0.md) · [Watch runtime](docs/testing/261216_Watch_27_2_CI_v1.0.md)
+
+[Correspondence and decisions](docs/261216_Project_Correspondence_v1.0.md) ·
+[Draft PR #5](https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/5)
+
+The owner approved publication of Build 8 on `feature/watch-video-motion`,
+stacked on `feature/guided-padel-setup` at `2e6e4df`. The code checkpoint
+is `dc06e3e` after the preserved media writer checkpoint `deaf3fe`.
+Verify the submitted PR head in CI and independent review. The older
+installation does not establish a new installation.
+
+| Milestone | Status and remaining proof |
+| --- | --- |
+| Save and transfer | A two-set simulator run verified separate video and audio, Watch samples, restored labels and exported original bytes. Restrict access to authorized owner data. Unknown files block cleanup. Preserve all 512 history slots. |
+| Capture and review | Phone-led setup, Watch controls, media replay with wrist charts and manual attempt revisions are implemented locally. Match only a decoded picture with measured motion coverage. Preserve uncertainty, gaps and the original recordings. |
+| Verification | The 191 original inputs and the 192-input CI revision are reconciled. App code is unchanged. Core passed 667 tests, Watch passed 158 app and 8 UI cases, and iPhone passed 30 UI cases. iPhone app tests passed 168 cases and skipped the hardware-only file protection check. Playback passed twice. The deletion timing failure and follow-up pass are recorded for review. Both products are signed. |
+| Physical devices | No installation or physical result for this candidate. Check identities, permissions, real timing, interruption, offline recovery, native Files save and deletion on both devices. Run the indoor protocol before 10 forehands and 10 backhands. |
+
+High risks are inaccurate timing and false confirmation, interruption and
+sensitive data retention. No new upload, automated contact scoring or
+TestFlight release. Keep hardware off while software verification is open.
+
+**Next action.** Verify the new 27.2 Watch simulator pair through Release, Debug and the complete Watch suite. The phone worker stays on 27.0. Require all jobs and independent review before bench installation.
+
+# Previous checkpoint — 15 December 2026
+
+**Padel Master · Simulator development only · Hold physical testing**
+
+[Court checklist](docs/261215_Court_Test_Readiness_v1.0.md) ·
+[Development direction](docs/261214_Development_Direction_v1.0.md) ·
+[Evidence, failures and selections](docs/testing/261215_Interrupted_Import_and_Files_v1.0.md) ·
+[175 checked inputs](docs/testing/261215_Stop_and_Rearm_v1.0.sha256) ·
+[Owner decisions](docs/PRODUCT_AUTHORITY.md)
+
+Local work is on `feature/watch-video-motion`. HEAD, upstream and remote
+agree at `6861c30`. The [published direction](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/6861c309e12df803d1cca9550bd765d3ce175ddd/docs/261214_Development_Direction_v1.0.md)
+is in [draft PR #5](https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/5)
+against `feature/guided-padel-setup` at `2e6e4df`. No checks are listed.
+The new implementation is local. The original index remains intact.
+No merge, publication of the new code, physical install or release.
+
+| Step | Local evidence | Open work |
+| --- | --- | --- |
+| 1. Stabilize | Both Debug test builds compiled. A private copy of the final inputs is retained. | Historical full run was interrupted. Resolve warnings and check Release builds. |
+| 2. Protect recordings | 165 focused Core cases including 72 interrupted-import cases. Native Files Cancel and second preview passed on iOS 27 simulator. | Anonymous fragments can block deletion. Verify missing provider callbacks, saved copies and hardware protection. |
+| 3. Connect camera | Camera-denied startup now avoids the native pipeline. Two iPhone Stop tests and eight Watch cases passed separately. | One prior partial result remains unexplained. The two-set test prepares a second set. It does not prove a second full recording. |
+| 4–7. Review through court | Scope retained in the approved direction. | Finish replay and labels, integrated tests, source publication, clean CI, fresh independent review and device bench checks before court use. |
+
+**Risk and scope.** Local owner only. Keep all unknown files, published
+receipt validation, existing storage limits, and motion-only mode. No
+automatic upload. Two Core files and one test file cover recovery. The
+presenter, debug fixture and a UI test cover Files. One capture file and two
+test files cover startup and Stop diagnostics. The source and failure history
+are linked above. The latest local review is scoped and independent. A final
+review of a committed candidate remains mandatory.
+
+**Next action.** Exercise two complete synthetic sets under controlled load
+using playable video and audio. Collect the per-stage diagnostics on every
+partial result. Demonstrate the second recording, transfer and verified read-back
+before activating the physical collection path.
+
+# Historical checkpoint — 14 December 2026
+
+The [development direction](docs/261214_Development_Direction_v1.0.md) is published at
+`6861c30` on `feature/watch-video-motion`. [Draft PR #5](https://github.com/michaelschlunegger-creator/PadelStrokeLab/pull/5)
+targets `feature/guided-padel-setup`. The last remote check showed no CI results.
+The original 154 local files and staged patch were independently backed up and
+verified on the Mac before the plan-only commit. November temporary drafts were
+unavailable. Work from the retained repository files, not missing drafts.
+
+| Scope | Evidence and decision |
+| --- | --- |
+| Core compilation and storage limits | Restored locally. The five-file change passes 69 cases across four suites. [Source snapshot](docs/testing/261214_Storage_Admission_v1.0.sha256). Independent scoped review cleared the final diff. |
+| Data safety | Local safeguards and paired deletion tests implemented. Interrupted cleanup, late transfers, reader contention, video reservations and typed peer acknowledgment covered by targeted tests. |
+| Delivery | Step 2 remains open. No physical installation, current Release build, CI result or formal review of a committed code candidate. |
+
+**Latest candidate.** [162 inputs](docs/testing/261214_Paired_Handoff_v1.0.sha256)
+verified against the local files and private source copy. The separate phone
+selection passed 31 tests and the Watch selection passed 19. Four Core
+capacity cases timed out during a broad run. The isolated suite passed
+all 21 cases without changing deadlines. A further separate run passed all
+93 Core tests and 181 cases across the same eleven suites in 108.281 s.
+All 162 inputs still match. Keep the earlier failures, Xcode
+warnings and Watch runner diagnostic in the [evidence log](docs/testing/261109_Step2_Data_Lifecycle_Evidence_v1.0.md).
+These results cover synthetic data and app test hosts only. The published
+branch still contains just the plan change from this work.
+
+**Next action.** Enforce lifetime admission against the existing 512-practice
+deletion-history ceiling. Before retaining a new practice, count obligations
+across legacy and current ledgers, unresolved practices, and interrupted
+publications. Reserve replacement headroom. Prove boundary, restart,
+concurrent writer, and rejection behavior without eviction or limit increases.
+Then complete the native combined export lifecycle, independent read-back and
+interruption tests. The camera and player integration, Release checks, clean CI,
+committed review, paired-device bench test and court trial follow. Do not install.
+
+# Historical checkpoint — Step 2 storage and app integration, 10 November 2026
+
+Branch `feature/watch-video-motion`; HEAD/upstream/live remote
+`d240f02cf73b15031c8512252329ba1e21216c96`, ahead/behind 0/0.
+Draft PR #5 remains open into `feature/guided-padel-setup`, with no checks.
+All candidate changes remain local. No new installation. **NOT COURT-READY.**
+Xcode 27.0 (27A266a) and both 27 SDKs reverified; use explicit DEVELOPER_DIR.
+
+Verified scoped evidence (not a final integrated pass):
+- Earlier C2/legacy Core snapshot: 564 declarations/1060 executions/56 suites,
+  zero issues, 766.904 seconds; 92 inputs matched.
+- E-Core export: 10 new declarations/20 executions and 85 affected declarations/
+  199 executions passed; 95 inputs matched. Both native Release products built
+  on the subsequent 151-input snapshot. These precede current admission tests.
+- Store admission: one production file, +128/-2 lines, independently source-cleared
+  at `896753493ea360c86b9f56939fefe6f074aa106a36e2c4825742daff73aea36f`.
+  All 10 new declarations/27 cases passed. Existing regression run had one
+  historical-fixture failure; independently reviewed donor-artifact fixture
+  correction then passed 9 declarations/17 executions. Other 11 affected suites
+  passed with unchanged identities. All failed evidence remains retained.
+- Isolated blocked app candidate: phone 6 declarations/8 executions and Watch
+  7 declarations/24 executions passed selected wiring checks. Separate R2
+  diagnostic reproduced orphan-evidence and late-reservation defects:
+  2 declarations/4 cases, 9 assertion issues. No live app promotion.
+- Namespace B: live primitive tests reproduced 43 issues over 34 cases.
+  Connectivity test baseline fails solely on missing observer API. Consequently
+  current full Core tests cannot compile; no current full-Core pass is claimed.
+
+Owner decision: enforce existing limits for the first test build, including
+512-practice retained deletion history; preserve history, no retention redesign.
+
+The minimal raw-queue terminal completion prerequisite is now implemented
+(+6/-2 lines) and independently source-cleared. GREEN: 17 declarations/20
+executions/4 suites, 0.793 seconds, exit 0; 102 isolated inputs matched. The sole
+excluded test is B's unresolved afterPracticeQueueInspection API test; current
+full-Core compilation is still blocked. Fixture/compiler and root promotion
+mistakes are retained as failed evidence, not relabelled passes.
+
+Active source package: namespace B, five production files, off-tree Astra Extra
+High implementation against the reviewed contract and recorded REDs. Preserve
+callback source f6619edf. Actual directory names/headroom, nonblocking checked
+namespace ownership, safe borrowing, no callbacks/await under locks. Hard 2,500
+changed lines. No lifetime redesign/eviction or broader app source release.
+
+Parallel off-tree preparation only: smallest Store retained-evidence/deletion
+proof contract/tests; native export-consumer contract/tests independent review.
+Phone legacy-delete v0.5 diagnostic build passed; runtime reproduced the actual
+unsafe-deletion paths (6 declarations/16 cases/53 issues). All156 isolated
+inputs matched; positive legacy control passed. Live phone code is unchanged.
+
+Remaining Step 2: namespace bounds, retained-evidence and exact-ID creation
+protection, app/phone legacy deletion integration, lifetime admission and native
+export-consumer ownership. Camera/replay UI, CI/review and physical work follow.
+
+**One next action:** verify and independently challenge the frozen namespace B
+implementation; preserve all existing passing evidence whose inputs are unchanged.
+Evidence: `docs/testing/261109_Step2_Data_Lifecycle_Evidence_v1.0.md`.
+
+# Earlier checkpoint — Step 2 C2 implementation, 10 November 2026
+
+Repo `PadelStrokeLab`; branch
+`feature/watch-video-motion`; published HEAD/upstream/live remote
+`d240f02cf73b15031c8512252329ba1e21216c96` (0 ahead/behind at reconciliation).
+Draft PR #5 open against `feature/guided-padel-setup`, no current checks.
+All pre-existing local changes retained. Xcode 27.0 (27A266a), both OS 27 SDKs verified.
+No commit, push, merge or physical installation. **NOT COURT-READY.**
+
+Verified local milestones (exact historical input identities in evidence):
+- Step 1 phone stop/rearm: 18 declarations/27 executions, source-reviewed.
+- Step 2A codec and 2B ownership inspection: scoped tests/source review passed.
+- C1-R original-base/receipt-ACK correction:114 declarations/258 executions
+  across 17 suites, 161.149s, exit 0; 88 inputs matched, independent source cleared.
+- Native drain: phone 21 declarations/30 executions, 252.892s; Watch 38/63, 95.863s;
+  both exit 0, 134 combined inputs matched. Failed unisolated Watch launch is
+  retained; corrected UUID-isolated host changed no source/assertions.
+- Legacy v1 lock reorder:10 source lines; independent source review cleared
+  `784b00e220834619c4ee6fd013f887fc27b5842dbd1ba4627375f3b82587ac9c`.
+  Lock suite and six other suites passed in scoped snapshot. Capacity suite
+  initially failed wrong expected error enum; exact two-assertion correction
+  passed targeted 3 declarations/6 executions, 6.581s, exit 0. Historical failures
+  remain documented; no full-package pass is claimed.
+
+Current C2: independently reviewed two-leg transport/ACK contract
+`docs/architecture/261110_Step2C2_Transport_ACK_Contract_v0.1.txt`.
+Three frozen test files, 832 lines / 18 declarations/55 planned executions.
+RED1/RED2 fixture compilation failures preserved. Corrected RED3 exited 1
+solely for missing acknowledgeWholePractice; all 92 inputs matched.
+Director releases Astra Extra High in only OwnerPracticeDeletion.swift and
+RecordingConnectivity.swift, based on legacy source 784b00e2. Hard 2,500 total
+changed lines/two risk domains; preserve v1 and C1-R guarantees. Strict local
+Intent3 may retain exact ACK union; wire remains v2. No native/app/UI activation.
+
+Export/reader ownership contract preparation is off-tree only. Remaining:
+C2 runtime/source challenge, app wiring and owner-only raw fallback removal,
+producer admission bounds, combined export+cleanup, reader/player contract.
+The separate actual import/export notes/transaction inversion belongs to the
+export correction. Camera/replay UI, CI, committed review and physical evidence
+are later completion-plan steps. No historical pass transfers to changed code.
+
+**One next action:** finish frozen C2 implementation, run meaningful new and
+regression suites, then independent source challenge before app integration.
+
+See `docs/testing/261109_Step2_Data_Lifecycle_Evidence_v1.0.md` and
+`docs/testing/261110_Step2_Native_Drain_Evidence_v1.0.md`.
+
+---
+
+# Earlier checkpoint — Step 2, 10 November 2026
+
+Branch `feature/watch-video-motion`, published HEAD/upstream/live remote
+`d240f02cf73b15031c8512252329ba1e21216c96`, draft PR #5 against
+`feature/guided-padel-setup`. Candidate changes remain local and uncommitted.
+No new video build is installed. **NOT COURT-READY.**
+
+The [reviewed completion plan](docs/261025_Video_Motion_Completion_Plan_v1.0.md)
+remains authoritative. Its Step 1 is locally complete: the full iOS 27 phone
+coordinator suite passed **18 declarations / 27 executions, zero failures or
+skips**, 248.695 seconds, exit 0. All 78 frozen inputs matched after execution.
+Independent bounded source review cleared the corrected final diff; this is
+not committed-HEAD G6 review, CI, merge or physical clearance.
+
+The old two-second checks conflated immediate native cutoff with durable media
+finalization/publication. A live-held-reply diagnostic proved local completion
+independent of the old reply. Stronger state-based tests now prove immediate
+cutoff, verified save, rejection of rearm while a real finalizer is held, safe
+replacement and stale-reply isolation. Test reads use the active writer's
+existing store rather than conflicting with its exclusive lease. Production
+lifecycle and default five-second peer timeout are unchanged; an internal
+explicit timeout parameter supports the tests. All failed runs and the
+superseded review conclusion remain documented in the
+[Step 1 evidence](docs/testing/261109_Phone_Stop_Rearm_Step1_v1.0.md).
+
+| Completion-plan step | Current status |
+|---|---|
+| 1 — Phone stop/rearm | Local regression and independent source challenge complete |
+| 2 — Data lifecycle | Step 2A codec and 2B archive ownership locally verified/source-reviewed; execution/resource/export integration remain open |
+| 3–4 — Camera flow and replay | Camera navigation and synchronized review/labels remain incomplete |
+| 5–7 — Integrated verification and delivery | Integrated UI/device checks, current CI, committed review and installation remain open |
+
+**One next action:** reproduce and fix the C1-R original-base witness finding.
+C1's first run passed 110 declarations / 249 executions in 14 suites, zero issues,
+120.522 seconds; all 85 inputs matched. Review remains blocked on checking the
+original base before destructive work when its original children have been moved
+into a replacement base. C1-R is limited to `OwnerPracticeDeletion.swift`, a new
+regression and evidence, hard 600 changed lines; tests first, no production fix
+until recorded RED. The existing C1 tests stay frozen. The director ratifies the independently
+reviewed `docs/architecture/261110_Step2C1_Local_Whole_Practice_Deletion_Contract_v0.1.txt`,
+SHA256 `cf6251518f160662c5e54d5fc4e92a67debfa400cc54b898e5dbc367b1362ec8`.
+Allowed production is limited to Core `OwnerPracticeDeletion.swift`,
+`RecordingConnectivity.swift`, `RecordingLocalCopies.swift`, `RecordingArchive.swift`,
+and a narrow immutable summary in `OwnerPracticeBundle.swift`; hard 2,500 total
+changed lines and two risk domains. Reviewed missing-API compilation RED is now
+recorded (exit 1, absent `WholePracticeIntent`, no runtime tests); all 84 inputs
+matched. Director releases only this five-file implementation to Astra Extra High;
+execution/typed-Intent tests remain frozen at `8166b5ff…` / `17956506…`.
+The final proposed-shape capacity probe passed at 9,852,056 bytes under
+10 MiB with 18,176 original parent/child/file witnesses and the original telemetry
+proof record inside the Intent. New v2 never creates the legacy proof namespace;
+its durable Intent owns the proof and completed-state progression. Actual codec
+and runtime boundary proof are still required. Peer ACK reconciliation, native
+draining, producer admission and app activation remain separate. Legacy-v1
+notes/transaction lock inversion is explicitly unresolved for readiness.
+
+In parallel, the separately reviewed native-drain contract/tests cover only the
+phone/Watch coordinators and a narrow existing-task helper in WatchRecorderModel.
+Both first compilation failures are preserved. Corrected RED2 builds exited 65
+solely for the expected missing drain APIs; all 86 inputs matched. Director
+ratifies corrected native contract SHA256
+`c9172a59e7b3613d3fb210e79ae377688843e8121fbe51dfae19d79b1b49c113` and releases
+only those three production files to Astra Extra High, hard 2,500 changed lines,
+two risk domains. Tests stay frozen at phone `362a36e1…` / Watch `23ae3c28…`.
+See `docs/testing/261110_Step2_Native_Drain_Evidence_v1.0.md`.
+
+Step 2B passed 52 declarations / 120 executions in
+six suites, zero failures, 11.833 seconds; all 81 inputs matched and independent
+source review cleared the two-file diff. This read-only helper is not yet wired
+into v2 deletion execution. Step 2A's selected six suites passed locally
+(53 declarations, 25.946 seconds, exit 0); all 80 frozen inputs matched and the
+independent bounded source review cleared. V2 execution remains disabled.
+
+Director ratifies the independently reviewed Step 2B
+`docs/architecture/261109_Step2B_ReadOnly_Archive_Ownership_Contract_v0.1.txt`,
+SHA256 `60aa9ffa0dd774599e6509c703da6ceb0cf40243d7e47a3388efd51a9084be32`.
+Corrected compilation RED is verified: only the expected missing inspector API,
+all 81 frozen inputs unchanged. The first compile's nested test-macro failures
+remain recorded. Director releases only the approved two-file implementation to
+Astra Extra High; tests remain frozen at `25ae3a54…`. Allowed production:
+`OwnerPracticeBundle.swift` and `RecordingArchive.swift` only, hard 2,000 total
+changed lines. Inspect same-descriptor bounded bytes without extraction, preserve
+legacy/pending archives and historical authority; no deletion execution or app
+activation. Size hints must match actual regular-file length; borrowed descriptors
+remain open. Positive pending archives must come from the existing writer, and
+rehashed semantic counterexamples must demonstrate old-parser acceptance.
+Missing-new-API compile RED is sufficient; no forwarding production stub.
+The owner authorized Step 2 on 9 November. The director ratified the independently
+reviewed [Step 2A wire contract](docs/architecture/261109_Step2A_V2_Wire_Codec_Contract_v0.1.txt),
+SHA256 `dd46a6cdd942f3927ade0a7fdf134983c0434f1e328343d199ee9dd49682f338`.
+Allowlist: `OwnerPracticeDeletion.swift` only, plus its new codec test; hard
+1,200 changed lines including tests/docs. v1 remains byte-compatible and the
+runtime default. V2 execution is rejected until its separate lifecycle package.
+The 768-ID maximum is a current paired-producer bound, not a new collection quota
+or a claim covering all manually imported histories. Core execution/Intent,
+semantic archive inspection, native draining and export/admission are separate
+packages; no blanket implementation release follows this codec prerequisite.
+[Step 2 evidence](docs/testing/261109_Step2_Data_Lifecycle_Evidence_v1.0.md) preserves
+all capacity failures and positive controls.
+
+The sections below are historical checkpoint records, not new releases or
+current readiness claims. The exact final Step 1 input manifest is
+[here](docs/testing/261109_Phone_Stop_Rearm_Step1_Source_v1.1.sha256).
+
+## F1b phone communication correction — bounded test release
+
+Root independently reviewed the Astra-authored correction contract and additive
+regressions, including an added old-probe/replacement-probe race. Director
+ratifies `docs/architecture/261025_Phone_Duplex_Correction_v1.0.md`, SHA256
+`18c5200e1423bc5c0c0bcd24f1b1d8bc71aae66eca8cf4d8b2539963a094e3bc`.
+Allowed production: `PadelStrokeLab/PhoneVideoMotionCoordinator.swift` only;
+matching existing phone coordinator tests, fewer than 2,500 total changed lines.
+Serialize local transitions, release ownership around network waits, preserve
+current evidence/authority and ordered original receipts, isolate stale probe
+callbacks, retain immediate native Stop and accept valid shutdown finalization.
+Core, Watch, transport, native capture/writer, permissions and UI are frozen.
+
+Astra's 789-line tests draft preserves all 462 baseline lines, adds five
+declarations / ten executions, SHA256
+`57dae66dbd0316b9e31f155929dd69c9df294f47066e40e3f141dbfab839c06b`.
+Root may promote tests and record RED against unchanged phone source
+`fe3c9212d6549824f208a1958eb76852a18d545507d91565dacd58a6ba5786e5`.
+Root's iOS 27 build-for-testing passed. The five added declarations / ten cases
+then ran against unchanged source: RED, seven issues, 65.127 seconds, exit 65,
+`/tmp/padel-video-motion-f1b-red-1.*`. Valid peer readiness was rejected as busy
+during phoneStarted/probe/mapping/heartbeat replies; held replies blocked rearm,
+and peer finalization was refused during shutdown. Native Stop checks passed.
+Astra Extra High is released to correct only the named phone coordinator;
+tests remain frozen. Privacy/presentation and integrated/device gates stay open.
+
+## G2-FENCE prerequisite — tests first
+
+Root independently inspected the actual raw admission gap and ratifies only the
+prerequisite section of `docs/architecture/261025_Deletion_Capacity_Contract_v0.1.txt`
+(proposal SHA256 `d429df98e3c8f1fdf0343e71651831f124c6c7e716c7716a941ae90808d42529`).
+Recording IDs reserved without a receipt currently bypass the in-memory practice
+fence before durable deletion Intent. The scoped fix must synchronously register
+the exact command/full ID list in deletion ingress and expose a command-bound,
+unforgeable capability. Raw admission and owner publication must consult it;
+incoming-token cleanup/deallocation must not remove local registrations.
+Duplicate commands are idempotent, conflicts reject, 512 registrations/overflow
+fail closed. No native shutdown, consent or deletion authority is implied.
+
+Production allowance is only Core `RecordingConnectivity.swift`, with new
+`OwnerPracticeDeletionFenceTests.swift`; hard 600 total changed lines and two
+risk domains. Astra is preparing off-tree tests for actual admission/publication
+paths, failures and the probe-to-Intent interval. Root additionally ratifies
+`require(command, base:)` with original-node binding, preventing a capability
+from authorizing a different or replaced storage root. The 249-line tests,
+eight declarations / 19 cases, SHA256
+`e80329ba2e51baaf6f33c6bb4020d7a0647d46e49fdb325c3e22ec11fab9075e`,
+were independently reviewed and promoted. Production remains held until
+these tests produce RED. The remaining G1v2 capacity proposal and G2 app/native
+shutdown integration are separately held; no automatic broader release follows.
+
+# Current checkpoint — Watch-controlled video/motion architecture
+
+25 October 2026. The owner now explicitly authorizes implementing optional
+Watch-controlled iPhone video/audio plus wrist motion and phone evidence review.
+The checked clean baseline is `feature/guided-padel-setup` at
+`2e6e4df46040c48dd2aaae0e19c3bdfbbad7dde8`, matching its fetched upstream
+(ahead/behind 0/0). Draft PR #3 remains open against
+`feature/watch-recording-storage`; all four exact-head CI checks passed in run
+39938807875. `origin/main` remains the initial commit, so it is not the app-code
+baseline; no merge or source-history rewrite is implied. Prior physical installs
+are not evidence of this candidate's recording or any new video feature.
+
+Xcode 27.0 (27A266a) and both OS27 SDKs are verified with the explicit
+`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. An initial unqualified
+version probe failed because the global selection is CommandLineTools; it is
+retained as configuration evidence, not an app build failure or concealed retry.
+
+Scope: local owner-only short recordings, combined start/stop acknowledgements,
+clock/alignment evidence, retained partial assets, synchronised phone replay and
+editable forehand/backhand/contact labels. Non-goals: automatic quality grades,
+cloud upload, guests, professional imports, GPS and longer sets. Capture,
+connectivity, timing, storage and permissions require bounded sequential packages.
+
+The corrected [Astra plan](docs/architecture/261025_Watch_Controlled_Video_Motion_Plan_v1.0.md)
+has SHA-256 `ed74133294a6beee0ff1045e7bd9c6e9a37819bcc70a15a1819814e334394fad`.
+The separate non-Astra reviewer returned **CLEARED FOR DIRECTOR RATIFICATION**;
+both initial blockers (mixed admission and completed-writer proof) are resolved.
+The [review and director ratification](docs/reviews/261025_Video_Motion_Architecture_Review_v1.0.md)
+authorize sequential bounded implementation under the owner's explicit scope
+approval. Working branch: `feature/watch-video-motion`, intentionally stacked on
+the current app rather than initial-only `main`. No existing PR is merged.
+
+## Active package A0 — versioned mixed-mode admission
+
+Allowed production paths: `RecordingDrill.swift`, `PracticeSetupMessages.swift`,
+`OwnerPreparationMessages.swift`, `OwnerRecordingContext.swift` under
+`Packages/PadelCore/Sources/PadelCore/`, plus `PadelStrokeLab/PracticeSetupModel.swift`
+and `PracticeSetupView.swift`. Maximum six production files and 2,500 total new
+or changed lines for this package; split before exceeding either bound. Risk
+domains: owner preparation/admission and identity/schema compatibility. Existing
+motion/Health/transport/storage codecs, signing, OS versions and normal-mode
+forehand/backhand rules are forbidden changes. New capture is not exposed yet.
+
+Tests first: new `VideoMotionAdmissionTests` covers mixed-mode round-trip and
+acceptance, mixed metadata rejected under legacy preparation, mismatched protocol,
+unsupported versions, mode changes requiring fresh identity/acceptance, stale
+acceptance and retained historical canonical bytes/digests. Existing
+`OwnerRecordingContextTests`, `OwnerPreparationMessagesTests`, preparation transport
+and phone setup tests remain regressions. The author writes the failing contract
+before production changes; ordinary verification runs outside the Astra author.
+
+A0 local result: four Core production files changed, 262 total added/deleted lines
+including tests. Expected tests-first compilation RED is retained. Root's targeted
+GREEN plus compatibility regressions passed **117 tests in7suites**, exit0,
+94.628seconds; new admission suite passed. No native capture/UI is exposed.
+See [implementation evidence](docs/testing/261025_Video_Motion_Implementation_Evidence_v1.0.md).
+This does not clear final CI, independent committed-source or physical gates.
+
+## Active package A — durable local sidecars and attempts
+
+Allowed production paths: new `VideoMotionSession.swift`, `VideoMotionStore.swift`
+and `VideoMotionAnnotations.swift` in `Packages/PadelCore/Sources/PadelCore/`.
+Maximum three production files and2,500total changed lines; split before exceeding
+the bound. Risk domain: persistence/data integrity. No native camera, transport,
+Health, raw codec or UI changes. Existing owner/practice/recording identities and
+later whole-practice deletion fences are binding; A alone does not permit capture.
+
+Tests first: `VideoMotionStoreTests` and `VideoMotionAnnotationTests` cover strict
+bounded schema/identity decoding, safe atomic compare/revision publication,
+historical compatibility, malformed/corrupt input, symlink/traversal rejection,
+recovery after interrupted writes, default unclassified/unsure attempts and
+immutable label histories/conflicts. Store capabilities must support later
+partial-media/tombstone integration without bypassing owner publication policy.
+
+A local final result: **26 tests in3suites PASS**, exit0, 0.326seconds, including
+A0. Three production files and two tests total879lines. Expected RED, the genuine
+fixture-ID correction, initial25-test pass, atomic-publication correction and
+final26-test pass are retained separately in the implementation evidence.
+No native capture or camera/Watch control is exposed.
+
+## Active package B — timing and deterministic coordination
+
+Allowed production paths: new `VideoMotionTiming.swift`, `VideoMotionProtocol.swift`
+and the existing `VideoMotionSession.swift` in Core. Maximum three production
+paths/2,500total changed lines; split before the cap. Risk domains: timing/evidence
+integrity and device-control protocol. Pure models/reducer only; no native
+WatchConnectivity, camera, owner-authority mutation, raw writer or UI changes.
+
+Tests first: `VideoMotionTimingTests` covers four-time offset intervals, nonfinite
+and reversed times, epoch mismatches, RTT/coverage, drift/uncertainty and manual
+correction revisions without raw modification. `VideoMotionProtocolTests` covers
+strict bounded/versioned envelopes and owner/session/preparation binding,
+idempotent/conflicting duplicates, stale/reordered operations, actual-start facts
+before Go, terminal no-restart, Start/Stop deadlines and local continuation with
+unknown peer on link loss. Durable journal/sidecar integration must preserve A's
+immutable revisions and byte compatibility; a reducer result never proves native
+media or motion acquisition.
+
+B final local result: **37 tests in5suites PASS**, exit0,0.349seconds, all current
+VideoMotion suites. Two production files/732total lines including unchanged tests;
+A canonical data stays unchanged. B is released for native adapters. Pure reducer
+facts are not native acquisition proof, and a capturing phase is not combined Go.
+The32-observation timing bound requires startup/stop reserves and spaced probes;
+2-second operational heartbeats are separate. Manual alignment revisions are H.
+
+## Active package C — native camera acquisition
+
+A separate Astra author prepares C so it can proceed alongside independent E
+after B passes. Allowed production scope remains new
+`PadelStrokeLab/PhoneVideoCapture.swift`, `VideoCaptureView.swift` and camera/mic
+usage-description keys only in `PadelStrokeLab.xcodeproj/project.pbxproj`.
+Maximum three production paths/2,500total changed lines; two risk domains:
+camera/microphone acquisition/permission and capture lifecycle/concurrency.
+C production is now released after B's37-test pass and C's expected tests-first
+native compilation RED (10tests; missing C APIs, exit65). See implementation
+evidence. C remains unreachable through application navigation until F/G.
+
+Tests first in `PadelStrokeLabTests/PhoneVideoCaptureTests.swift`: denied permissions
+never acquire; preview never adds a microphone; late permission replies after Close
+cannot restart; capture requires active foreground/preview/both permissions;
+background interruption does not auto-resume; finite local deadline; stale-generation
+samples rejected; actual CMSampleBuffer PTS and CoreMedia host-clock conversion;
+invalid/discontinuous clocks never confirm acquisition; exit restores idle timer.
+Hardware seams isolate native acquisition only; actual buffers/clock conversion
+are exercised without camera or microphone use during test/fixture launches.
+
+Director-ratified technical API: MainActor presentation model with one serial
+native session/sample worker, synchronous bounded sink (no Task per buffer),
+supported rear1080p30 format, camera-only preview, microphone input added only
+at explicit Start, and finite132-second phone bound including startup allowance.
+Capture facts remain distinct from D writer acceptance/durability. New view stays
+unreachable from app navigation until orchestration/deletion/export gates pass.
+
+## Active package E — independent sole-delegate video routing
+
+E may proceed alongside C because allowed paths do not overlap and both depend
+on verified B. Allowed production paths: Core `RecordingConnectivity.swift` and
+new `VideoMotionTransport.swift`, maximum two production paths/2,500total changed
+lines. Risk domains: WatchConnectivity and concurrency. Keep the sole WCSession
+delegate, existing owner/raw receipt/deletion routes, capacity/drain semantics
+and no queued/background Start. No native capture or owner-authority changes.
+
+Tests first: `VideoMotionTransportTests` verifies bounded distinct envelope routing,
+request/reply correlation and sender-role checks, full capacity, duplicate/late
+callbacks, timeout/cancel/reachability, stale operation/epoch rejection, counted
+background drains and no offline Start replay. Existing RecordingConnectivity,
+OwnerPreparationTransport and owner receipt/deletion transport tests remain
+regressions. Native hardware defaults stay inaccessible to synthetic fixtures.
+
+One next action: C author implements the released native package; separate Astra
+author defines E's tests, then implements after root records expected RED. Root
+verifies each frozen source separately before D/F. No court/merge readiness.
+
+E expected tests-first RED is recorded: Core compilation exit1 for missing
+VideoMotionTransportScope/Adapter/Request; test-file SHA-256
+`277f1a6e1129304d01bc5af08c2ab4650c6e9b2323f54c09bdaf015013e1203f`, local
+`/tmp/padel-video-motion-e-red.log`. E production is now released within its
+original two-file budget.
+
+E final local result: **72tests in8suites PASS**, exit0,5.014seconds, all current
+VideoMotion plus existing RecordingConnectivity/OwnerPreparationTransport coverage.
+Two production paths/753total lines including unchanged tests. Native transport
+and end-to-end capture remain UNKNOWN. Source is frozen for publication.
+
+C first native build failed at compile on three multi-binding Observation
+declarations, exit65; failed log/result/source manifest retained. Astra corrected
+only those declarations. C source/tests are frozen pending a new native check
+after A1 Core correction freezes; no camera test pass is claimed yet.
+
+## Active A1 — retained edits after ordinary practice End
+
+The [independent scoped source review](docs/reviews/261025_Video_Motion_Foundation_Source_Review_v1.0.md)
+found one retained-update permission defect at frozen `c2c7089`: exact capture
+revision checks incorrectly block completed-session edits after normal retirement.
+C/E may continue without capture exposure; A1 must pass before G/H. It follows E
+so its new tests can compile without E's currently absent planned APIs.
+
+Allowed production paths: Core `VideoMotionSession.swift`, `VideoMotionStore.swift`;
+new tests `VideoMotionRetainedAccessTests.swift`. Maximum two production files and
+2,500total changed lines; domains current owner permission and persistence integrity.
+Keep create/live publish exact-original. Separate retained access uses actual
+current channel snapshot, same owner/epochs/current policy, allowed collection,
+revision/consent-generation at least captured values, unchanged withdrawal barrier,
+no motion-access block, plus existing tombstone/CAS checks. It does not require HR
+permission or an active preparation. G/H still recheck fresh publication fences.
+
+Tests first with real retirePractice/advance/HR/withdraw/reconsent mutations:
+retained labels allowed after ordinary End and HR toggles; exact-live publish
+remains denied; withdrawal/regrant, pending restriction, foreign identity/epochs,
+invalid policy and deleted practice fail. Binding/raw data stay immutable.
+
+A1 tests-first RED recorded: five tests, missing readRetained/publishRetained,
+compile exit1, `/tmp/padel-video-motion-a1-red.log`; original SHA-256
+`9bb1b61a63615bc946dbbe9a81ecb4f0c5c3531ae14dc770b13dd872ed4a786d`.
+C's native check has ended, so A1's two-path production correction is released.
+One next action: Astra implements A1, then root verifies frozen A1 Core and the
+corrected C native package. D must not edit Store until A1 freezes/passes.
+
+A1 local result: **77tests in9suites PASS**, exit0,5.141seconds, including all
+VideoMotion, RecordingConnectivity and OwnerPreparationTransport tests. Fresh
+retained permissions work after normal End without weakening live admission or
+withdrawal/deletion fences. Two production paths/172addedlines including tests;
+exact source manifest and evidence recorded. D may use this frozen Store after
+C native verification passes.
+
+C native check2 failed at compile (exit65): MainActor property access from
+nonisolated deinit. Astra changed only `isolated deinit`; native check3 is
+running with a fresh result path. No native pass or capture exposure is claimed.
+F is read-only planning/test-contract preparation until its dependencies pass.
+
+C native check3: **10tests in1suite PASS**, exit0,0.026seconds. Native paths remain
+blocked under simulator/tests; actual buffers/clocks plus isolated hardware test
+production lifecycle. The C manifest/evidence preserve both compile failures.
+Three production paths/944total lines including tests, no navigation exposure.
+
+## Active package D — playable media persistence
+
+Allowed production paths: new `PadelStrokeLab/PhoneVideoWriter.swift`, Core
+`VideoMotionMedia.swift`, existing Core `VideoMotionStore.swift` and phone
+`PhoneVideoCapture.swift`. Maximum four production paths/2,500total changed lines,
+two domains: media persistence/integrity and source/media timing. No UI/Watch
+orchestration, raw codec, Health, owner identity, signing or OS changes.
+
+Tests first: generated real video/audio samples through production AVAssetWriter;
+short independently playable segments, source PTS/track-range verification,
+rollover/gaps/backpressure, append/finalize failure, interrupted tails, bounded
+active/finalizing segments and storage, symlink/tombstone rejection. Astra writes
+the contract before production; root records expected RED and verifies frozen
+implementation. No real acquisition is exposed until F/G pass.
+
+One next action: D author freezes tests for RED; F author proposes bounded
+orchestration split and test contract read-only. Native source use remains UNKNOWN.
+
+## F split — orchestration test preparation
+
+Director ratifies a bounded split to keep native orchestration reviewable:
+
+- F1 phone coordinator: new `PadelStrokeLab/PhoneVideoMotionCoordinator.swift`,
+  existing `PracticeSetupModel.swift` and `RecordingLibraryModel.swift`.
+- F2 Watch coordinator: new Watch `WatchVideoMotionCoordinator.swift`, existing
+  `WatchRecorderModel.swift`, `WatchRecordingServices.swift`,
+  `OwnerCaptureCoordinator.swift` and Watch `ContentView.swift`.
+- F3 presentation: phone `PracticeSetupView.swift`, `VideoCaptureView.swift`,
+  `ContentView.swift`.
+
+Each is independently capped at2,500total lines, at most the listed production
+paths and two high-risk domains. The two added seams only authorize serialized
+current-authority checks and durable readiness observations; they cannot weaken
+existing owner/Health/raw-engine behavior. F1 tests may be authored now; production
+depends on D's verified writer interface. No feature navigation exposure until
+G retention/deletion gates pass. F3 follows working F1/F2/G.
+
+F1 test contract: current accepted scope under owner publication fences; foreign,
+stale/withdrawn/deleted scope rejection; actual appended both-track evidence,
+not acquisition callbacks; correlated duplicate/late requests; arm expiry and
+foreground closure; independent finite local recording through peer loss;
+Stop/finalization generation safety; spaced clocks with startup/Stop coverage;
+no native camera or duplicated Store authority in fixtures. Test real stores
+with isolated capture/writer hardware. F2 adds completed per-stream motion chunks
+plus post-inspection engine barrier/current-generation proof before countdown,
+native failure after rename, no Pause, local cutoff/120-second limit and unchanged
+ordinary motion-only/Health regressions. F3 adds phone-primary mode/preview,
+truthful waiting/partial labels, Watch minimal controls and theme/accessibility.
+
+Independent source review at `ce9fde8` found no scoped C/A1 blockers. D must derive
+readiness from successful writer appends; acquisition callbacks are insufficient.
+Final exact-head G6 and real paired-device proof remain pending.
+
+## F0 — bounded evidence schema before native orchestration
+
+Director ratifies F0: new Core `VideoMotionEvidence.swift` (or equivalently named
+journal model) plus `VideoMotionSession.swift` only, maximum two production paths
+and2,500total lines. Domains: retained timing/evidence and control identity.
+No Store edits overlap D. Optional versioned evidence must preserve historical
+nil-evidence bytes and raw recordings, bound observations/receipts and canonical
+decoding, reject conflicting duplicate IDs and terminal revival, and retain
+explicit source/runtime epochs. Existing revision publication stores it; no
+unbounded opaque JSON or separate ad-hoc writer authority.
+
+Tests first: canonical/historical round-trip, bounds/nonfinite rejection,
+owner/session/preparation and run/source clock identities, duplicate/conflicting
+operations, terminal persistence across reconstruction, source-clock bridges,
+clock/Go/finalization evidence and immutable successor history. Native facts are
+recorded evidence, not proof supplied by the schema alone.
+
+Independent SDK inspection verified WatchOS27 `CMLogItem.h` explicitly documents
+Mach absolute timestamps. F2 must bracket a scaled `mach_absolute_time` read with
+runtime uptime reads and preserve the resulting offset interval, conversion
+rounding uncertainty and both epochs. Recheck around acquisition/cutoff and
+periodically; unknown/discontinuous coverage blocks linked-alignment claims.
+Do not assume numeric identity, zero offset or extrapolate unsupported coverage.
+
+D/F0 tests-first RED is recorded. D:8native tests/319lines, build-for-testing
+exit65 for missing writer/media APIs; F0:6Core tests/126lines, Swift compile
+exit1 for missing evidence/Session APIs. Original SHA-256 and logs retained in
+implementation evidence. D and F0 production are released within their disjoint
+allowlists. D owns Store/Media/Capture/Writer; F0 owns Evidence/Session. Authors
+do not run builds; root verifies frozen sources. No real acquisition exposure.
+
+F0 final local result: **87tests in10suites PASS**, exit0,6.310seconds, all
+VideoMotion plus connectivity/preparation regressions. Native-to-runtime interval
+conversion fixed the independently challenged nonzero-offset case; frozen old
+canonical bytes remain identical. Manifest/every failed checkpoint retained.
+Two production paths plus243test lines total approximately531changed lines.
+This records evidence only; no native camera/Watch control is exposed.
+
+## Active B1 — native bridge-aware live readiness
+
+Allowed production paths: Core `VideoMotionProtocol.swift` and
+`VideoMotionEvidence.swift` only, maximum two production paths/2,500total lines.
+Domains: source timing/evidence and control readiness. Add bounded optional
+source/runtime bridges to native phone/motion facts; nil preserves historical
+canonical bytes but cannot grant live countdown. Keep native timestamps intact.
+Reuse F0 interval validation for the reducer and history. Separately retained
+bridges remain valid historical evidence; conflicting supplied bridges fail.
+No raw codecs, transport implementation, Health, owner authority or UI changes.
+
+Tests first: nonzero-offset valid full intervals permit exactly one countdown;
+missing/foreign/wrong-epoch/invalid bridges fail; midpoint-only coverage fails
+when either interval endpoint is outside coverage; native values/legacy bytes
+round-trip unchanged; duplicate/stale/terminal/heartbeat/local-limit regressions.
+Old synthetic success fixtures must supply explicit bridges, preserving their
+assertions. E tests may verify bridge wire round-trip without E production edits.
+F1 continues as a draft until D/B1 are stable. D owns Media/Store/Writer/Capture;
+B1 owns Protocol/Evidence. Root builds only frozen shared Core sources.
+
+Independent committed F0 review found a blocking conservative-interval defect:
+source-offset subtraction/uncertainty arithmetic needs outward rounding before
+intersection, not only after converting back to runtime. A bridge must enclose
+its own observed runtime bracket even with large source/runtime offsets.
+Director includes this focused regression/correction in B1's existing Evidence
+allowlist before Go exposure. The previous87-test pass remains evidence of its
+recorded source only; it does not clear this newly identified defect.
+
+B1 final local result: **95tests in11suites PASS**, exit0,6.756seconds. Both
+native-fact bridges/full-interval coverage now gate live countdown; shared
+Evidence logic outward-rounds intermediate offset arithmetic. Nonzero-offset,
+missing/foreign/endpoint/legacy-byte and cancellation regressions pass. Two
+production paths/283changedlines, manifest and all failure evidence retained.
+Physical alignment and the full native workflow remain UNKNOWN.
+
+D first native run failed compile-only on internal Core validators; author is
+using checked public Store APIs. Independent review additionally requires
+bounded cross-track startup/cuts and verification bound to the bytes published.
+Regressions precede those fixes; first-source gaps and partial earlier-segment
+recovery are also addressed within D. No native test pass has occurred for D.
+
+One next action: freeze strengthened D tests/source, verify the real writer;
+F1/F2 drafts prepare integration without exposing capture.
+
+D native semantic RED now executed: compiled26tests/2suites,67.441seconds,
+exit65/50issues. Camera10passed;8of16writer cases failed, including all concrete
+review blockers and original independent frame/audio coverage. Frozen497-line
+tests and pre-correction source manifest retained. D semantic corrections are
+released within the four-path scope; the source/coverage requirements stay firm.
+One next action: D corrects/freeze, root reruns native tests; no feature exposure.
+
+D correction run2:25/26native tests passed; only reversed initial track delivery
+failed. Full required known frame/audio coverage and the other review blockers
+pass. Focused diagnosis showed an explicit native empty-edit entry was counted
+as a frame. Source/player anchors and whole-track ranges must remain distinct.
+Focused2 now classifies explicit empty media but still returns integrity; the
+author is adding complete stage/timing diagnostics before the final correction.
+All logs/results/manifests remain retained; no native media completion is claimed.
+
+F1 tests were defined off-tree before its implementation drafts:
+`/tmp/PhoneVideoMotionCoordinatorTests.swift`,364lines/9tests, SHA
+`61b07f4e16423925abe6019c41db7a0f360815781a18e27fc24d1d85a8ca4413`.
+Director permits off-tree coordinator/Setup/Library drafts while D is frozen;
+promote tests into the live target and record missing-API RED before promoting
+production drafts. This avoids altering D's current build source. No live F1
+runtime or navigation is exposed by a draft.
+
+F1 duration/capacity amendment: peer heartbeat observations/receipts are bounded
+ephemeral runtime liveness, never capture authority. Persist critical Start,
+native facts, Stop/finalization and phase/countdown/Go/interruption transitions
+before effects; retain every actual clock observation and mapping versions used
+for readiness/replay/finalization. Avoid duplicating full mapping control payloads
+for operational heartbeats. No retained history is dropped. Full132-second
+traffic tests must leave evidence bytes/facts/session revisions within existing
+bounds and retain Stop/finalization. Initial fresh peer admission is separate
+from continuing local owner authority: transient peer acceptance loss must not
+stop an admitted local recording; End/withdrawal/deletion must still retire it.
+
+F1 live missing-API RED recorded: promoted frozen364-line tests SHA
+`61b07f4e16423925abe6019c41db7a0f360815781a18e27fc24d1d85a8ca4413`;
+Xcode27 build-for-testing exited65 for absent PhoneVideoMotionCoordinator,
+Admission and Authority, `/tmp/padel-video-motion-f1-red.log`. Director releases
+promotion of the already Astra-authored off-tree F1 sources into only Coordinator,
+PracticeSetupModel and RecordingLibraryModel. D's stable interface has compiled
+and25/26native cases pass; its remaining edit/timestamp issue still blocks feature
+exposure and completion. Disjoint development may now proceed concurrently;
+both authors freeze before shared builds. No gate is waived for final readiness.
+
+D final native regression: **26tests/2suites PASS**, exit0,68.448seconds.
+All real generated-media frame/audio/timing/order/recovery/integrity cases pass;
+final source manifest/every earlier failed run is retained. F1 uncommitted source
+was present in the host build, so this is scoped D evidence, not exact-head
+whole-feature clearance. No physical camera/Watch/energy evidence is implied.
+
+F1 check2 executed20tests/3suites,151.917seconds,exit65; only two F1 cases failed.
+The repeated audio fixture sample was corrected without weakening assertions;
+the local deadline now awaits capture stop before return. Capacity/terminal
+retention passed but took133.962seconds and gets stage timing diagnostics.
+F1 check3: **9 tests in 1 suite PASS**, exit0,162.053seconds,
+`/tmp/padel-video-motion-f1-green-3.log` and matching `.xcresult`.
+Both approved corrections pass without relaxing assertions. Full finite-run
+capacity/terminal proof passes138.447seconds; that measured duration is retained.
+This is phone coordination automation, not paired-device evidence.
+
+## Active F2a — verified motion-manifest inspection identity
+
+Allowed production paths: Core `RecordingModels.swift` and `RecordingStore.swift`;
+tests `RecordingInspectionEvidenceTests.swift`, maximum2,500changedlines/two
+production paths. Domain: read-only recording integrity. Add optional exact-byte
+SHA256 only after successful manifest validation and issue-free inspection.
+Invalid/missing/corrupt/limited/orphaned input yields nil. No raw schema/codec,
+persistence, report status or acquisition-readiness changes. An active consistent
+report may have interrupted status and valid identity; a digest alone never
+grants readiness.
+
+Tests-first RED verified:19cases in5functions, test SHA256
+`3bade7c8216626ebc97457306c1425f6a94f8a9c8297ff0453bd2f7cd01ea08b`,
+Swift compilation exit1 for missing `verifiedManifestDigest`,
+`/tmp/padel-video-motion-f2a-red.log`. Astra implementation changed only two
+production paths/11lines after F1 froze/passed. Root GREEN is running. D/F1
+remain frozen. F2 Watch tests prepare off-tree; G privacy/deletion and H replay
+remain mandatory before hardware exposure/court readiness.
+
+F2a first GREEN invocation failed before tests at ad-hoc codesigning:
+the repository-local generated `.build` test bundle contains Finder/resource
+attributes. Retained log `/tmp/padel-video-motion-f2a-green.log` records this
+environment failure; it is not a passing test or semantic code diagnosis.
+Use the established external scratch path `/tmp/padel-video-motion-core` for
+the corrective invocation; no source/assertion/signing-policy change is made.
+
+## Active F2 — Watch combined recording coordination
+
+Allowed production paths under Watch app: new `WatchVideoMotionCoordinator.swift`,
+`WatchRecorderModel.swift`, `WatchRecordingServices.swift`,
+`OwnerCaptureCoordinator.swift`, `ContentView.swift`; maximum5production files,
+2,500total changedlines and2high-risk domains (device orchestration and native
+capture readiness). Preserve owner/Health/raw codecs, ordinary recording,
+finite limits and local Stop. F2a remains a separately verified read-only seam.
+Frozen tests-first draft:332lines/11executions, SHA256
+`ee5a34b7235e2cad9465b9215c0a8a17fa31cbc916134dd87023e1a0721ace8c`.
+Exercise actual Start routing, phone accepted-track proof before motion, both
+completed/durable streams, post-inspection generation/owner barriers, native
+Mach source bridge, duplicate/foreign controls, local stop/finite cutoff and
+link-loss continuation. Promote tests, record missing-API RED, then release
+production; native capture remains unavailable until G privacy gates pass.
+
+F2 expected missing-API RED: Xcode27 Watch build-for-testing exit65,
+`/tmp/padel-video-motion-f2-red.log` and matching `.xcresult`; coordinator does
+not yet exist. Astra production is released within the five recorded paths;
+the author does not build or expose native feature navigation.
+
+F2a GREEN2 compiled/executed124tests/13suites:123pass,1test/4issues failed,
+`/tmp/padel-video-motion-f2a-green-2.log`. Root cause: the pre-existing
+`RecordingJSON.decode` deliberately requires canonical-byte equality, so a
+test expecting acceptance of equivalent whitespace contradicts the raw format.
+Director ratifies a test-contract correction: reject that altered format with
+nil digest; separately prove changed exact canonical bytes/digest on normal
+active-to-finalized transition, preserving metadata/chunks and all other cases.
+Production/codec rules remain unchanged; the failed run remains failed evidence.
+
+F2a GREEN3: **125 tests in13suites PASS**, exit0,3.768seconds,
+`/tmp/padel-video-motion-f2a-green-3.log`, external scratch
+`/tmp/padel-video-motion-core`. Corrected6function/20case contract SHA256
+`cd028fb958d2db84bb97d577b5abd245a04029d4723becbeddfdbedce51122bf`;
+production is unchanged from the original11line implementation. This clears
+the read-only seam for F2; it does not establish live raw readiness by itself.
+
+F2 Watch first check compiled but failed the existing UUID-isolated lifecycle
+host guard (root runner configuration). An explicit isolated runner then found
+the new fixture reused a durable draft revision; only its revision changed to
+the established previous+1 rule. Check3 then exposed a real production defect:
+first-arm `receive` called `OwnerPreparationWork.commit` more than once after
+the durable reservation worker had already committed. The corrected coordinator
+keeps one durable commit, then checks current owner/generation/cancellation
+without suspension before adoption/return. Reservations survive a cancellation
+after commit. Original assertions remain unchanged. All failed logs/results
+are retained at `/tmp/padel-video-motion-f2-green-{1,2,3}.*`; check4 is running.
+
+## Remaining approved integration contracts — G and H
+
+### F2 full-duplex ordering correction pending
+
+Check4 reached real behavior:8/9tests passed, one fixture checked canStart before
+providing its required mapping. Only that ordering was corrected, preserving
+assertions. Check5 still8/9passed,40.003seconds, exit65: actual UI Start exposed
+`.busy` when valid phone-start proof arrives before outbound Start ACK completes.
+`start()` holds the shared handling flag across transport await while `receive`
+refuses it. Logs/results `/tmp/padel-video-motion-f2-green-{4,5}.*` remain failed.
+Build4 overlapped a final two-line generation guard edit and is not source-proof;
+separate frozen builds5/6 passed. Final frozen production before this correction
+is coordinator SHA256 `0dd1ba195d435a2bea09ae82482503305f972a661a2d4999666b377c35f04fca`.
+
+Independent non-author review ratifies a minimal correction contract: serialize
+local durable reducer/evidence transitions with ownership tokens, release that
+ownership across transport waits, then retain receipts against current evidence
+under fresh generation/authority. Reserve Start before suspension; late ACKs
+must not restore prior protocol state, unlock another operation, revive capture
+or turn an older ACK into a false evidence-order failure. Apply to Start,
+motionReady/heartbeat, Stop/finalized; local native Stop remains immediate.
+Tests first: held Start ACK with early phone proof, motionReady ACK preceding old
+Start ACK, and Stop/withdraw/rearm while ACK pending. F2 stays frozen until the
+strengthened test RED. G1 production remains off-tree during native verification.
+
+The independent review-only non-author reviewer identified three G traps:
+scheduled stop is not awaited writer quiescence; live acquisition authority
+cannot authorize retained export after normal End; and pre-transfer deletion
+inventories must include the shared durable combined reservation on both devices
+without weakening legacy exact recording-ID equality. Director ratifies:
+
+- G1 Core: `VideoMotionArchive.swift` (new), `VideoMotionStore.swift`,
+  `OwnerPracticeDeletion.swift`; maximum3production paths/2,500total changedlines,
+  privacy/retention and data-integrity domains. Tests-first checked reservation
+  inventory, exact ID equality, persistent tombstones, resumable cleanup,
+  capture/store leases, partial/unrelated/legacy preservation, path substitution,
+  streaming archive independent read-back and fresh retained permission fences.
+  Active capture/writer cannot export. Explicit terminal partial export retains
+  all omissions/unknown facts. Staging stays under checked session ownership.
+- G2 native integration: `RecordingLibraryModel.swift`, `PracticeSetupModel.swift`,
+  `PhoneVideoMotionCoordinator.swift`, Watch `WatchRecordingServices.swift`;
+  maximum4production paths/2,500total lines, lifecycle/concurrency and publication
+  permissions. Tests-first awaited matching-practice shutdown, lease release,
+  serialized current-owner snapshot, pending ingress, withdrawn/offline deletion,
+  prepared export cancellation/revalidation and no permanent route shutdown.
+- H phone review: new `VideoMotionReviewModel.swift`, `VideoMotionReviewView.swift`,
+  existing `RecordingLibraryModel.swift`, `RecordingDetailView.swift`, Core
+  `VideoMotionAnnotations.swift`, `VideoMotionTiming.swift`, and the ratified
+  seventh path `VideoMotionSession.swift`; maximum7production paths/2,500total
+  changedlines, timing and annotation-integrity domains. Tests-first native
+  segmented player/source mapping including empty edits/gaps, full interval
+  uncertainty, unsupported coverage, known-vector selected-window statistics,
+  mixed owner labels/CAS, bounded append-only manual alignment history and
+  withdrawal/deletion cleanup. New optional history preserves old canonical
+  bytes; no fake contact attempts or raw rewrites. If budget requires, split
+  typed timing/history H0 before UI H1. No automatic classifier/quality claim.
+
+G1 tests prepare off-tree while F2 is implemented. These technical refinements
+remain within the approved product plan; they do not authorize new cloud/AI,
+longer recordings, guests, merge/release or hardware exposure before G passes.
+
+G1 frozen tests promoted: `VideoMotionDeletionTests.swift`301lines/SHA256
+`058e2c524084c89b41255e2af3cd2131de823a3f9853ec3a6af094a1bcfeac32`;
+`VideoMotionArchiveTests.swift`238lines/SHA256
+`959311fd11613f9bc00ac22bf09810a5c7e905d03b62641371b2bd9098d0f741`.
+The18function contract intends40expanded cases; none has passed yet.
+Expected missing-API RED compiled exit1, `/tmp/padel-video-motion-g1-red.log`.
+G1 production drafts off-tree until the current F2 native check ends; remaining
+package budget1,961changedlines. `OwnerPracticeBundleSnapshot?` is the checked
+raw-source input because received raw may never be in the phone global rawRoot.
+Snapshot/context/raw identity and fresh current permissions must be revalidated.
+
+## F1a prerequisite — frame camera before Ready for Watch
+
+The planned F3 flow must allow camera framing before arm. Existing arm always
+prepares preview and rejects an already prepared preview. Director ratifies a
+narrow prerequisite: only `PhoneVideoMotionCoordinator.swift` plus its existing
+test file. Idle preview can stop/reprepare through existing capture APIs,
+rechecking foreground, camera/mic permissions, hardware/format, current owner,
+generation and storage across awaits. No Close, microphone acquisition or
+recording begins during preview; no new native-capture path is introduced.
+Navigation exit/reopen reuses the long-lived coordinator. Tests-first draft
+adds frame-first/no-start, five admission denials, held revalidation invalidation
+and reopen-versus-Close cases. Promote/RED before production; F3 remains off-tree.
+
+Earlier checkpoints remain historical.
+
+---
+
+# Previous checkpoint — relevant setup instructions only
 
 23 October 2026. Branch `feature/guided-padel-setup`, baseline
 `e38f84fa8aa8e65426b1e52317c2a40ea13c4c20`. The owner explicitly requests a short

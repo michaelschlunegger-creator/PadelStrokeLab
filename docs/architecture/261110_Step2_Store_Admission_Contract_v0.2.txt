@@ -1,0 +1,66 @@
+Step 2 Store admission amendment v0.2 — 10 November 2026
+OFF-TREE CONTRACT/TESTS ONLY. Supersedes v0.1 retirement-admission paragraphs only.
+All other v0.1 scope, limits, source hashes, tests, authority and holds remain intact.
+Frozen v0.1 artifacts are unchanged. No production, build, test or Git by author.
+
+Review finding and exact counterexample
+retirePractice currently accepts a valid same-owner binding never created locally.
+retireForDeletion also accepts an identity/practice without an attributable session.
+After the admitted boundary create, N=1027 and U=1020: all owed markers plus the
+last transient link need exactly 2048 names. An unrelated marker admitted only by
+N+2<=2048 steals one owed slot, making the last owed marker peak 2049.
+
+Additional rule at the actual NEW retirement producer
+Validate an existing matching marker first; verified replay remains count-neutral.
+Inventory and identity failures preserve all bytes and fail before publication.
+Always require N+2<=2048 before creating the temporary marker name.
+Classify the target using checked evidence while holding the existing Store lease:
+
+1. Attributable obligation: the target matches a verified unretired practice group
+   counted in P; OR a supplied, validated same-owner binding exactly matches an
+   unresolved canonical recording/used reservation digest counted in A. Compare
+   the full binding digest and the canonical recording/session reservation name,
+   not a practice UUID alone. A pending used marker cannot supply digest proof.
+   Matching a recording reservation is sufficient even if its used marker is
+   absent: that is precisely the recording-only interrupted-create obligation.
+   If inconsistent evidence exists, reject rather than credit the obligation.
+   Publishing this marker consumes an existing obligation. N+2 is sufficient.
+
+2. Unattributed target: no checked proof above. Require, additionally,
+       N + 1 + U + 1 <= 2048.
+   The first +1 is this unrelated permanent marker; the last +1 is replacement/
+   link scratch for the last outstanding obligation. U remains conservative and
+   unchanged: an unknown retirement must not reduce another recording's budget.
+   This does not forbid identity-only retirement when actual headroom exists.
+
+The private retireForDeletion path must enforce the same classification and extra
+guard. It can prove membership from verified existing groups. The public binding
+path may supply its checked binding as optional additional attribution evidence.
+An unproved Boolean or caller assertion is not an attribution mechanism. No public
+API change, marker-format change, new registry or cleanup permission is needed.
+Keep admission outside the publication catch that poisons the Store: a clean
+capacity rejection must leave reads, verified replay and a later permitted action
+available, as required by the existing v0.1 tests.
+
+Conservative orphan accounting across replay/reopen
+Old recording-only reservations contain a binding digest, not a reconstructable
+practice binding. Do not infer from previously written retired filenames that
+such an orphan has already retired. Recomputed U may overcount those old orphans.
+That conservatism can refuse a later create/unattributed retirement; it must not
+refuse an individually proven, still-unretired obligation merely because U is
+overcounted. Every known target retains the immediate physical N+2 guard.
+No promise to recover unknown historical state or new lifetime retention policy
+is introduced. Existing limits and deletion ownership remain unchanged.
+
+Added production-path regression draft
+VideoMotionStoreUnattributedRetirementTests.swift: 1 declaration / 4 cases.
+Two entry points (public binding and internal identity-only), two budgets:
+- No spare slot: two live groups +1017 canonical orphan reservations; actual create
+  yields N1027/U1020. Unrelated retirement rejects without any byte/name change.
+- One spare slot: two live groups +1016 orphans +one previously retired identity;
+  actual create yields N1027/U1019. One unrelated marker succeeds; the next rejects
+  unchanged. All actual live/orphan/new obligations subsequently retire, reaching
+  2047 retained names in either case. Reopen and verified replay preserve bytes.
+All throwing operations are evaluated before Boolean Testing assertions. Test
+files are drafts, not compiled or executed. The parent owns RED, review, release,
+implementation, GREEN, exact-source evidence and repository promotion.

@@ -27,11 +27,15 @@ public final class RecordingStore {
 
     static func create(root: URL, metadata: RecordingMetadata, operations: RecordingFileOperations) throws -> RecordingStore {
         let bytes = try RecordingChunkCodec.encodeMetadata(metadata)
-        let rootFD = try RecordingFiles.openRoot(root)
-        defer { Darwin.close(rootFD) }
+        let anchor = try OwnerBundleAnchor(root)
+        let rootFD = anchor.fd
         let name = metadata.recordingID.uuidString
-        guard mkdirat(rootFD, name, 0o700) == 0 else { throw RecordingFiles.error("create recording directory") }
-        let directory = openat(rootFD, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        let child = try RecordingNamespace.withLock(anchor) { scope in
+            try scope.reserve(1)
+            guard mkdirat(rootFD, name, 0o700) == 0 else { throw RecordingFiles.error("create recording directory") }
+            return try OwnerBundleAnchor(root.appendingPathComponent(name))
+        }
+        let directory = dup(child.fd)
         guard directory >= 0 else { throw RecordingFiles.error("open new recording directory") }
         let store = RecordingStore(directory: directory, metadata: metadata,
                                    digest: RecordingChunkCodec.digest(bytes), io: operations)
@@ -39,6 +43,8 @@ public final class RecordingStore {
         try RecordingFiles.sync(rootFD, name: name, operations: operations)
         try RecordingFiles.publish(bytes, name: "metadata.json", directory: directory, replace: false, operations: operations)
         try store.writeManifest(finalization: nil)
+        try anchor.check()
+        try child.check()
         return store
     }
 
@@ -133,6 +139,7 @@ public final class RecordingStore {
         var metadata: RecordingMetadata?
         var manifest: RecordingManifest?
         var metadataHash: String?
+        var manifestHash: String?
         func issue(_ kind: RecordingRecoveryIssue.Kind, _ name: String) {
             issues.append(.init(kind: kind, fileName: name))
         }
@@ -154,10 +161,12 @@ public final class RecordingStore {
         } else { issue(.missing, "metadata.json") }
         if names.contains("manifest.json") {
             do {
-                let decoded: RecordingManifest = try RecordingJSON.decode(read("manifest.json", cap: RecordingLimits.manifestBytes),
+                let data = try read("manifest.json", cap: RecordingLimits.manifestBytes)
+                let decoded: RecordingManifest = try RecordingJSON.decode(data,
                                                                           limit: RecordingLimits.manifestBytes)
                 try decoded.validate(recordingID: recordingID, metadataHash: metadataHash)
                 manifest = decoded
+                manifestHash = RecordingChunkCodec.digest(data)
             } catch { readIssue(error, "manifest.json") }
         } else { issue(.missing, "manifest.json") }
 
@@ -198,7 +207,8 @@ public final class RecordingStore {
         else if !issues.isEmpty || manifest?.finalization == nil { status = .interrupted }
         else { status = .finalized }
         return RecordingRecoveryReport(metadata: metadata, status: status, chunks: valid,
-                                       finalization: status == .finalized ? manifest?.finalization : nil, issues: issues)
+                                       finalization: status == .finalized ? manifest?.finalization : nil, issues: issues,
+                                       verifiedManifestDigest: issues.isEmpty ? manifestHash : nil)
     }
 
     fileprivate static func ordered(_ chunks: [RecordingChunkDescriptor]) -> [RecordingChunkDescriptor] {

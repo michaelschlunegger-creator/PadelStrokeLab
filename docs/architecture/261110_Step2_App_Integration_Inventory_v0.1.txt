@@ -1,0 +1,53 @@
+Step 2 app integration inventory — 10 November 2026
+Read-only independent source audit; NOT an implementation release.
+
+Phone boundaries
+- PracticeSetupModel.deletePractice(_:command:) owns the existing serialized
+  PhoneSetupWorker/channel. Use full-practice factory and v2 executor only for
+  v2; preserve explicit legacy v1 inbound dispatch. Add typed ACK operation
+  on this same owner/channel, never a shadow channel.
+- RecordingLibraryModel initialization owns the combined native coordinator
+  and registers deletion handler before connectivity activation. Register
+  typed ACK callback there. Existing performPracticeDeletion wrapper brackets
+  repository admission. Fence first, await scoped combined native drain, then
+  execute Core on its existing worker; cleanup wrapper state on every exit.
+- Update deleted selections using durable effectiveRecordingIDs, not only
+  immutable command seeds. Existing nonthrowing parameterless unused
+  beforePracticeDeletion hooks are not native closure proof.
+
+Watch boundaries
+- OwnerCaptureCoordinator.deletePractice uses existing OwnerCaptureStoreWorker
+  and channel. Add full-practice/v2 and typed ACK paths; retain v1 dispatch.
+- WatchRecordingServices registers handlers before its sole activate/resume.
+  Fence exact scope, await the EXISTING combined coordinator drain, then
+  existing prepareForDeletion (workout/health/publication closure), then Core.
+- The combined coordinator is created by services.makeVideoMotionCoordinator
+  and attached to WatchRecorderModel. Retain that existing instance or scoped
+  throwing closure for drain; do not construct another or permanently close it.
+  Background services may lack recorder; Core leases are still the final guard.
+- Update transfer/deleted-library state with full effective union. Confirm
+  definitive foreign owner/epochs before permanent app fences; only that
+  rejection maps foreignScope. Unknown/unloaded state remains pending.
+
+Raw fallback must be positively classified
+WatchRecordingServices.queueRecording currently falls back to unscoped raw
+when WatchPracticeTransferWorker.prepare returns nil. Nil means no prepared
+receipt/recovery reference, not proof of legacy data. Reuse serialized context
+inspection and retained receipt/recovery evidence from deletionPracticeID /
+deletionContext. Valid owner/retired/pending
+contexts never downgrade to raw. Partial/corrupt/conflicting/unavailable
+inspection preserves data and remains pending. Only verified missing context
+with no retained owner evidence or deletion fence can use legacy raw. Include
+combined binding/reservation evidence for failed/pre-context combined capture.
+
+Risks and required future test contract
+Asynchronous stop callbacks are not drain proof. Never await native shutdown
+while holding owner worker filesystem locks. Use same ingress and canonical
+base throughout. Create originating full inventory only after producers have
+been fenced and drained. Preserve unrelated active capture. Status remains
+role-aware; peerComplete=false on receiver is unknown bilateral knowledge.
+
+Potential production scope: PracticeSetupModel, RecordingLibraryModel,
+OwnerCaptureCoordinator, WatchRecordingServices. Astra must draft bounded
+contract and production-path tests before release; no code has been changed
+for this integration inventory. C2 Core implementation is separately owned.

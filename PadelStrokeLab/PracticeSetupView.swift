@@ -4,6 +4,7 @@ import PadelDesign
 
 struct PracticeSetupView: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(RecordingLibraryModel.self) private var library
     @Bindable var model: PracticeSetupModel
     // Self-reports guide this screen only. They never acknowledge the Watch's physical checks.
     @State private var racketHand: PlayingArm?
@@ -17,7 +18,7 @@ struct PracticeSetupView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Prepare your Watch")
                         .font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
-                    Text("Manually choose one shot type for each short set. Watch must be on your playing arm.")
+                    Text("Wear your Watch on your racket arm. Choose how to record your next set.")
                         .foregroundStyle(PracticeTheme.secondaryInk(scheme))
                 }
                 #if DEBUG
@@ -123,14 +124,47 @@ struct PracticeSetupView: View {
                         .font(.footnote).foregroundStyle(PracticeTheme.secondaryInk(scheme))
                     Picker("Saved usual playing hand", selection: Binding(
                         get: { model.choices.usualHand },
-                        set: { retainedUsualHand = $0; update(hand: $0) })) {
+                        set: { retainedUsualHand = $0; model.changeHands(racket: model.choices.currentRacketArm, usual: $0) })) {
                             Text("Left").tag(PlayingArm.left); Text("Right").tag(PlayingArm.right)
                         }.pickerStyle(.menu)
                         .accessibilityIdentifier("setupSavedUsualHand")
                 }
             }
+            Text("Recording mode").font(.headline)
+            modeChoice(video: false)
+            modeChoice(video: true)
+            if model.videoSelected {
+                Text("Mixed forehand + backhand. Video includes your original audio. You can label each attempt yourself.")
+                    .accessibilityIdentifier("mixedReferenceNotice")
+                Text("Use the rear camera in landscape. Keep iPhone open and unlocked. Both devices must confirm recording before Go.")
+                    .font(.footnote).foregroundStyle(PracticeTheme.secondaryInk(scheme))
+            } else {
+                drillChoices
+            }
+        }
+        .practiceCard()
+        .disabled(!suggestionsLoaded || model.videoMotionPreparationLocked)
+    }
+
+    private func modeChoice(video: Bool) -> some View {
+        Button { model.setVideoMode(video) } label: {
+            HStack {
+                Label(video ? "Video + Motion" : "Motion only", systemImage: video ? "video" : "applewatch")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if model.videoSelected == video { Image(systemName: "checkmark").accessibilityHidden(true) }
+            }
+        }
+        .frame(minHeight: 44)
+        .accessibilityValue(model.videoSelected == video ? "Selected" : "Not selected")
+        .accessibilityIdentifier(video ? "setupVideoMotion" : "setupMotionOnly")
+    }
+
+    @ViewBuilder private var drillChoices: some View {
             ForEach([RecordingDrill.forehandGroundstroke, .backhandGroundstroke]) { drill in
-                Button { update(drill: drill) } label: {
+                Button {
+                    model.updateChoices(.init(currentRacketArm: model.choices.currentRacketArm,
+                        usualHand: model.choices.usualHand, intendedDrill: drill))
+                } label: {
                     HStack(alignment: .top) {
                         Image(systemName: model.choices.intendedDrill == drill ? "checkmark.circle.fill" : "circle")
                         Text(drill.title).frame(maxWidth: .infinity, alignment: .leading)
@@ -143,9 +177,6 @@ struct PracticeSetupView: View {
             }
             Text("Changing these choices during recording applies to the next set. A running set keeps its original selection.")
                 .font(.footnote).foregroundStyle(PracticeTheme.secondaryInk(scheme))
-        }
-        .practiceCard()
-        .disabled(!suggestionsLoaded)
     }
 
     private func watchGuidance(arm: PlayingArm, wrist: PlayingArm) -> some View {
@@ -173,11 +204,11 @@ struct PracticeSetupView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(model.statusText).font(.headline).accessibilityIdentifier("setupStatus")
             if let current = model.acceptedCurrent {
-                Text("Current set: \(current.draft.preferences.intendedDrill.title)")
+                Text("Current set: \(current.draft.preferences.captureMode == nil ? current.draft.preferences.intendedDrill.title : "Video + Motion")")
                     .accessibilityIdentifier("currentSetSelection")
             }
             if let next = model.acceptedNext {
-                Text("Next set: \(next.draft.preferences.intendedDrill.title)")
+                Text("Next set: \(next.draft.preferences.captureMode == nil ? next.draft.preferences.intendedDrill.title : "Video + Motion")")
                     .accessibilityIdentifier("nextSetSelection")
             }
             if let error = model.lastError { Text(error).font(.footnote).accessibilityIdentifier("setupError") }
@@ -196,6 +227,24 @@ struct PracticeSetupView: View {
             }
             .buttonStyle(PracticeActionStyle()).disabled(!model.canPrepare || !answersComplete)
             .accessibilityIdentifier("reviewAndPrepare")
+            if model.videoSelected, let coordinator = library.videoMotion {
+                NavigationLink {
+                    VideoCaptureView(coordinator: coordinator, setup: model)
+                } label: {
+                    Label("Frame camera", systemImage: "video").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(PracticeActionStyle())
+                .disabled(!answersComplete || !model.canOpenCamera || model.videoMotionPreparationLocked || library.busy
+                          || !coordinator.capture.isHardwareAvailable || !coordinator.canPrepareCamera)
+                .accessibilityIdentifier("openPracticeCamera")
+                if !coordinator.capture.isHardwareAvailable {
+                    Text("Camera unavailable in this session. Choose Motion only to record with your Watch.")
+                        .font(.footnote).accessibilityIdentifier("setupCameraUnavailable")
+                } else if !model.canOpenCamera {
+                    Text("Review this setup with a connected Watch first. Camera and microphone access are requested only when you prepare the camera.")
+                        .font(.footnote)
+                }
+            }
             Button("Check Watch / retry pending request") { Task { await model.retryPending() } }
                 .accessibilityIdentifier("retryPracticeSetup")
             if model.needsResolution {
@@ -242,11 +291,6 @@ struct PracticeSetupView: View {
         // Existing preferences or draft handedness remain distinct until explicitly corrected.
         let usual = retainedUsualHand ?? arm
         retainedUsualHand = usual
-        update(arm: arm, hand: usual)
-    }
-
-    private func update(arm: PlayingArm? = nil, hand: PlayingArm? = nil, drill: RecordingDrill? = nil) {
-        model.updateChoices(.init(currentRacketArm: arm ?? model.choices.currentRacketArm,
-            usualHand: hand ?? model.choices.usualHand, intendedDrill: drill ?? model.choices.intendedDrill))
+        model.changeHands(racket: arm, usual: usual)
     }
 }

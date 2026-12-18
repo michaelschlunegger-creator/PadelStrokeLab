@@ -1,4 +1,61 @@
-# Current checkpoint — conditional setup guidance
+## 18 December · Fresh motion-only set after rejection
+
+[Reproduction and Watch suite](testing/261218_Court_Mode_Switch_v1.0.md) · [192 inputs](testing/261218_Court_Mode_Switch_Inputs_v1.0.sha256) · [Hosted checks and decisions](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+
+## 18 December · Interface test navigation
+
+[Two hosted failures, captured evidence and checks](testing/261218_Court_Watch_UI_v1.0.md) · [192 inputs](testing/261218_Court_Watch_UI_Inputs_v1.0.sha256) · [Latest verification](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+
+## 18 December · Watch startup
+
+[Failure and verification report](testing/261218_Court_Watch_Start_v1.0.md) · [192 inputs](testing/261218_Court_Watch_Start_Inputs_v1.0.sha256) · [CI and review](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+
+The Watch passed 162 app tests and nine interface executions. The new
+cases cover delayed consent, proof storage and native source admission.
+
+## 17 December · Start deadlines and playback
+
+[Reproduction, failures and results](testing/261217_Court_Watch_Deadline_v1.0.md) · [Input manifest](testing/261217_Court_Watch_Deadline_Inputs_v1.0.sha256) · [After publication](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+
+Native playback passed. The iPhone app suite had 182 passes and one
+device-only skip. The updated Watch suite passed all 160 app tests and
+nine UI executions. All 33 iPhone UI executions passed. Verify complete
+file protection on hardware.
+
+## Earlier runs
+
+## 17 December · iPhone Start and recovery metadata
+
+[Latest test evidence](testing/261217_Court_Deadline_and_Receipts_v1.0.md) · [Input manifest](testing/261217_Court_Deadline_Inputs_v1.0.sha256)
+
+Both specific regressions passed after correction. The full iPhone app
+run had 181 passes, one playback timeout and one hardware-only skip.
+
+## 17 December 2026 · Local verification incomplete
+
+[Combined source and tests](testing/261217_Court_Recovery_v1.0.md) ·
+[Current manifest](testing/261217_Court_Recovery_Inputs_v1.0.sha256)
+
+The three review corrections passed their new tests. One iPhone playback
+failure and the physical protection check remain open. Preserve the Watch
+27.0 hosted coverage limitation and the historical timing failures below.
+
+## 16 December 2026 · Court trial
+
+[Watch runtime evidence](testing/261216_Watch_27_2_CI_v1.0.md) · [Shared test coverage and GitHub diagnostics](testing/261216_Core_CI_Coverage_v1.0.md) ·
+[Current inventory](testing/261216_Watch_27_2_Inputs_v1.0.sha256)
+
+**Hold physical testing.** Xcode reports 30 iPhone UI and 8 Watch UI cases passed.
+The final iPhone suite passed 168 tests, including native playback,
+two complete sets and offline deletion. One earlier run exceeded the
+deletion timing limit. See [the follow-up](testing/261215_Court_Review_v1.0.md#local-verification-after-audio-recovery).
+The temporary copy protection check requires the physical iPhone.
+
+See [two-set recording and replay evidence](testing/261215_Court_Review_v1.0.md) for source inventories, synthetic inputs, historical failures, corrections and checks. Use the [indoor protocol](261215_Court_Test_Readiness_v1.0.md) only after the software checks clear.
+
+## Earlier records
+
+# Previous checkpoint — conditional setup guidance
 
 23 October 2026. The new matching-wrist simplification changes the phone view and
 existing focused UI tests only. Three affected methods cover all four side

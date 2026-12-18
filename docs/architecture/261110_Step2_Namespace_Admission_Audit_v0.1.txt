@@ -1,0 +1,156 @@
+Step 2 namespace admission B — audited contract and test matrix, 10 November 2026
+OFF-TREE PLANNING ONLY. No live source/test edits, compilation, execution or Git.
+Paused before Swift test drafting to prioritize independently reviewed Store A.
+
+Authority / scope
+Parent approved a nonblocking flock on the counted namespace's parent-directory FD
+(outbox, raw, inbox, or an inbox recording directory), with full ancestor proof.
+This is NOT one broad lock on the shared Recordings ancestor. All producer objects
+and processes that add names to the same counted directory use the same directory
+inode lock. No new lock filename, wire format or new file grammar is introduced.
+Allowed eventual production files: RecordingPaths.swift, RecordingStore.swift,
+RecordingArchive.swift, RecordingLocalCopies.swift, RecordingConnectivity.swift.
+Direct app producers remain deferred. Existing context512 and receipt/stage256
+admission must not be reimplemented. Store A and E-Core files are outside B.
+Hard scope cap remains2500 total changed lines and two risk domains: namespace
+concurrency/admission and retained-data integrity. Split before implementation
+if the full production-path test contract cannot fit. No B release is implied.
+
+Read-only source hashes at audit
+RecordingPaths.swift fae223b13ac2980cbfc29c32ecfcafc9c58ff9c129ce5dbda9fb096355d19cb3
+RecordingStore.swift aaac685efbb68259e54fd292c8ae1e7fffa5a804f39427fda9c556f0e0d1c928
+RecordingArchive.swift 3914701ddfa5a99b39748618fb249003798fd4bb983e7c996b865b70f3ed54e3
+RecordingLocalCopies.swift a7d2719ed5d1786710b94b6524d8e023d074ab6d5b729ce27fdb87370e56b682
+RecordingConnectivity.swift cae57f5ca7d435d05f5bdaef762400541303c7f7e7f1ca2cdaf477c261e19391
+Recheck hashes before drafting tests or code; C2/native work can change call sites.
+
+Observed producers and readers
+1. RecordingCaptureLease.init opens .capture-UUID.lock under raw using O_CREAT;
+   new lock contributes+1, reopening an existing checked regular single-link lock
+   contributes0. Capture ownership is long-lived, namespace ownership must not be.
+2. RecordingStore.create creates one UUID directory under raw; all metadata,
+   chunks, manifests and their temporary names are inside that directory. Root+1.
+3. RecordingArchive.write creates .pending-auto-ID-UUID or .pending-export-ID-UUID,
+   links destination and unlinks temporary. Root transient+2/final+1. It acquires
+   a raw capture lease first, then reads/hashes raw and serializes archive bytes.
+4. RecordingArchive.importBundle already acquires RecordingLocalTransaction first.
+   It adds .incoming-ID-UUID under raw, creates a UUID child inside that staging
+   directory, writes/verifies files, then renames the child into raw. Raw transient
+   +2 (outer stage and final UUID), final+1 after checked stage cleanup. Existing
+   raw retry is byte-verified; it must not overwrite or erase unknown leftovers.
+   beforeAnnotations is currently called before raw installation; notes saves and
+   beforeReceipt occur later. No namespace guard may cover those callbacks/saves.
+5. RecordingLocalCopies.copyIncoming already takes the per-ID transaction. It
+   creates/reopens an inbox/UUID directory (root delta1/0) and exclusive UUID bundle
+   inside it (child delta1). Both counted namespaces need their actual admission.
+6. RecordingTransferLedger.save uses AnnotationFiles.publish(replace:true). New
+   ledger has transient/final+1; replacement has transient+1/final0. Ledger.all
+   enumerates every outbox name with4096 before filtering .transfer.json.
+7. RecordingConnectivity.queue takes per-ID transaction, calls Archive.write, then
+   ledger.save. New compound transaction retains archive+ledger (+2), requiring
+   one future ledger-replacement scratch: N+3<=4096. Nested write/save must borrow
+   the same already-held outbox guard; recursive acquisition would fail or deadlock.
+8. savePractice/savePracticeAcknowledgment publish by temporary->rename under
+   outbox. Both new and replacement temporary names must be counted; new durable
+   ledger/ACK must leave room for future replacement. Practice/ACK readers use4096.
+9. queuePractice copies into UUID.practice-staging, prepares the receipt, then
+   renames to hash.pslpractice when absent and saves hash.practice.json. Rename
+   stage->final is count-neutral. Stage alongside an already-existing final is
+   counted. Stage/final admission peak allowance is+2. A NEW compound bundle+ledger
+   queue still retains+2 and needs future replacement scratch, thus N+3<=4096.
+   Its prepareImport and all publisher/transport/status callbacks remain outside
+   namespace ownership. Durable copy is not a verified transport acknowledgment.
+10. receivePracticeFile copies one UUID.pslpractice into inbox synchronously while
+    ephemeral WC bytes exist. It later awaits the publisher and saves an outbox ACK.
+    Never hold inbox/outbox namespace guards across that asynchronous boundary.
+11. raw and inbox deletion paths enumerate4096; whole-practice inventory has other
+    component limits. Enforce the narrowest existing reachable reader bound, not
+    a new raised quota. Names of pending, crash and unknown retained nodes count.
+
+Guard contract (minimal implementation shape, not a public API commitment)
+- Use checked no-follow directory descriptors from the trusted absolute boundary
+  through every ancestor to the counted namespace. Pin device/inode/type and
+  recheck every parent-entry relationship plus descriptor identity after obtaining
+  LOCK_EX|LOCK_NB and before/after each publication. fstat alone does not detect a
+  moved/replaced ancestor. Never resolve an untrusted descendant symlink silently.
+- The guard is synchronous, non-Sendable and lexically scoped. On contention it
+  fails promptly; it does not wait, retry, sleep or silently drop retained work.
+  Every success/error exit unlocks and closes exactly its owned descriptors.
+- Acquire blocking per-recording transactions BEFORE namespace ownership. If
+  multiple transactions already exist, retain the established sorted order.
+  Capture acquisition must not acquire a second namespace guard while another
+  counted namespace guard is held; finish its raw admission first, then outbox.
+- Borrowing requires the existing guard object plus checked directory identity.
+  A nested writer may not independently reopen/flock the same inode. Reject a
+  borrowed guard for a different inode/path or after close. Do not implement a
+  process-global lock registry or a thread-local reentrancy bypass.
+- Count every non-dot entry, not only recognized live files. Use bounded scans and
+  overflow-safe headroom arithmetic. Existing4096-name trees remain readable;
+  growth beyond safe peaks rejects before the first new name. Do not sweep data.
+- Hold ownership only for innermost synchronous count/create/write/link/rename/fsync
+  work and exact checked cleanup. No await, publisher, transport/status callback,
+  or blocking shared-notes acquisition under ownership. Nonblocking acquisition
+  order alone does not excuse holding the guard across external code.
+- If a large copy or existing callback requires split phases, each later name-
+  adding phase reacquires/checks/recounts before mutation. An earlier count is not
+  a reservation after releasing flock. A rejected later phase retains its exact
+  diagnostic stage and reports failure; it never claims durable completion.
+- For a combined archive+ledger operation, pre-encode/validate independent values
+  and acquire capture ownership before the single borrowed outbox scope. The
+  actual archive bytes/canonical receipt may be computed synchronously inside
+  that scope if required. Release before emit/send callbacks.
+
+Peak and scratch rules
+Outbox L=4096. N includes all current entries, including abandoned temporaries.
+Standalone immutable link/unlink publication: require N+2<=L.
+New archive+ledger: require N+3<=L, final+2; replacement ledger needs N+1<=L.
+New standalone ledger/ACK via rename: actual+1 plus future scratch1 => N+2<=L.
+Existing ledger/ACK replacement: N+1<=L; byte-verified count-neutral replay can
+return without a new temporary when the existing behavior permits that replay.
+Practice stage/final allowance+2; new compound bundle+ledger additionally reserves
+future replacement, N+3<=L. Count retained failed stages in all subsequent phases.
+Raw create+1; new capture-lock+1 (existing checked capture-lock+0); raw import
+stage+final+2. Apply actual deltas and recheck at split phases; do not count a
+preexisting capture lock twice. Inbox root new per-ID directory+1 and child copy+1
+are independent namespace admissions, not a fictitious combined root delta2.
+At an already over-limit/corrupt namespace fail closed, preserve originals and
+surface the existing error domain; never increase the reader allowance to pass.
+
+Production-path test matrix to draft next (not tests run)
+A. Standalone real archive publication at4094/4095: allow peak4096 only at4094;
+   rejected producer preserves all preexisting raw/outbox bytes and names.
+B. Ledger new at4094/4095 and replacement at4095/4096: correct future scratch,
+   original ledger readable, no failed temporary growth; explicit retry after
+   removal of only test-owned filler restores progress without changing sources.
+C. Two actual RecordingConnectivity owners queue different real recording IDs
+   sharing outbox4093: exactly one complete archive+ledger and one surfaced failure;
+   <=4096 names at every instrumented boundary, old pending bytes unchanged.
+   Single queue at4093 also proves Archive/ledger borrow instead of recursive lock.
+D. Raw create/capture at4095/4096 and existing capture-lock at4096: only newly
+   created names consume admission; no reuse/overwrite of a failed recording ID.
+E. Real raw import at4094/4095, existing raw replay, and crash-shaped .incoming
+   leftovers: stage+final peak, no overflow/false receipt, source/old bytes retained.
+F. Inbox copy new per-ID root at4095/4096 and existing per-ID child4095/4096;
+   no rejected root/child growth, real copied bytes exact, transaction precedes guard.
+G. Independent real directory flock blocks each producer promptly. Use bounded
+   worker completion with deferred unlock/join so a blocking-regression test cannot
+   hang indefinitely. Release owner; explicit retry succeeds; no automatic retry.
+H. Existing import beforeAnnotations callback proves raw guard released by taking
+   its own nonblocking directory flock; real notes contention must not own raw.
+   Injected failure preserves diagnostic stage and releases all guards.
+I. Replace raw directory or an ancestor in beforeAnnotations between staged copy
+   and publication. Producer rejects, emits no receipt, and retains both the moved
+   original bytes and replacement bytes. Never follow a replacement symlink.
+J. Whole-practice queue and received ACK boundaries use real O8Fixture and actual
+   adapters. Publisher callback independently locks inbox/outbox successfully;
+   ACK publication failure cannot fabricate transport verification or delete sources.
+K. Existing syntactically valid pending/crash names count. No tests use fake count
+   variables or permission flags. Fault hooks, if unavoidable, observe real durable
+   boundaries only; production defaults remain unchanged. All throwing values are
+   staged before Boolean #expect/#require, including snapshots and status reads.
+
+Unresolved before B implementation release
+Choose smallest tested split of archive/import/practice synchronous scopes; prove
+guard release at callbacks and no stale preflight after release. Confirm compound
+practice N+3 formula with director. Draft tests and independent contract review are
+still required. No changes to approved StoreA/E-Core frozen files are authorized.

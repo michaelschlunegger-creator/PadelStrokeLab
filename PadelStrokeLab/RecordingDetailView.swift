@@ -7,9 +7,12 @@ struct RecordingDetailView: View {
     @Environment(RecordingLibraryModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var copyHost = VideoMotionCopyHost()
     @State private var labelEditor: LabelEditorSelection?
     @State private var showDelete = false
     @State private var showExport = false
+    @State private var showVideoReview = false
     @State private var deletingPracticeID: UUID?
     @State private var deletionInFlight = false
     @State private var confirmedDeletionID: UUID?
@@ -24,6 +27,19 @@ struct RecordingDetailView: View {
                     }
                     #endif
                     summary(review)
+                    if model.ownerAnalysisAvailable, model.selectedPractice?.snapshot.sets.contains(where: {
+                        $0.context.recordingID == recordingID && $0.context.captureMode == .videoMotionMixedReferenceV1
+                    }) == true {
+                        Button {
+                            showVideoReview = true
+                        } label: {
+                            Label("Review video and motion", systemImage: "play.rectangle.fill")
+                                .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(PracticeActionStyle())
+                        .disabled(model.busy || scenePhase != .active)
+                        .accessibilityIdentifier("review.open")
+                    }
                     if let practice = model.selectedPractice {
                         if model.ownerAnalysisAvailable {
                             OwnerPracticeStatisticsView(review: practice, recordingID: recordingID)
@@ -39,6 +55,11 @@ struct RecordingDetailView: View {
                     coverage(review)
                     labels(review)
                     metadata(review)
+                    if model.selectedPractice?.snapshot.sets.contains(where: {
+                        $0.context.recordingID == recordingID && $0.context.captureMode == .videoMotionMixedReferenceV1
+                    }) == true {
+                        VideoMotionCopyPanel(recordingID: recordingID, host: copyHost)
+                    }
                     exportAndDelete(review)
                     RecordingStatisticsView(statistics: review.motionStatistics,
                         unavailableReason: review.motionStatisticsUnavailableReason,
@@ -50,17 +71,33 @@ struct RecordingDetailView: View {
                 if let error = model.error {
                     Label(error, systemImage: "exclamationmark.triangle").practiceCard()
                 }
+                if model.videoCopy.phase == .cleanupPending {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(model.videoCopy.message ?? "Temporary copy cleanup is incomplete.")
+                        Button("Retry copy cleanup") { model.videoCopy.retryCleanup() }
+                    }.practiceCard()
+                }
             }
             .padding(24)
             .frame(maxWidth: 700)
             .frame(maxWidth: .infinity)
         }
         .background(PracticeTheme.canvas(scheme))
+        .background { VideoMotionCopyAnchor(host: copyHost).frame(width: 0, height: 0) }
         .navigationTitle("Recording")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("recordingDetailScreen")
         .task(id: recordingID) { await model.open(recordingID) }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { model.videoCopy.suspend() }
+            if phase == .active { model.videoCopy.recheckDismissal() }
+        }
         .onDisappear { model.closeDetail() }
+        .sheet(isPresented: $showVideoReview) {
+            VideoMotionReviewView(recordingID: recordingID)
+                .presentationDetents([.large])
+                .interactiveDismissDisabled()
+        }
         .sheet(item: $labelEditor) { selection in
             if let review = model.selected {
                 RecordingLabelEditor(review: review, existing: selection.label)
@@ -280,7 +317,7 @@ struct RecordingDetailView: View {
     private func exportAndDelete(_ review: RecordingReview) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Your data").font(.title2.bold())
-            Text("Export includes original samples, capture details, timing and every label revision. Choose who receives it in the share sheet.")
+            Text("This export includes original motion samples, capture details, timing and motion labels. Video and audio are excluded. Choose who receives it in the share sheet.")
                 .font(.subheadline)
             Button("Prepare export", systemImage: "square.and.arrow.up") {
                 guard !showDelete, !deletionInFlight, !model.busy else { return }
@@ -295,7 +332,7 @@ struct RecordingDetailView: View {
             .buttonStyle(PracticeActionStyle())
             .disabled(model.busy || showDelete || deletionInFlight || review.timeline == nil || review.annotationWarning != nil || (model.selectedPractice != nil && !model.ownerAnalysisAvailable))
             .accessibilityIdentifier("prepareRecordingExport")
-            if model.busy { ProgressView("Working with your recording…") }
+            if model.busy && model.videoCopy.phase == .idle { ProgressView("Working with your recording…") }
             if let url = model.exportURL {
                 ShareLink(item: url) { Label("Share recording bundle", systemImage: "square.and.arrow.up") }
                     .buttonStyle(PracticeActionStyle())

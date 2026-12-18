@@ -4,6 +4,7 @@ import PadelDesign
 
 struct ContentView: View {
     @Environment(RecordingLibraryModel.self) private var recordings
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -33,6 +34,11 @@ struct ContentView: View {
         }
         .tint(PracticeTheme.accent(scheme))
         .foregroundStyle(PracticeTheme.ink(scheme))
+        // The shared coordinator outlives every navigation destination.
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            guard let coordinator = recordings.videoMotion else { return }
+            Task { await coordinator.setSceneActive(phase == .active) }
+        }
     }
 
     private var brand: some View {
@@ -70,7 +76,7 @@ struct ContentView: View {
                     .font(.largeTitle.weight(.bold))
                     .tracking(-1)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("One intended shot type. One short set at a time.")
+                Text("Prepare on iPhone. Start each short set on Watch.")
                     .font(.body)
                     .foregroundStyle(PracticeTheme.secondaryInk(scheme))
                     .fixedSize(horizontal: false, vertical: true)
@@ -115,7 +121,7 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 7) {
                     Text("Get a feel for contact")
                         .font(.title3.weight(.bold))
-                    Text("Know the five reference labels before you play.")
+                    Text("Learn what to say after each stroke.")
                         .font(.subheadline)
                         .foregroundStyle(PracticeTheme.secondaryInk(scheme))
                 }
@@ -185,25 +191,25 @@ private struct PracticeGuideView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: PracticeTheme.Space.large) {
                 GuideHeading(eyebrow: "Practice with intent", title: "Your training set",
-                             subtitle: "Choose a shot you want to practise.", symbol: "figure.racquetball")
+                             subtitle: "Choose how to record your strokes.", symbol: "figure.racquetball")
                 VStack(alignment: .leading, spacing: 25) {
-                    Text("Set up on iPhone once per practice. Review your choices for each next set, then complete the brief physical check and Start on Watch. A phone connection is not required during local capture.")
+                    Text("Set up on iPhone once per practice. Start on Watch for each set. For video, choose Frame camera, then Prepare camera. Frame your full swing in landscape. Tap Ready for Watch and keep your iPhone open and unlocked.")
                         .accessibilityIdentifier("watchSetupGuidance")
                     guideStep("01", title: "Review owner consent on iPhone",
                               detail: "Confirm that you own the Watch and agree to this motion study. Heart rate is optional. Review saved choices explicitly whenever you reopen the app.")
                     Divider()
                     guideStep("02", title: "Choose forehand or backhand",
-                              detail: "Record one intended shot type per short set, up to 120 active seconds. On iPhone, confirm which hand holds your racket and which wrist your Watch is on now. Follow the instructions for moving your Watch and checking its wrist and crown settings. Changes during recording apply to the next set.",
+                              detail: "In Motion only, record one intended shot type per short set. In Video + Motion, you can mix forehands and backhands. Each set allows up to 120 active seconds. Changes during recording apply to the next set.",
                               identifier: "trainingSetGuidance")
                     Divider()
                     guideStep("03", title: "Wear Watch on your racket arm",
-                              detail: "Move it if needed, or confirm it is already on that arm. Physical placement is your confirmation.")
+                              detail: "Tell us which hand holds your racket and which wrist the Watch is on now. Move the Watch only if they differ.")
                     Divider()
                     guideStep("04", title: "Check wrist, crown and fit",
                               detail: "Compare the actual watchOS wrist and crown settings with how you wear it. Fasten the strap securely and comfortably. Confirm placement and fit freshly on Watch for every set.")
                     Divider()
                     guideStep("05", title: "Review and start on Watch",
-                              detail: "Check the summary and freshly confirm placement and fit. End other workouts, then tap Start recording on Watch and allow workout and motion access if requested. No workout summary is saved by this app; system activity metrics may still change. Pause and resume stay within the same set.")
+                              detail: "End other workouts. Choose Begin practice if shown, then Check Watch and Start set. Allow workout and motion access if asked. For video, wait for Recording video + motion. Padel Master saves no workout summary. System activity may still change.")
                 }
                 .practiceCard()
                 VStack(alignment: .leading, spacing: 14) {
@@ -211,7 +217,7 @@ private struct PracticeGuideView: View {
                     ForEach([RecordingDrill.forehandGroundstroke, .backhandGroundstroke]) { drill in
                         Text(drill.title).fixedSize(horizontal: false, vertical: true)
                     }
-                    Text("This owner study uses manual forehand and backhand choices. Earlier recordings retain their original intended type. Contact labels such as Uncertain or Air swing remain separate; your choice does not detect or classify shots.")
+                    Text("Choose stroke types yourself. Earlier sets keep their original type. A stroke type and how the contact felt are separate observations.")
                         .font(.footnote).foregroundStyle(PracticeTheme.secondaryInk(scheme))
                 }
                 .practiceCard()
@@ -224,7 +230,7 @@ private struct PracticeGuideView: View {
                         .foregroundStyle(PracticeTheme.secondaryInk(scheme))
                 }
                 .practiceCard()
-                Text("For your first test, record one attempt per set on your Watch so you can match it reliably. Start explicitly, pause and resume when needed, then stop and wait for the Watch to confirm saved data. Keep Watch originals until the iPhone receipt is verified. Review the intended type and coverage in Sessions, add or revise your label and a time interval when known, then export for read-back. Interrupted sets need review; retry transfer when needed. Delete local copies only through their confirmation. Ordered labels without a time match remain unmatched. No automatic contact score is produced.")
+                Text("For your first Motion only check, try one attempt per set. You can pause and resume. In Video + Motion, play several strokes and say clean, mishit or unsure after each. Tap Stop and save on Watch. For the next video, tap Frame another set on iPhone. Open Sessions and choose Review video and motion to label each attempt. Keep originals until transfer is verified. Check interrupted sets and retry transfer if needed. Unmatched attempts stay unmatched. No automatic contact score is produced.")
                     .accessibilityIdentifier("firstAttemptGuidance")
                     .font(.footnote)
                     .foregroundStyle(PracticeTheme.secondaryInk(scheme))
@@ -263,7 +269,7 @@ private struct ContactGuideView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: PracticeTheme.Space.large) {
                 GuideHeading(eyebrow: "Your reference", title: "How did\nthe contact feel?",
-                             subtitle: "Five labels. Room for uncertainty.", symbol: "scope")
+                             subtitle: "For video, say clean, mishit or unsure after each stroke. Motion only has five labels.", symbol: "scope")
                 VStack(alignment: .leading, spacing: 24) {
                     ForEach(ContactCategory.allCases) { category in
                         if category != ContactCategory.allCases.first { Divider() }
@@ -296,7 +302,7 @@ private struct ContactGuideView: View {
                 .padding(PracticeTheme.Space.large)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(PracticeTheme.accentColor, in: .rect(cornerRadius: 26))
-                Text("After a set, open Sessions to save your own attempt labels. Use Uncertain whenever the evidence is unclear.")
+                Text("Review your spoken observations in Sessions. Choose Unsure in video review or Uncertain in motion-only review whenever the contact is unclear.")
                     .font(.footnote)
                     .foregroundStyle(PracticeTheme.secondaryInk(scheme))
                     .padding(.horizontal, 4)

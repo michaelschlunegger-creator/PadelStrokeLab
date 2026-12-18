@@ -408,10 +408,10 @@ struct RecordingStoreTests {
             _exit(75)
         }
         let fixture = try RecordingDirectoryFixture()
-        // Preserve SwiftPM's actual runner/bundle arguments; Xcode 27 uses swiftpm-testing-helper.
-        // Replace only the selection so the child cannot recursively run the parent fault test.
+        // Preserve SwiftPM's runner and bundle arguments. Run only the helper and
+        // keep the child from truncating the parent's test event stream.
         var arguments = Array(CommandLine.arguments.dropFirst())
-        while let index = arguments.firstIndex(of: "--filter") {
+        while let index = arguments.firstIndex(where: { $0 == "--filter" || $0 == "--event-stream-output-path" }) {
             arguments.removeSubrange(index..<min(index + 2, arguments.count))
         }
         arguments += ["--filter", "RecordingStoreTests/abruptChildHelper"]

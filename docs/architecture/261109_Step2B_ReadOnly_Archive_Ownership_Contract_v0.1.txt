@@ -1,0 +1,109 @@
+Padel Master Step2B — read-only archive ownership prerequisite
+9 November2026. Off-tree proposal; no production release or test result.
+
+PROBLEM AND BOUNDARY
+Whole-practice v2 cannot trust a rehashed outer practice manifest as ownership
+proof. OwnerPracticeBundle.parse currently validates format/member hashes/footer
+only. Its existing evidence(directory:) function performs the historical joins,
+but requires extracted files. Step2B adds a bounded read-only path over the
+original archive descriptor. It grants no collection/publication/deletion token
+and does not execute v2 cleanup or change existing raw/practice wire formats.
+
+ALLOWLIST AND BUDGET
+Packages/PadelCore/Sources/PadelCore/OwnerPracticeBundle.swift
+Packages/PadelCore/Sources/PadelCore/RecordingArchive.swift
+Corresponding new OwnerPracticeArchiveOwnershipTests.swift plus this contract.
+Expected<=350 production changed lines,<=650 tests,<=100 docs; hard2000 total,
+2 production files (third file requires explicit revised scope before editing).
+Risk domains: evidence/ownership integrity; read-only persistence inspection.
+No native/transport/app/deletion execution changes; no imports, staging writes,
+file cleanup, raw migration, consent mutation, Health calls or video format edits.
+
+API TO RATIFY
+Internal OwnerPracticeBundle.inspectOwnedArchive(_ input: Int32, size: Int,
+    authority: OwnerPracticeIdentity, practiceID: UUID) throws -> Parsed.
+The caller retains the regular-file descriptor and serialized file access.
+The inspector streams the same FD, checks the supplied actual full-file length,
+and returns the existing Parsed receipt/manifest only after all joins pass.
+It does not close the borrowed FD. No path reopen, extraction or temporary copy.
+At most bounded metadata/evidence components are held, never a256MiB raw member
+or whole archive in memory. Source seek position may finish at EOF, as parse does.
+
+IMPLEMENTATION SHAPE
+Factor existing evidence checks into a private bounded component-reader closure;
+keep evidence(manifest,directory:) as the unchanged directory-backed wrapper.
+Do not weaken its projected telemetry/header/context/authority-history checks.
+Add a private component visitor/read boundary to the existing streaming parser
+or equivalent bounded same-FD reading. The exact bytes used for semantic checks
+must be the bytes whose nested/outer digests are verified; avoid checking hashes
+in one pass then trusting independently reread mutable bytes without revalidation.
+Original parse/prepareImport/write/readback behavior and signatures stay intact.
+
+RecordingArchive may expose an internal embedded-owner-metadata inspector taking
+bounded size/expectedID/readExactly closure. Reuse its private ArchiveHeader and
+ArchiveEntry validation and limits, not a second permissive filename grammar.
+Stream/check inner magic, header, ordered unique safe member names, limits,
+all member SHA256s, exact nested length and footer. Capture only bounded raw
+metadata bytes needed for ownership joins; require explicit owner label entry.
+Decode canonical metadata and require nested header ID==metadata.recordingID.
+Join the metadata bytes through OwnerRecordingContext.decode, whose digest,
+clock/preparation/mode/recording-ID checks already define immutable provenance.
+
+OWNERSHIP JOIN CONTRACT
+1. Expected authority means exact ownerID+phone/watch installation epochs and
+   explicit practiceID. Current collection consent is not deletion authority:
+   otherwise matching withdrawn authority can still inspect historical ownership.
+2. Outer manifest, projection header, original telemetry (if included), and every
+   context have the same expected practice/owner/epochs. Existing historical
+   telemetry decoder reconstructs consent/authority/context/timebase joins.
+3. Projection sets exactly equal outer manifest IDs in their original order;
+   each context component equals that set's canonical context bytes. Each raw
+   component header and canonical raw metadata match its corresponding context.
+4. Expected metadata digest must match the actual raw/metadata.json bytes, not
+   only an outer member hash or another metadata copy inside evidence.
+5. Included/absent/excluded heart-rate dispositions preserve existing evidence
+   rules. Nothing is promoted to current permission or measurement-quality proof.
+
+COMPATIBILITY, INCLUDING PARTIAL DATA
+Accept original owner forehand/backhand schema1 and explicit mixed schema2,
+1…20 sets, HR included/absent/excluded, and retained interrupted raw archives.
+Do not copy VideoMotionArchive.rawFacts wholesale: its chunk-only/default path
+rejects valid raw/.pending-<UUID> members accepted by RecordingArchive's existing
+grammar. Such bounded, hashed pending bytes remain opaque ownership content.
+Missing samples or partial finalization do not make provenance disappear; this
+helper proves app-local ownership, not playability, sample fidelity or clean hits.
+Unknown/unbounded/mismatched provenance or malformed structural content rejects
+without mutation. No old raw data is relabelled or assigned to current selection.
+
+TEST CONTRACT BEFORE PRODUCTION
+Use real existing O8 and mixed G1 fixtures, existing independent o8Rewrite helpers
+and a bounded nested-raw mutator only for small synthetic files. No native data.
+A.1/20 sets ×HR included/excluded, absent-HR case, schema1 fore/back and mixed
+   schema2; returned receipt matches actual writer receipt; originals unchanged.
+B. Real interrupted raw with a valid canonical pending filename and opaque bytes;
+   actual existing writer accepts it; ownership inspector accepts without a
+   completed/quality claim. Normal and withdrawn matching authority both work.
+C. Rehash outer owner/practice/phone/watch epochs; independently valid foreign
+   inner context; context/evidence disagreement: all reject although parse alone
+   accepts valid checksums. Use changed expected scope when appropriate so failure
+   proves semantic joins, not merely the explicit expected-scope comparison.
+D. Rewrite nested raw metadata ID or canonical metadata content/digest, then
+   recompute every inner member/header/footer and outer component/manifest/footer;
+   ownership still rejects. Mismatched nested raw header ID also rejects.
+E. Truncation/trailing bytes/bad outer or inner hash, unsupported versions,
+   duplicate or unsafe member names/lengths, owner-label omission reject.
+F. Every successful/failing call uses O_RDONLY FD, leaves source bytes and complete
+   directory inventory unchanged, retains the FD, creates no extraction/stage/
+   owner store, and reports no receipt on failure.
+G. Existing OwnerPracticeBundle/RecordingArchive tests regress unchanged formats.
+No maximum target-count, v2 Intent, native closure or late-arrival claim follows
+from this reader. Root owns exact-source verification and independent review.
+
+TESTS-FIRST DELIVERY
+Draft the additive tests off-tree, then obtain independent contract/test review.
+Because inspectOwnedArchive is a new internal API, tests must not use a test-only
+validator to fabricate GREEN. Root may record the expected missing-API RED or
+separately ratify a minimal production forwarding entry point to existing parse
+so semantic counterexamples run RED before the implementation adds the joins.
+The latter adapter is production code and needs explicit bounded release; it is
+not silently added by the author. Full implementation remains held until root RED.

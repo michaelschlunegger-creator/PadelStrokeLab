@@ -2,7 +2,7 @@ name: Foundation checks
 
 on:
   pull_request:
-    branches: [main, chore/project-governance, feature/watch-recording-storage]
+    branches: [main, chore/project-governance, feature/watch-recording-storage, feature/guided-padel-setup]
   workflow_dispatch:
 
 permissions:
@@ -10,6 +10,10 @@ permissions:
 
 jobs:
   core:
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [deletion, retirement, admission, remaining]
     runs-on: xcode-27
     timeout-minutes: 120
     env:
@@ -37,7 +41,8 @@ jobs:
           exec > >(tee "$EVIDENCE/preflight.log") 2>&1
           git rev-parse HEAD
           git status --short
-          shasum -a 256 -c docs/testing/261022_Owner_First_Final_Code_State.sha256
+          python3 tools/court_candidate.py | cmp - docs/testing/261218_Court_Mode_Switch_Inputs_v1.0.sha256
+          shasum -a 256 -c docs/testing/261218_Court_Mode_Switch_Inputs_v1.0.sha256
           test -d "$DEVELOPER_DIR"
           toolchain_version="$(xcodebuild -version)"
           printf '%s\n' "$toolchain_version"
@@ -69,12 +74,14 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: core-preflight-${{ github.run_id }}-${{ github.run_attempt }}
+          name: core-preflight-${{ matrix.group }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ env.EVIDENCE }}/core-preflight.log
           if-no-files-found: error
           retention-days: 14
-      - name: Verify shared metadata
+      - name: Verify shared metadata and complete group coverage
         timeout-minutes: 15
+        env:
+          CORE_GROUP: ${{ matrix.group }}
         run: |
           set -euo pipefail
           (
@@ -95,13 +102,21 @@ jobs:
           ) &
           core_monitor_pid=$!
           trap 'core_status=$?; trap - EXIT; kill "$core_monitor_pid" 2>/dev/null || true; wait "$core_monitor_pid" 2>/dev/null || true; exit "$core_status"' EXIT
-          xcrun swift test --package-path Packages/PadelCore --scratch-path "$RUNNER_TEMP/foundation-core" --no-parallel 2>&1 | tee "$EVIDENCE/core-tests.log"
+          package=(--package-path Packages/PadelCore --scratch-path "$RUNNER_TEMP/foundation-core")
+          inventory="$EVIDENCE/core-test-list.txt"
+          events="$RUNNER_TEMP/core-events.jsonl"
+          xcrun swift build --build-tests "${package[@]}" 2>&1 | tee "$EVIDENCE/core-build.log"
+          xcrun swift test list "${package[@]}" --skip-build > "$inventory"
+          selection=$(python3 tools/core_groups.py filter "$CORE_GROUP" "$inventory")
+          xcrun swift test --no-parallel "${package[@]}" --skip-build --filter "$selection" \
+            --event-stream-output-path "$events" 2>&1 | tee "$EVIDENCE/core-tests.log"
+          python3 tools/core_groups.py verify "$CORE_GROUP" "$inventory" "$events" | tee "$EVIDENCE/core-coverage.txt"
 
       - name: Retain successful and failed evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: foundation-core-${{ github.run_id }}-${{ github.run_attempt }}
+          name: foundation-core-${{ matrix.group }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ env.EVIDENCE }}
           if-no-files-found: warn
           retention-days: 14
@@ -140,7 +155,8 @@ jobs:
           exec > >(tee "$EVIDENCE/preflight.log") 2>&1
           git rev-parse HEAD
           git status --short
-          shasum -a 256 -c docs/testing/261022_Owner_First_Final_Code_State.sha256
+          python3 tools/court_candidate.py | cmp - docs/testing/261218_Court_Mode_Switch_Inputs_v1.0.sha256
+          shasum -a 256 -c docs/testing/261218_Court_Mode_Switch_Inputs_v1.0.sha256
           test -d "$DEVELOPER_DIR"
           toolchain_version="$(xcodebuild -version)"
           printf '%s\n' "$toolchain_version"
@@ -187,6 +203,30 @@ jobs:
           from datetime import datetime, timezone
           from pathlib import Path
 
+          # The Watch worker needs the general iOS image, not the separate iPhone Duo image.
+          watch_worker = os.environ['PLATFORM'] == 'WATCH'
+          pins = {
+              'iOS': ('com.apple.CoreSimulator.SimRuntime.iOS-27-2', '24B8117'),
+              'watchOS': ('com.apple.CoreSimulator.SimRuntime.watchOS-27-2', '24S118'),
+          }
+
+          def verify_pair(inventory, selection):
+              pair = inventory['pairs'].get(selection['pair'], {})
+              for key, platform, family in [('PHONE', 'iOS', 'iPhone'), ('WATCH', 'watchOS', 'Apple Watch')]:
+                  identifier, _ = pins[platform]
+                  udid = selection[key]
+                  if pair.get(key.lower(), {}).get('udid') != udid:
+                      raise SystemExit(f'Created pair does not contain the selected {platform} device')
+                  devices = [d for d in inventory['devices'].get(identifier, []) if d['udid'] == udid]
+                  device_type = selection['types'][platform]
+                  supported = [d for runtime in inventory['runtimes'] if runtime['identifier'] == identifier
+                               for d in runtime['supportedDeviceTypes'] if d['productFamily'] == family]
+                  if (len(devices) != 1 or devices[0].get('isAvailable') is not True
+                          or devices[0].get('deviceTypeIdentifier') != device_type
+                          or not all(any(d['identifier'] == device_type for d in types)
+                                     for types in (supported, inventory['devicetypes']))):
+                      raise SystemExit(f'Unexpected or unavailable {platform} device for {identifier}')
+
           def capture_runtime_inventory(stage, scan=False, platforms=('iOS', 'watchOS'), expected=None):
               evidence = Path(os.environ['EVIDENCE'])
               report = {'stage': stage, 'utc': datetime.now(timezone.utc).isoformat(),
@@ -220,7 +260,16 @@ jobs:
                   if not report['errors']:
                       capture('scan', ['runtime', 'scan-and-mount'], 60)
               inventory_path = capture('inventory', ['list', '-j'], 30)
-              capture('images', ['runtime', 'list', '-j'], 30)
+              images_path = capture('images', ['runtime', 'list', '-j'], 30)
+              images = {}
+              if watch_worker:
+                  try:
+                      images = json.loads(images_path.read_text())
+                      if not isinstance(images, dict) or not all(isinstance(i, dict) for i in images.values()):
+                          raise ValueError('Invalid runtime image list')
+                  except (OSError, ValueError) as failure:
+                      report['errors'].append(str(failure))
+                      images = {}
               try:
                   inventory = json.loads(inventory_path.read_text())
                   if not isinstance(inventory, dict) or not isinstance(inventory.get('runtimes'), list):
@@ -230,8 +279,13 @@ jobs:
                   inventory = {'runtimes': []}
               selected = {}
               for platform in platforms:
-                  candidates = [r for r in inventory['runtimes'] if isinstance(r, dict)
-                                and r.get('platform') == platform and r.get('version') == '27.0']
+                  if watch_worker:
+                      identifier, build = pins[platform]
+                      candidates = [r for r in inventory['runtimes'] if isinstance(r, dict)
+                                    and r.get('identifier') == identifier]
+                  else:
+                      candidates = [r for r in inventory['runtimes'] if isinstance(r, dict)
+                                    and r.get('platform') == platform and r.get('version') == '27.0']
                   records = []
                   for runtime in candidates:
                       record = {key: runtime.get(key) for key in
@@ -243,10 +297,26 @@ jobs:
                   report['runtimes'][platform] = records
                   available = [(runtime, record) for runtime, record in zip(candidates, records)
                                if runtime.get('isAvailable') is True]
-                  if len(available) != 1:
-                      report['errors'].append(f'Expected one available {platform} 27.0 runtime; found {len(available)}')
+                  if len(available) != 1 or (watch_worker and len(candidates) != 1):
+                      target = identifier if watch_worker else f'{platform} 27.0'
+                      report['errors'].append(f'Expected one available {target} runtime, found {len(available)} of {len(candidates)}')
                       continue
                   runtime, record = available[0]
+                  if watch_worker:
+                      if (runtime.get('platform'), runtime.get('version'), runtime.get('buildversion')) != (platform, '27.2', build):
+                          report['errors'].append(f'{identifier} requires {platform} 27.2 build {build}')
+                      matches = [i for i in images.values() if i.get('runtimeIdentifier') == identifier]
+                      record['images'] = matches
+                      if len(matches) != 1:
+                          report['errors'].append(f'Expected one image for {identifier}, found {len(matches)}')
+                      else:
+                          image = matches[0]
+                          mount = Path(image.get('mountPath') or '')
+                          if (image.get('state') != 'Ready' or image.get('build') != build
+                                  or image.get('version') != '27.2' or not mount.is_absolute() or not mount.is_dir()
+                                  or image.get('runtimeBundlePath') != runtime.get('bundlePath')
+                                  or mount not in Path(runtime.get('bundlePath') or '').parents):
+                              report['errors'].append(f'{identifier} requires its matching mounted Ready image')
                   selected[platform] = runtime
                   if not all(isinstance(runtime.get(key), str) and runtime[key] for key in ('identifier', 'buildversion')):
                       report['errors'].append(f'{platform} runtime identity is incomplete')
@@ -273,9 +343,9 @@ jobs:
           import json, os, runpy, subprocess
           from pathlib import Path
           evidence = Path(os.environ['EVIDENCE'])
-          capture_runtime_inventory = runpy.run_path(
-              str(Path(os.environ['RUNNER_TEMP']) / 'foundation-runtime-guard.py'))['capture_runtime_inventory']
-          inventory, selected_runtimes = capture_runtime_inventory('before-create')
+          guard = runpy.run_path(str(Path(os.environ['RUNNER_TEMP']) / 'foundation-runtime-guard.py'))
+          inventory, selected_runtimes = guard['capture_runtime_inventory']('before-create')
+          device_types = {}
 
           def create(platform, family, label):
               selected_runtime = selected_runtimes[platform]
@@ -284,8 +354,9 @@ jobs:
               installed = {d['identifier'] for d in inventory['devicetypes']}
               compatible = [d for d in compatible if d['identifier'] in installed]
               if not compatible:
-                  raise SystemExit(f'No installed device type supports {platform} 27.0 / {family}')
+                  raise SystemExit(f"No installed device type supports {platform} {selected_runtime['version']} / {family}")
               device_type = compatible[0]
+              device_types[platform] = device_type['identifier']
               name = f"PSL-{label}-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"
               identifier = subprocess.check_output(
                   ['xcrun', 'simctl', 'create', name, device_type['identifier'], selected_runtime['identifier']],
@@ -302,15 +373,49 @@ jobs:
           selection = {'PHONE': phone, 'WATCH': watch, 'runtimes': {
               platform: {key: runtime[key] for key in ('identifier', 'buildversion')}
               for platform, runtime in selected_runtimes.items()}}
+          if guard['watch_worker']:
+              selection.update(pair=pair, types=device_types)
           (evidence / 'simulator-selection.json').write_text(json.dumps(selection, indent=2))
           created = subprocess.check_output(['xcrun', 'simctl', 'list', '-j'], text=True, timeout=30)
           (evidence / 'simulators-created.json').write_text(created)
-          states = {device['udid']: device.get('state') for group in json.loads(created)['devices'].values() for device in group}
+          inventory = json.loads(created)
+          if guard['watch_worker']:
+              guard['verify_pair'](inventory, selection)
+          states = {device['udid']: device.get('state') for group in inventory['devices'].values() for device in group}
           if any(states.get(identifier) != 'Shutdown' for identifier in (phone, watch)):
-              raise SystemExit('Both newly paired simulator devices must remain Shutdown for builds')
+              raise SystemExit('Both newly paired simulator devices must be Shutdown after pairing')
           with open(os.environ['GITHUB_ENV'], 'a') as environment:
               environment.write(f'PHONE_ID={phone}\nWATCH_ID={watch}\n')
           PY
+
+          cat > "$RUNNER_TEMP/foundation-boot.py" <<'PY'
+          import json, os, runpy, subprocess
+          from pathlib import Path
+          evidence = Path(os.environ['EVIDENCE'])
+          selection = json.loads((evidence / 'simulator-selection.json').read_text())
+          platform = {'PHONE': 'iOS', 'WATCH': 'watchOS'}[os.environ['PLATFORM']]
+          guard = runpy.run_path(str(Path(os.environ['RUNNER_TEMP']) / 'foundation-runtime-guard.py'))
+          platforms = ('iOS', 'watchOS') if guard['watch_worker'] else (platform,)
+          inventory, _ = guard['capture_runtime_inventory']('before-selected-boot', platforms=platforms,
+                                                          expected=selection['runtimes'])
+          if guard['watch_worker']:
+              guard['verify_pair'](inventory, selection)
+          states = {device['udid']: device.get('state') for group in inventory['devices'].values() for device in group}
+          if any(states.get(selection[key]) != 'Shutdown' for key in ('PHONE', 'WATCH')):
+              raise SystemExit('Selected and companion simulators must remain Shutdown until this first boot')
+          selected = selection[os.environ['PLATFORM']]
+          for command, limit in [('boot', 120), ('bootstatus', 300)]:
+              timeout = limit if guard['watch_worker'] else None
+              print(f'{platform} simctl {command}, timeout seconds = {timeout}', flush=True)
+              subprocess.run(['xcrun', 'simctl', command, selected], check=True, timeout=timeout)
+          PY
+
+      - name: Validate and boot the selected Watch before Release
+        if: matrix.platform == 'WATCH'
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          python3 "$RUNNER_TEMP/foundation-boot.py" 2>&1 | tee "$EVIDENCE/selected-simulator-boot.log"
 
       - name: Build iPhone Release
         if: matrix.platform == 'PHONE'
@@ -388,26 +493,11 @@ jobs:
                   environment.write(f'{platform}_RUNNER={destination}\n')
           PY
 
-      - name: Validate and boot only the selected simulator once
+      - name: Validate and boot the selected iPhone after runner isolation
+        if: matrix.platform == 'PHONE'
         run: |
           set -euo pipefail
-          python3 - <<'PY' 2>&1 | tee "$EVIDENCE/selected-simulator-boot.log"
-          import json, os, runpy, subprocess
-          from pathlib import Path
-          evidence = Path(os.environ['EVIDENCE'])
-          selection = json.loads((evidence / 'simulator-selection.json').read_text())
-          platform = {'PHONE': 'iOS', 'WATCH': 'watchOS'}[os.environ['PLATFORM']]
-          capture_runtime_inventory = runpy.run_path(
-              str(Path(os.environ['RUNNER_TEMP']) / 'foundation-runtime-guard.py'))['capture_runtime_inventory']
-          inventory, _ = capture_runtime_inventory('before-selected-boot', platforms=(platform,),
-                                                   expected={platform: selection['runtimes'][platform]})
-          states = {device['udid']: device.get('state') for group in inventory['devices'].values() for device in group}
-          if any(states.get(selection[key]) != 'Shutdown' for key in ('PHONE', 'WATCH')):
-              raise SystemExit('Selected and companion simulators must remain Shutdown until this first boot')
-          selected = selection[os.environ['PLATFORM']]
-          subprocess.run(['xcrun', 'simctl', 'boot', selected], check=True)
-          subprocess.run(['xcrun', 'simctl', 'bootstatus', selected, '-b'], check=True)
-          PY
+          python3 "$RUNNER_TEMP/foundation-boot.py" 2>&1 | tee "$EVIDENCE/selected-simulator-boot.log"
 
       - name: Run full existing iPhone simulator suite
         if: matrix.platform == 'PHONE'

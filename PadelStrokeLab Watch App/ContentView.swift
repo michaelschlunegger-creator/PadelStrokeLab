@@ -9,8 +9,15 @@ struct ContentView: View {
 
     var body: some View {
         NavigationStack {
-            if recorder.state == .ready, recorder.preparation.step != nil {
+            if recorder.state == .ready, recorder.preparation.step != nil,
+               recorder.videoMotion?.phase != .starting {
                 WatchPreparationView(recorder: recorder)
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        if recorder.isVideoMotion {
+                            Text("Video + Motion").font(.caption.bold()).foregroundStyle(PracticeTheme.accentColor)
+                                .accessibilityIdentifier("watchMixedMode")
+                        }
+                    }
             } else {
             List {
                 if let practice = recorder.practice {
@@ -23,7 +30,7 @@ struct ContentView: View {
                         }
                         Text(practice.heartRateMessage).font(.footnote)
                         if let issue = practice.issue { Text(issue).font(.footnote) }
-                        if practice.state == .baseline || practice.state == .recovery {
+                        if (practice.state == .baseline || practice.state == .recovery) && !recorder.isVideoMotion {
                             Button("Pause practice") { practice.pause() }
                         } else if practice.state == .paused {
                             Button("Resume practice") { practice.resume() }
@@ -36,7 +43,7 @@ struct ContentView: View {
                             .font(.caption2)
                     }
                 }
-                if recorder.state == .ready {
+                if recorder.state == .ready, recorder.videoMotion?.phase != .starting {
                     Button { recorder.beginPreparation() } label: {
                         Label("Check Watch", systemImage: "play.fill")
                             .font(.title3.bold()).padding(.vertical, 12)
@@ -57,8 +64,9 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 7) {
                     Label("TRAINING SET", systemImage: "figure.racquetball")
                         .font(.caption2.weight(.bold)).foregroundStyle(PracticeTheme.accentColor)
-                    Text("Intended shot type").font(.caption2).foregroundStyle(.white)
-                    Text(recorder.displayedDrillTitle).font(.headline).foregroundStyle(.white)
+                    Text(recorder.isVideoMotion ? "Video + Motion" : "Intended shot type").font(.caption2).foregroundStyle(.white)
+                    Text(recorder.isVideoMotion ? "Mixed forehand + backhand" : recorder.displayedDrillTitle)
+                        .font(.headline).foregroundStyle(.white)
                         .accessibilityIdentifier("watchIntendedShotType")
                     Text("120 active seconds maximum").font(.caption2).foregroundStyle(.white)
                 }
@@ -70,9 +78,17 @@ struct ContentView: View {
                         Text(recorder.recoveryNotice).font(.footnote)
                         Button("Dismiss recovery notice") { recorder.recoveryNotice = "" }
                     }
-                    Text(recorder.state.rawValue.capitalized)
+                    Text(Self.captureStatus(recorder))
                         .font(.title3.bold()).foregroundStyle(PracticeTheme.accentColor)
                         .accessibilityIdentifier("watchCaptureState")
+                    if recorder.isVideoMotion, let combined = recorder.videoMotion {
+                        if let remaining = combined.countdownRemaining, combined.canCountdown,
+                           recorder.state == .recording { Text("Ready in \(remaining)").monospacedDigit() }
+                        if let issue = combined.lastError { Text(issue).font(.footnote) }
+                        if combined.peerStatus == .unknown, recorder.state == .recording {
+                            Text("Motion is recording on this Watch. iPhone status is unknown.").font(.footnote)
+                        }
+                    }
                     if let issue = recorder.capabilityIssue {
                         Text(issue).font(.footnote).accessibilityIdentifier("watchCapabilityIssue")
                     }
@@ -154,14 +170,31 @@ struct ContentView: View {
         }
     }
 
+    static func captureStatus(_ recorder: WatchRecorderModel) -> String {
+        guard recorder.isVideoMotion, let combined = recorder.videoMotion else { return recorder.state.rawValue.capitalized }
+        if recorder.state == .saved { return "Motion saved on Watch · check iPhone video" }
+        if recorder.state.isTerminal { return "Recording stopped · review retained data" }
+        if recorder.state == .stopping || combined.phase == .stopping { return "Saving on Watch…" }
+        if combined.phase == .starting {
+            return combined.phoneStart == nil ? "Waiting for iPhone video and audio" : "Waiting for saved motion samples"
+        }
+        if combined.phase == .capturing {
+            if combined.peerStatus == .unknown { return "iPhone status unknown" }
+            if recorder.state == .recording && combined.didGo && combined.canCountdown { return "Recording video + motion" }
+            return "Checking timing…"
+        }
+        return combined.canStart ? "Ready to start on Watch" : "Prepare iPhone camera and check Watch"
+    }
+
     @ViewBuilder private var controls: some View {
-        if recorder.state == .recording {
+        if recorder.state == .recording && !recorder.isVideoMotion {
             Button("Pause", systemImage: "pause.fill") { recorder.pause() }.accessibilityIdentifier("watchPauseRecording")
         }
-        if recorder.state == .paused {
+        if recorder.state == .paused && !recorder.isVideoMotion {
             Button("Resume", systemImage: "play.fill") { recorder.resume() }.accessibilityIdentifier("watchResumeRecording")
         }
-        if [.starting, .recording, .pausing, .paused, .resuming].contains(recorder.state) {
+        if [.starting, .recording, .pausing, .paused, .resuming].contains(recorder.state)
+            || (recorder.isVideoMotion && recorder.videoMotion?.phase == .starting) {
             Button("Stop and save", systemImage: "stop.fill", role: .destructive) { recorder.stop() }
                 .accessibilityIdentifier("watchStopRecording")
         }

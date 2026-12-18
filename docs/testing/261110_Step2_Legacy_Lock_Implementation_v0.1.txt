@@ -1,0 +1,41 @@
+PadelStrokeLab Step 2 legacy v1 lock-order implementation
+10 November 2026. Source frozen for parent-controlled verification; no GREEN claim.
+
+Authority and approved contract
+Repository PadelStrokeLab.
+Parent-verified branch feature/watch-video-motion; parent owns Git/release state.
+Approved contract retained unchanged at
+docs/architecture/261110_Step2_Legacy_Lock_Contract_v0.1.txt
+SHA-256 b31a0ead6fca394fe5f4427c5986dcceb06af5856dbfc8495ca1b374238965d6.
+That artifact records the preimplementation proposal; this note records its release.
+Independent contract/test review cleared before parent authorized production work.
+
+Baseline evidence reported by parent
+RED1 failed compilation at two throwing #require lookups; both lookups were split
+before assertions without removing assertions. The original failure is preserved.
+RED2 ran against unchanged production: exit 1, two declarations / three cases,
+0.693 seconds, three expected notes-availability/import-success/errors-empty failures.
+Both notes/publication conflict-and-retry cases passed. This is intentional RED.
+Frozen source: docs/testing/261110_Step2_Legacy_Lock_RED_Source_v1.1.sha256.
+The isolated snapshot excluded only three unimplemented C2 test drafts; this RED
+does not establish complete-tree compilation or passing native/device behavior.
+
+Implemented delta and frozen identities
+OwnerPracticeDeletion.swift: move the existing blocking transaction acquisition
+before notes/publication ownership, after capture leases; add two explanatory lines.
+Production delta +6/-4 (10 changed lines); no other production file changed here.
+Before SHA-256 4cda24f46788d9c46bc6ce47ab43d5b42893e4a8428bddf06d75236361ecddf4.
+After SHA-256 784b00e220834619c4ee6fd013f887fc27b5842dbd1ba4627375f3b82587ac9c.
+Preserve v1 blocking/onLeaseContention behavior, sorted IDs, full ownership lifetime,
+all inventory/persistence/removal logic, limits/wire, and all v2 execution behavior.
+Additive OwnerPracticeDeletionV1LockOrderTests.swift: 154 lines, two declarations /
+three cases; SHA-256 b2d64feda5c2b2443d0498493b720f1b17efe5e7ef0ebfcf9803d699f5bd80af.
+
+Verification boundaries and next action
+Author verified exact pre-edit hashes and approved candidate hashes; read-only
+toolchain checks returned Xcode 27.0 (27A266a), iOS 27.0, watchOS 27.0.
+Author performed no build/test/Git/app-launch operation. Parent must run focused
+GREEN, existing v1 wait/recovery coverage and appropriate regressions, then obtain
+independent code review. No merge, release, readiness, or physical proof is implied.
+The separate import/export notes/transaction inversion remains documented in the
+approved contract for the export integration package; it is not fixed by this delta.

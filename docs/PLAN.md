@@ -1,4 +1,75 @@
-# Current checkpoint — corrected build7 candidate
+# Padel Master development plan
+
+**18 December 2026 · First private recording trial · Court collection on hold**
+
+Start with the [latest review corrections and playback check](testing/261218_Court_Mode_Switch_v1.0.md).
+
+The [December direction](261214_Development_Direction_v1.0.md) describes seven
+steps for the first trial. The [product specification](product/261016_App_Specifications_PSL-SPEC-001_v1.1.txt)
+covers the longer roadmap. Apply the [owner amendments](PRODUCT_AUTHORITY.md)
+to both, including the iOS and watchOS 27 minimum and the two-stroke scope.
+
+## Finish the first trial
+
+| Delivery | Work to finish | Evidence required |
+| --- | --- | --- |
+| Capture and protect | Retain original video, audio, motion, provenance, label edits and deletion history. Keep ordinary motion-only practice available. | Open two different sets, recover an interrupted operation and independently verify the exported originals. Missing samples, ambiguous ownership or a missing receipt must remain explicit. |
+| Prove the build | Complete the iPhone, Watch and shared tests. Verify the [source inventory](testing/261218_Court_Mode_Switch_Inputs_v1.0.sha256), signatures and both app versions. | Preserve each failure in the [test record](testing/261215_Court_Review_v1.0.md). Publish the approved candidate, run GitHub checks and obtain an independent review of that commit. |
+| Indoor rehearsal | Install on the paired devices. Follow the [bench checklist](261215_Court_Test_Readiness_v1.0.md) with disposable sets. | One forehand and one backhand, audible cue, wrist data, corrected labels, transfer after reconnect, local file verification and confirmed deletion on both devices. |
+| Court experiment | Record ten forehands then ten backhands. Speak clean, mishit or unsure. Review manually on iPhone. | Account for every attempt, including uncertain, missing or unmatched examples. Retain the originals privately. Repeat on another day before interpreting patterns. |
+
+## Decisions after the court experiment
+
+These are planned increments. The first trial must demonstrate that enough usable
+evidence survives real play before we select a recognition approach.
+
+1. **Validate detection.** Use video to mark contacts and ordinary racket movements. Hide previous labels when reviewing a sample twice. Measure missed contacts and false alarms before assessing forehand versus backhand and clean versus mishit. Evaluate on a different day and report separate results per stroke, including abstentions.
+2. **Build the personal companion.** Start with confirmed counts and comparable sessions. Keep wrist readings distinct from whole-body motion. Retain optional heart rate and the available 60- and 120-second recovery observations. Show coverage gaps. Explain validated findings with optional Apple Intelligence and provide the same facts when it is unavailable.
+3. **Expand one capability at a time.** Evaluate steps, distance, speed and optional outdoor location against known distances before displaying estimates. Assess new strokes, left-handed players and visual technique analysis separately. Use only permitted footage. Keep unsupported measurements unavailable. See the [technical plan](architecture/261020_Reference_Training_and_Statistics_Plan_v1.0.md).
+4. **Test across players.** Prove that a motion-only guest session cannot access or change the owner's app records or use an owner workout. Document system Health limitations before accepting a shared Watch. For a separate 5–10 person TestFlight trial, require participant consent, private recording, deletion, and evaluation on players excluded from training.
+5. **Prepare the social release.** Start with opt-in circles, shared summaries, privacy controls, moderation and reporting. Validate cross-account isolation before public distribution. Defer quality rankings until comparisons are fair across players and equipment. Add partners, teams, messaging and booking in separately approved releases.
+
+Each new sensitive feature needs a scoped design, test contract, approval and review.
+No automatic upload, paid study or public release is part of the court trial.
+
+## Earlier records
+
+# Previous completion plan — video and motion, 10 November 2026
+
+The current branch is `feature/watch-video-motion`, published HEAD `d240f02`,
+with newer uncommitted implementation/test changes and draft PR #5. The
+[reviewed seven-step completion plan](261025_Video_Motion_Completion_Plan_v1.0.md)
+remains the ordered execution reference.
+
+**Step 1 is locally complete.** The full iOS 27 phone coordinator suite passed
+18 declarations / 27 executions, zero failures/skips, 248.695 seconds. The
+corrected final source received independent bounded review; all 78 inputs
+matched after execution. See [Step 1 evidence](testing/261109_Phone_Stop_Rearm_Step1_v1.0.md)
+for the original failures, live-reply diagnosis, corrected test contracts and
+exact source identities. This is not CI, committed-HEAD review or device proof.
+
+**Step 2 remains in progress.** Versioned deletion/ACK execution, archive ownership,
+native draining and Core export have scoped passing evidence. Store admission and
+the latest exact queue-completion callback are independently source-cleared and
+passed their focused checks. Remaining namespace/lifetime admission, retained
+ownership proof, app legacy deletion and native export ownership are open. Current
+Core compilation remains blocked by the deliberately added namespace observer
+contract until its implementation lands; historical full-Core passes are not
+current integrated clearance. See [Step 2 evidence](testing/261109_Step2_Data_Lifecycle_Evidence_v1.0.md).
+
+**One next action:** finish the reviewed five-file namespace-admission package and
+verify its actual boundary/race checks. Off-tree retained-proof preparation and
+export test review may continue without live-source conflicts. Preserve the
+owner-approved existing limits and all retained history.
+Camera navigation, synchronized replay, integrated verification,
+current CI and physical installation remain later steps. The new video build is
+**not installed or court-ready**. No new product scope is introduced.
+
+All checkpoints below are retained history. See the [Gate Card](../GATE_CARD.md).
+
+---
+
+# Historical checkpoint — corrected build7 candidate
 
 23 October2026. Branch `feature/guided-padel-setup`, amendment base `e43eb7fb25dc2bcdafca7ab5ca060d3926a96d64`. CI39880508648 failed two Watch terminal-state tests and one phone independent-reader test; all27 phone UI executions passed. The proven clock-boundary production defect and separately verified fixture race are corrected and source-reviewed. [Deadline correction](testing/261023_Practice_Deadline_Correction_v1.0.md); [phone fixture](testing/261023_Phone_Review_Fixture_Isolation_v1.0.md).
 
@@ -7,7 +78,7 @@ Core390/29 and phone app-host74/125 pass, zero failures/skips. Watch test produc
 One next action: publish and complete full exact-head Core/Phone/Watch/foundation plus committed review, then install/verify iPhone and Watch separately. No installation, physical pass, merge or release claimed. PR#3 records later exact-commit outcomes without changing tested HEAD; earlier checkpoints below are historical.
 
 ---
-# Current checkpoint — mounted runtime validation
+# Previous checkpoint — mounted runtime validation
 
 23 October2026. Branch `feature/guided-padel-setup`, amendment base `c8cbb67efb35be3be539b1d6bf2392179c29615a`. CI39872894389 passed fullCore388tests but failed first Watch boot on missing runtime-bundle resolution; later builds/app suites were skipped. [Retained outcome and correction](testing/261023_CI_Runtime_Validation_v1.0.md) separate app evidence from runtime preparation failure; its cause remains unproven.
 

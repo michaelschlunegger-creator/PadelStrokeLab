@@ -19,6 +19,25 @@ private func ownerStoreBinding(authority: OwnerPracticeIdentity, recordingID: UU
 }
 
 @Suite struct OwnerPracticeStoreTests {
+    @Test func singleCopyCannotRaceOwnerPublicationOrDeleteRetainedContext() throws {
+        let f = try RecordingDirectoryFixture(), store = try ownerStore(f.root)
+        let paths = try RecordingPaths(base: f.root), authority = try ownerTestIdentity()
+        try store.enroll(authority)
+        let id = recordingTestID, binding = try ownerStoreBinding(authority: authority)
+        try RecordingLocalCopies.withLegacyRecording(recordingID: id, paths: paths, connectivity: nil) {
+            #expect(throws: (any Error).self) { try store.publish(binding, expectedRevision: authority.revision) }
+        }
+        _ = try store.publish(binding, expectedRevision: authority.revision)
+        #expect(throws: (any Error).self) {
+            try RecordingLocalCopies.deleteLegacyPhoneCopy(recordingID: id, paths: paths, connectivity: nil)
+        }
+        try RecordingLocalTransaction(recordingID: id, notesRoot: paths.notesRoot).requireAvailable()
+        let other = UUID(), late = try ownerStoreBinding(authority: authority, recordingID: other)
+        try RecordingLocalCopies.deleteLegacyPhoneCopy(recordingID: other, paths: paths, connectivity: nil)
+        #expect(throws: (any Error).self) { try store.publish(late, expectedRevision: authority.revision) }
+        #expect(try store.inspectContext(recordingID: other) == .missing)
+    }
+
     @Test func freshNamespaceHasNoAuthorityAndEnrollmentSurvivesReopen() throws {
         let fixture = try RecordingDirectoryFixture()
         do {

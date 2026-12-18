@@ -1359,16 +1359,27 @@ final class OwnerLifecycleFixture {
          afterPublication: (@MainActor (OwnerContextPublication) async -> Void)? = nil,
          beforeWriterDrain: (@MainActor () async -> Void)? = nil,
          beforeTelemetryPublication: (@MainActor (OwnerPracticeTelemetry) async throws -> Void)? = nil,
-         baselineInstant: OwnerTelemetryInstant? = nil) async throws {
+         baselineInstant: OwnerTelemetryInstant? = nil, injectDeletionConnectivity: Bool = false,
+         storageValidation: @escaping @MainActor () -> String? = { nil },
+         connectivityFactory: (@MainActor (RecordingPaths) -> RecordingConnectivity)? = nil) async throws {
         try requireOwnerLifecycleHost()
         let environment = try WatchRuntimeEnvironment.resolve(arguments: ["--owner-watch-fixture=\(UUID().uuidString)"], environment: [:])
         let clock = OwnerLifecycleClock(baselineInstant: baselineInstant), workout = OwnerLifecycleWorkoutBackend()
         let driver = WatchWorkoutDriver(backend: workout, allowsHardware: false)
         let heart = OwnerLifecycleHeartHardware()
         let heartRate = try OwnerHeartRateSource(hardware: heart, environment: environment)
+        let deletionConnection: RecordingConnectivity?
+        try #require(!injectDeletionConnectivity || connectivityFactory == nil, "Use one retained fixture connection")
+        if injectDeletionConnectivity || connectivityFactory != nil {
+            try environment.prepareFixtureDirectory()
+            let fixtureBase = try #require(environment.base), paths = try RecordingPaths(base: fixtureBase)
+            deletionConnection = connectivityFactory?(paths) ?? RecordingConnectivity(paths: paths,
+                backgroundStateProvider: { .init(activated: true, hasContentPending: false) },
+                backgroundTimeout: 5, enableNativeVideoTransport: false)
+        } else { deletionConnection = nil }
         let services = WatchRecordingServices(environment: environment, afterPublication: afterPublication,
             workout: injectWorkout ? driver : nil, heartRate: heartRate, practiceClock: { try clock.now },
-            beforeTelemetryPublication: beforeTelemetryPublication)
+            beforeTelemetryPublication: beforeTelemetryPublication, injectedConnectivity: deletionConnection)
         let owner = try #require(services.coordinator)
         try await owner.load()
         let authority = try OwnerPracticeIdentity.enrolled(ownerID: UUID(), phoneInstallationEpoch: UUID(),
@@ -1386,7 +1397,7 @@ final class OwnerLifecycleFixture {
         let source = try WatchMotionSource(hardware: motion, environment: environment)
         let model = WatchRecorderModel(preparationSettingsProvider: {
             .init(wrist: .right, crownDescription: "Crown right", unavailableReason: nil, frequencyDescription: "Injected native motion")
-        }, services: services, motionSource: injectMotion ? source : nil, beforeWriterDrain: beforeWriterDrain, storageValidation: { nil })
+        }, services: services, motionSource: injectMotion ? source : nil, beforeWriterDrain: beforeWriterDrain, storageValidation: storageValidation)
         self.services = services; self.owner = owner; self.preparation = preparation
         self.practice = try #require(services.practice)
         self.workout = workout; self.driver = driver; self.heart = heart; self.heartRate = heartRate

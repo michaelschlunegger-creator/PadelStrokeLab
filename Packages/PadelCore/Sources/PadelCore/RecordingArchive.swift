@@ -103,8 +103,63 @@ public enum RecordingArchive {
     private static let magic = Data("PSLBND01".utf8)
     private static let block = 65_536
 
+    /// Ownership inspection only: checks the original nested bytes without import,
+    /// temporary files or a measurement-quality claim. Pending members stay opaque.
+    static func inspectOwnedMetadata(size: Int, expectedID: UUID,
+                                     read: (Int) throws -> Data) throws -> Data {
+        guard size >= 44, size <= maximumBytes else { throw RecordingError.limit("embedded archive bytes") }
+        var consumed = 0, hash = SHA256()
+        func take(_ count: Int) throws -> Data {
+            guard count >= 0, count <= size - consumed else { throw RecordingError.integrity("embedded archive length") }
+            let bytes = try read(count)
+            guard bytes.count == count else { throw RecordingError.integrity("truncated embedded archive") }
+            consumed += count; hash.update(data: bytes)
+            return bytes
+        }
+        guard try take(8) == magic else { throw RecordingError.integrity("embedded archive magic") }
+        let length = try take(4).enumerated().reduce(0) { $0 | (Int($1.element) << (8 * $1.offset)) }
+        guard length > 0, length <= block else { throw RecordingError.limit("embedded archive header") }
+        let header: ArchiveHeader = try RecordingJSON.decode(take(length), limit: block)
+        try header.validate()
+        guard header.recordingID == expectedID,
+              header.entries.contains(where: { $0.name == "notes/labels.json" }),
+              header.entries.reduce(44 + length, { $0 + $1.byteCount }) == size else {
+            throw RecordingError.integrity("embedded owner archive inventory")
+        }
+        var metadata: Data?
+        for entry in header.entries {
+            var remaining = entry.byteCount, memberHash = SHA256()
+            var retained = Data()
+            while remaining > 0 {
+                let bytes = try take(min(block, remaining))
+                remaining -= bytes.count; memberHash.update(data: bytes)
+                if entry.name == "raw/metadata.json" { retained.append(bytes) }
+            }
+            guard hex(memberHash.finalize()) == entry.sha256 else { throw RecordingError.integrity("embedded member checksum") }
+            if entry.name == "raw/metadata.json" { metadata = retained }
+        }
+        let footer = Data(hash.finalize())
+        guard try take(32) == footer, consumed == size, let metadata else {
+            throw RecordingError.integrity("embedded archive checksum or metadata")
+        }
+        let decoded = try RecordingChunkCodec.decodeMetadata(metadata)
+        guard decoded.recordingID == expectedID, try RecordingChunkCodec.encodeMetadata(decoded) == metadata else {
+            throw RecordingError.integrity("embedded metadata identity")
+        }
+        return metadata
+    }
+
     public static func write(recordingID: UUID, rawRoot: URL, timeline: CaptureTimeline,
                              destination: URL, labels: [RecordingAttemptLabel] = []) throws -> RecordingArchiveReceipt {
+        try publish(recordingID: recordingID, rawRoot: rawRoot, timeline: timeline,
+                    destination: destination, labels: labels, ledger: nil)
+    }
+
+    // A new automatic transfer publishes both the archive and the ledger
+    // under one outbox lock. The raw capture lease always comes first.
+    static func publish(recordingID: UUID, rawRoot: URL, timeline: CaptureTimeline,
+                        destination: URL, labels: [RecordingAttemptLabel] = [],
+                        ledger: RecordingTransferLedger?) throws -> RecordingArchiveReceipt {
         let lease = try RecordingCaptureLease(recordingID: recordingID, rawRoot: rawRoot)
         defer { withExtendedLifetime(lease) {} }
         let report = try RecordingStore.inspect(root: rawRoot, recordingID: recordingID)
@@ -137,47 +192,60 @@ public enum RecordingArchive {
         let header = ArchiveHeader(schemaVersion: 1, recordingID: recordingID, status: report.status.rawValue, entries: entries)
         try header.validate()
         let headerBytes = try RecordingJSON.encode(header, limit: block)
-        let destinationRoot = try AnnotationFiles.root(destination.deletingLastPathComponent())
-        defer { close(destinationRoot) }
-        try AnnotationFiles.safeName(destination.lastPathComponent)
-        let temporaryKind = RecordingLocalCopies.isAutomaticOutboxName(destination.lastPathComponent, recordingID: recordingID) ? "auto" : "export"
-        let temporary = ".pending-\(temporaryKind)-\(recordingID.uuidString)-\(UUID().uuidString)"
-        let out = openat(destinationRoot, temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
-        guard out >= 0 else { throw AnnotationFiles.error("create archive") }
-        defer { close(out) }
-        var hash = SHA256()
-        var count = 0
-        func emit(_ data: Data) throws {
-            try AnnotationFiles.write(data, fd: out); hash.update(data: data); count += data.count
-        }
-        try emit(magic)
-        var length = UInt32(headerBytes.count).littleEndian
-        try withUnsafeBytes(of: &length) { try emit(Data($0)) }
-        try emit(headerBytes)
-        for entry in entries {
-            if let bytes = noteBytes[entry.name] { try emit(bytes) }
-            else {
-                let (fd, size) = try AnnotationFiles.openFile(String(entry.name.dropFirst(4)), directory: raw)
-                defer { close(fd) }
-                guard size == entry.byteCount else { throw RecordingError.integrity("source file changed") }
-                let digest = try consume(fd, size: size) { try emit($0) }
-                guard digest == entry.sha256 else { throw RecordingError.integrity("source bytes changed") }
+        let target = try OwnerBundleAnchor(destination.deletingLastPathComponent())
+        return try RecordingNamespace.withLock(target) { scope in
+            let destinationRoot = scope.fd
+            if let ledger {
+                try scope.check(ledger.directory)
+                guard try ledger.load(recordingID) == nil else { throw RecordingError.integrity("existing transfer") }
             }
+            try scope.reserve(ledger == nil ? 2 : 3)
+            try AnnotationFiles.safeName(destination.lastPathComponent)
+            let temporaryKind = RecordingLocalCopies.isAutomaticOutboxName(destination.lastPathComponent, recordingID: recordingID) ? "auto" : "export"
+            let temporary = ".pending-\(temporaryKind)-\(recordingID.uuidString)-\(UUID().uuidString)"
+            let out = openat(destinationRoot, temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+            guard out >= 0 else { throw AnnotationFiles.error("create archive") }
+            defer { close(out) }
+            var hash = SHA256()
+            var count = 0
+            func emit(_ data: Data) throws {
+                try AnnotationFiles.write(data, fd: out); hash.update(data: data); count += data.count
+            }
+            try emit(magic)
+            var length = UInt32(headerBytes.count).littleEndian
+            try withUnsafeBytes(of: &length) { try emit(Data($0)) }
+            try emit(headerBytes)
+            for entry in entries {
+                if let bytes = noteBytes[entry.name] { try emit(bytes) }
+                else {
+                    let (fd, size) = try AnnotationFiles.openFile(String(entry.name.dropFirst(4)), directory: raw)
+                    defer { close(fd) }
+                    guard size == entry.byteCount else { throw RecordingError.integrity("source file changed") }
+                    let digest = try consume(fd, size: size) { try emit($0) }
+                    guard digest == entry.sha256 else { throw RecordingError.integrity("source bytes changed") }
+                }
+            }
+            let footer = Data(hash.finalize())
+            try emit(footer)
+            try AnnotationFiles.sync(out)
+            // Reinspect after reading: active recordings are not eligible for immutable export.
+            let after = try RecordingStore.inspect(root: rawRoot, recordingID: recordingID)
+            guard after.status == report.status, after.chunks == report.chunks, after.issues == report.issues,
+                  after.finalization == report.finalization else { throw RecordingError.integrity("recording changed during export") }
+            try scope.check(destinationRoot)
+            guard linkat(destinationRoot, temporary, destinationRoot, destination.lastPathComponent, 0) == 0 else {
+                throw AnnotationFiles.error("publish archive")
+            }
+            guard unlinkat(destinationRoot, temporary, 0) == 0 else { throw AnnotationFiles.error("unlink archive temporary") }
+            try AnnotationFiles.sync(destinationRoot)
+            let receipt = RecordingArchiveReceipt(recordingID: recordingID, bundleSHA256: hex(hash.finalize()),
+                                                  byteCount: count, streams: coverage(report))
+            if let ledger {
+                try ledger.save(RecordingTransferRecord(schemaVersion: 1, receipt: receipt,
+                    fileName: destination.lastPathComponent, state: .queued), borrowing: scope)
+            }
+            return receipt
         }
-        let footer = Data(hash.finalize())
-        try emit(footer)
-        try AnnotationFiles.sync(out)
-        // Reinspect after reading: active recordings are not eligible for immutable export.
-        let after = try RecordingStore.inspect(root: rawRoot, recordingID: recordingID)
-        guard after.status == report.status, after.chunks == report.chunks, after.issues == report.issues,
-              after.finalization == report.finalization else { throw RecordingError.integrity("recording changed during export") }
-        guard linkat(destinationRoot, temporary, destinationRoot, destination.lastPathComponent, 0) == 0 else {
-            throw AnnotationFiles.error("publish archive")
-        }
-        guard unlinkat(destinationRoot, temporary, 0) == 0 else { throw AnnotationFiles.error("unlink archive temporary") }
-        try AnnotationFiles.sync(destinationRoot)
-        return RecordingArchiveReceipt(recordingID: recordingID, bundleSHA256: hex(hash.finalize()),
-                                       byteCount: count, streams: coverage(report))
     }
 
     public static func importBundle(from source: URL, rawRoot: URL, notesRoot: URL) throws -> RecordingArchiveReceipt {
@@ -187,6 +255,8 @@ public enum RecordingArchive {
     /// Fault seam only: production always executes durable writes and verification.
     static func importBundle(from source: URL, rawRoot: URL, notesRoot: URL,
                              expectedIdentity: UUID? = nil, expectedDigest: String? = nil,
+                             beforeWrite: (() throws -> Void)? = nil, onContention: (() -> Void)? = nil,
+                             beforeAnnotations: (() throws -> Void)? = nil,
                              beforeReceipt: () throws -> Void) throws -> RecordingArchiveReceipt {
         let sourceRoot = try AnnotationFiles.root(source.deletingLastPathComponent())
         defer { close(sourceRoot) }
@@ -209,17 +279,24 @@ public enum RecordingArchive {
         guard expectedIdentity.map({ $0 == header.recordingID }) ?? true else {
             throw RecordingError.integrity("transport recording identity")
         }
-        let transaction = try RecordingLocalTransaction(recordingID: header.recordingID, notesRoot: notesRoot)
+        let transaction = try RecordingLocalTransaction(recordingID: header.recordingID, notesRoot: notesRoot, onContention: onContention)
         defer { withExtendedLifetime(transaction) {} }
         try transaction.requireAvailable()
+        try beforeWrite?()
         guard header.entries.reduce(0, { $0 + $1.byteCount }) + 12 + length + 32 == size else {
             throw RecordingError.integrity("archive declared length")
         }
-        let root = try AnnotationFiles.root(rawRoot)
-        defer { close(root) }
-        let stagingName = ".incoming-\(header.recordingID.uuidString)-\(UUID().uuidString)"
-        let staging = try AnnotationFiles.directory(stagingName, parent: root, create: true)
-        defer { close(staging) }
+        let rawAnchor = try OwnerBundleAnchor(rawRoot)
+        let root = rawAnchor.fd, id = header.recordingID.uuidString
+        let stagingName = ".incoming-\(id)-\(UUID().uuidString)"
+        let stageAnchor = try RecordingNamespace.withLock(rawAnchor) { scope in
+            let replay = try OwnerBundleNode.at(id, parent: root, directory: true) != nil
+            try scope.reserve(replay ? 1 : 2)
+            guard mkdirat(root, stagingName, 0o700) == 0 else { throw AnnotationFiles.error("stage raw recording") }
+            try AnnotationFiles.sync(root)
+            return try OwnerBundleAnchor(rawRoot.appendingPathComponent(stagingName))
+        }
+        let staging = stageAnchor.fd
         let stageRaw = try AnnotationFiles.directory(header.recordingID.uuidString, parent: staging, create: true)
         defer { close(stageRaw) }
         var notes: [String: Data] = [:]
@@ -266,38 +343,78 @@ public enum RecordingArchive {
         }
         let receipt = RecordingArchiveReceipt(recordingID: header.recordingID, bundleSHA256: hex(hash.finalize()),
                                                byteCount: size, streams: coverage(report))
+        try beforeAnnotations?()
+        try stageAnchor.check()
         let annotations = try SessionAnnotationsStore(root: notesRoot)
         if let existing = try annotations.loadReceipt(recordingID: header.recordingID), existing != receipt {
             throw RecordingError.integrity("conflicting recording receipt")
         }
         // An earlier crash may have installed raw data without its final receipt. Compare every
         // original byte before completing notes; never overwrite the existing raw directory.
-        let existing: Int32
-        do { existing = try AnnotationFiles.directory(header.recordingID.uuidString, parent: root, create: false) }
-        catch RecordingError.io(_, let code) where code == ENOENT { existing = -1 }
-        if existing >= 0 {
-            defer { close(existing) }
-            try matches(existing, entries: header.entries.filter { $0.name.hasPrefix("raw/") })
-        } else {
-            guard renameatx_np(staging, header.recordingID.uuidString, root, header.recordingID.uuidString, UInt32(RENAME_EXCL)) == 0 else {
+        let stagedNode = try OwnerBundleNode(fd: stageRaw, directory: true)
+        let rawEntries = header.entries.filter { $0.name.hasPrefix("raw/") }
+        try matches(stageRaw, entries: rawEntries)
+        let installed = try RecordingNamespace.withLock(rawAnchor) { scope -> OwnerBundleNode in
+            try stageAnchor.check()
+            guard try OwnerBundleNode.at(id, parent: staging, directory: true) == stagedNode else {
+                throw RecordingError.integrity("staged recording changed")
+            }
+            if let node = try OwnerBundleNode.at(id, parent: root, directory: true) {
+                try scope.reserve(0)
+                let existing = try AnnotationFiles.directory(id, parent: root, create: false)
+                defer { close(existing) }
+                guard try OwnerBundleNode(fd: existing, directory: true) == node else {
+                    throw RecordingError.integrity("existing recording changed")
+                }
+                try matches(existing, entries: rawEntries)
+                return node
+            }
+            try scope.reserve(1)
+            guard renameatx_np(staging, id, root, id, UInt32(RENAME_EXCL)) == 0 else {
                 throw AnnotationFiles.error("install raw recording")
             }
             try AnnotationFiles.sync(root)
+            return stagedNode
         }
+        func verifyInstalled() throws {
+            try rawAnchor.check()
+            guard try OwnerBundleNode.at(id, parent: root, directory: true) == installed else {
+                throw RecordingError.integrity("installed recording changed")
+            }
+        }
+        // Removing our pinned, empty stage only decreases the count. Taking
+        // another growth lock here can strand the last slot after a good import.
+        func removeEmptyStage() throws {
+            try stageAnchor.check()
+            guard unlinkat(root, stagingName, AT_REMOVEDIR) == 0 else { throw AnnotationFiles.error("remove staging root") }
+            try AnnotationFiles.sync(root)
+        }
+        try verifyInstalled()
+        if installed == stagedNode { try removeEmptyStage() }
         try annotations.saveTimeline(timeline)
-        // A verified retry never rewrites owner edits. Only seed absent label files.
         try annotations.seedLabels(labels, recordingID: header.recordingID)
         try beforeReceipt()
-        try annotations.saveReceipt(receipt)
-        // Cleanup only the fully verified private staging copy; failures remain visible for diagnosis.
-        if existing >= 0 {
-            for entry in header.entries where entry.name.hasPrefix("raw/") {
+        try verifyInstalled()
+        let final = try AnnotationFiles.directory(id, parent: root, create: false)
+        defer { close(final) }
+        guard try OwnerBundleNode(fd: final, directory: true) == installed else {
+            throw RecordingError.integrity("final recording changed")
+        }
+        try matches(final, entries: rawEntries)
+        if installed != stagedNode {
+            try stageAnchor.check()
+            guard try OwnerBundleNode.at(id, parent: staging, directory: true) == stagedNode else {
+                throw RecordingError.integrity("staged recording changed")
+            }
+            try matches(stageRaw, entries: rawEntries)
+            for entry in rawEntries {
                 guard unlinkat(stageRaw, String(entry.name.dropFirst(4)), 0) == 0 else { throw AnnotationFiles.error("remove verified stage file") }
             }
-            guard unlinkat(staging, header.recordingID.uuidString, AT_REMOVEDIR) == 0 else { throw AnnotationFiles.error("remove verified stage") }
+            guard unlinkat(staging, id, AT_REMOVEDIR) == 0 else { throw AnnotationFiles.error("remove verified stage") }
+            try removeEmptyStage()
         }
-        guard unlinkat(root, stagingName, AT_REMOVEDIR) == 0 else { throw AnnotationFiles.error("remove staging root") }
-        try AnnotationFiles.sync(root)
+        try verifyInstalled()
+        try annotations.saveReceipt(receipt)
         return receipt
     }
 

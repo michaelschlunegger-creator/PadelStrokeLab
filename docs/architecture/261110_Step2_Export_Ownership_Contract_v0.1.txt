@@ -1,0 +1,155 @@
+PadelStrokeLab Step 2 export cleanup, liveness and retained resource ownership
+10 November 2026. OFF-TREE CONTRACT/TESTS ONLY; no production release or run.
+Author: current Codex model in the assigned Astra foundational role. Root owns
+G0/toolchain verification, independent review, source promotion and all execution.
+
+Authority and purpose
+Approved completion plan docs/261025_Video_Motion_Completion_Plan_v1.0.md, section
+3 Step 2, requires combined export/readback, explicit active/partial treatment,
+prepared-output cleanup and reader/player ownership defined before later replay.
+Step 4 supplies the real reader/player; Step 5 supplies native release/race proof.
+This package completes reusable Core ownership, not app activation or court GO.
+Repository PadelStrokeLab; parent-managed
+feature/watch-video-motion. C2 concurrently owns OwnerPracticeDeletion.swift and
+RecordingConnectivity.swift: neither file may be edited by this package.
+
+Smallest reusable implementation scope
+1. VideoMotionArchive.swift: exact-owned prepare failure/cancellation cleanup,
+   explicit discard, one retained publication lease using the existing Store,
+   reusing the current inspection/authority validation rather than another reader.
+2. OwnerPracticeBundle.swift: sorted blocking transactions before shared notes;
+   internal observer-only write overload forwarding the existing contention hook.
+3. VideoMotionStore.swift ONLY if a narrow checked-session/anchor operation is needed
+   for safe discard. Reuse existing owner/root witnesses; no alternate path owner.
+Prefer two production files; hard three for this Core package. Estimate <=450
+production changed lines, <=500 tests, <=250 docs. Split before eight production
+files, 2,500 total changed lines or more than two high-risk domains: concurrency/
+resource lifetime; local filesystem/export integrity. No ownership framework.
+
+Unchanged behavior and explicit selection
+Existing prepare(base,binding,raw,includeMedia,allowPartial,current) already means:
+- raw nil omits raw.pslrecording/context.json; a checked snapshot includes the
+  binding's exact recording/context from immutable practice components. No Health
+  telemetry is embedded, even if the source practice retains it.
+- includeMedia selects original media bytes. Session and media-index history remain
+  in the archive even when media bytes are omitted; omission remains explicit.
+- Any omitted raw/media, nonclosed session, incomplete media or non-userStopped raw
+  makes the archive partial; allowPartial must explicitly permit it. No inference
+  of clean contact, playable media or synchronized timing follows from file hashes.
+- Reserved sessions, recording media, live Store writers and raw capture leases
+  reject preparation. Reuse existing active/partial tests; never silently stop capture.
+- PSLVID01, entry grammar, independent full readback, per-entry/aggregate limits,
+  SHA checks and original labels/mappings/revision history remain unchanged.
+The four-way selection test records both/raw-only/media-only/metadata-only behavior
+already expressible by Core. It does not authorize adding all four choices to UI.
+
+Prepare failure/cancellation and bounded cleanup
+- Install cleanup immediately after creating the unique pending file. On any error,
+  remove only that invocation's exact owned file, never sweep sibling names.
+- Use retained descriptors and existing root/session/parent identity checks; verify
+  named node identity and one-link regular-file type before unlink/fsync. If an
+  ancestor or name was replaced, fail closed and preserve both original/moved and
+  replacement bytes. Never fall back to a URL-based recursive removal.
+- Cover the pending name and any already-renamed final name owned by this attempt;
+  successful return transfers cleanup responsibility to the caller's prepared value.
+- Add cooperative Task cancellation checks at entry, bounded copy iterations and
+  immediately before final rename/publication. A cancelled operation cannot return
+  a publication candidate. Always release Store/publication descriptors on failure.
+- Cleanup failure remains a surfaced error/pending cleanup state, not successful
+  cancellation. Preserve the primary failure context. No retry loop hides failure.
+- Unknown files, historical output and substituted nodes remain untouched. Crash
+  leftovers are still visible for existing checked deletion; no broad orphan sweeper.
+
+Narrow proposed public surface (names for contract review)
+VideoMotionArchive.discard(_ prepared: VideoMotionPreparedArchive, base: URL) throws
+VideoMotionArchive.acquirePublication(_ prepared: VideoMotionPreparedArchive,
+    base: URL, current: () throws -> OwnerChannelSnapshot) throws -> VideoMotionExportLease
+VideoMotionExportLease: final non-Sendable owner with public read-only url: URL
+    and public func close() throws. Use on one existing serialized executor.
+- Keep VideoMotionPreparedArchive's existing value fields and public compatibility.
+  Add only private exact-created-file/ancestor witnesses needed to prevent a byte-
+  identical replacement from being deleted. No persistent format or schema change.
+- acquirePublication reuses the same independent inspection and before/after current
+  authority/session/media checks while retaining the actual VideoMotionStore lease
+  in the returned object. Do not call an API that recursively acquires that lease.
+- The bare compatibility publicationURL validates only its synchronous call. Existing
+  tests keep that meaning; new app sharing must use acquirePublication and retain it.
+  A bare URL cannot guarantee lifetime while an external share consumer opens it.
+- While the lease is alive, new destructive cleanup/writer acquisition reports busy
+  without private-data removal or false completion. The focused legacy test also
+  requires no new intent; existing v2 fence/pending state retains its own contract.
+  Global exclusion is already the Store contract; no new per-session lock model.
+- close removes only its exact prepared file, syncs the checked directory and releases
+  resources. Repeated successful close/discard is harmless. Cleanup failure releases
+  the Store but must be surfaced; repeated close cannot convert that failure to success.
+- discard is authorized cleanup, not permission to read/share. It must work after
+  owner withdrawal, yet refuse a foreign/replaced base, directory, symlink, hardlink
+  or same-name replacement. Already-absent file is success only in its verified
+  original namespace, or with verified completed deletion of that owned session.
+- Deinit is a final lease-release fallback, not proof of completed cleanup. Explicit
+  caller close/error handling is required; no destructor is a substitute for a drain.
+
+Concrete import/export lock-order correction
+OwnerPracticeBundle.write currently takes LOCK_SH|LOCK_NB on notes (line126), then
+blocking sorted RecordingLocalTransaction objects (129-132). RecordingArchive import
+holds transaction (260), then blocks on notes when saving timeline/labels (337-339;
+SessionAnnotations.swift179/208). Thus normal import and export can deadlock without
+any deletion. Move the existing transaction block before notes, preserve blocking
+semantics, sorted unique set ordering, lifetime and requireAvailable checks. The
+later notes acquisition remains nonblocking: conflict releases transactions and
+temporary output, leaves originals unchanged, and permits explicit retry.
+Proposed internal write overload adds only onTransactionContention: (() -> Void)?
+and forwards it to existing RecordingLocalTransaction.onContention. Public write
+keeps its signature and forwards nil. No global hook or fake lock-permission flag.
+
+Reader/player contract for Step 4 (documentation only here)
+- The existing serialized library owner holds VideoMotionStore for the lifetime of
+  an actual retained reader/player; checked immutable raw receipt access additionally
+  retains its existing publication ownership as needed. Never keep an unowned URL
+  or reopen raw/media paths after the owner's release/generation change.
+- Route any label publication through that same retained Store owner, not recursive
+  reacquisition. New writer/export actions must explicitly close an incompatible
+  current reader first; no silent concurrent ownership is introduced.
+- Deletion/withdrawal first fences new admission, invalidates the generation and
+  pending share/reader creation, cancels outstanding work, and awaits actual native
+  consumer stop and file-read completion. Only then close the Core lease and attempt
+  Core deletion. A failed/cancelled drain remains pending; no timer proves closure.
+- Late work may never republish a URL or restart playback. Offscreen/background and
+  share-completion/cancel callbacks route to explicit serialized cleanup.
+- AVPlayer/AVAsset resource-release behavior and cancellation ordering need real
+  native tests in Steps4/5. These Core tests cannot establish native playback proof.
+
+Explicit package split / non-goals
+E-Core (this draft): cleanup/liveness, retained publication, reader contract.
+E-App (separately reviewed after Core GREEN): RecordingLibraryRepository and model
+own the preparation/lease on their existing worker/actor; expose explicit media/raw/
+partial selection through existing detail/export presentation; replace unowned URL
+publication with a share completion/cancel path that closes the retained lease.
+The current app has no VideoMotionArchive callsite; do not claim activation from Core.
+E-Admission (separate contract/tests before activation): reserve actual producer/file/
+operation capacity against the deletion and export bounds listed in the companion
+inventory. No silent truncation, automatic eviction, bigger wire or one-set shortcut.
+No camera/replay UI, AVPlayer implementation, cloud, automatic upload, new archive
+format, general store/registry, new task framework, migration or broad cleanup here.
+
+Tests and review/run sequence
+- VideoMotionExportCleanupTests: existing APIs only; runtime RED should expose owned
+  scratch leakage after late cancellation/withdrawal and ignored Task cancellation.
+  Include exact selection/readback/unchanged originals and namespace-replacement safety.
+- OwnerPracticeExportLockOrderTests: real importer paused at beforeAnnotations, real
+  export contention callback, real separate notes flock probe. If baseline inverted,
+  abort importer before entering notes, so RED terminates. Conflict/retry must release
+  transactions and independently publish/verify the resulting practice bundle.
+- VideoMotionExportLeaseTests: actual Store ownership blocks real legacy deletion,
+  explicit close/discard cleanup, withdrawn permission, exact file substitutions and
+  unrelated prepared/unknown siblings. V2 remains covered by existing executor tests;
+  app/native close ordering and C2 transport integration stay outside this file.
+- Ten declarations / twenty cases in this initial draft. Stage all throwing
+  operations into locals before Boolean #expect/#require; throwing assertions keep
+  explicit throws closures. No test or compilation has run for these drafts.
+- Independent contract/test review precedes any implementation. Root can first run
+  the existing-API cleanup file alone. The two proposed API files initially compile-
+  fail until their interfaces exist. For lock-inversion runtime RED, root may approve
+  observer-only instrumentation in a snapshot, with a separate source manifest;
+  never call that an unchanged-production runtime run. Then release minimal code,
+  run focused GREEN/regressions, review exact diff and update GitHub evidence.

@@ -285,6 +285,25 @@ public struct OwnerPracticeTelemetry: Equatable, Sendable {
     public private(set) var status: OwnerTelemetryStatus = .open
     public private(set) var finalization: OwnerTelemetryFinalization?
     public var eventCount: Int { consentSegments.count + observations.count + events.count }
+
+    /// Preserve exact set and clock values while stripping Health records. The
+    /// canonical encoder derives the provenance table from the remaining samples.
+    func bundleProjection() throws -> Data {
+        guard let finalization else { throw OwnerPracticeBundleError.integrity }
+        var projected = self
+        projected.sampleRecords = []
+        projected.observations = []
+        projected.events = events.filter { [.clockDiscontinuity, .interrupted, .durationLimit].contains($0.reason) }
+        projected.exclusionCounts = [:]
+        for event in projected.events {
+            projected.exclusionCounts[event.reason, default: 0] += event.count
+        }
+        projected.finalization = OwnerTelemetryFinalization(status: finalization.status, endedAt: finalization.endedAt,
+            absenceReasons: finalization.absenceReasons, recordingIDs: finalization.recordingIDs,
+            sampleCount: 0, eventCount: projected.eventCount)
+        return try projected.encoded()
+    }
+
     public var canonicalContentByteCount: Int { (try? encoded().count) ?? Self.maximumBytes + 1 }
     public var conflictGroups: [OwnerTelemetryConflictGroup] {
         Dictionary(grouping: sampleRecords, by: { $0.sample.id }).filter { $0.value.count > 1 }

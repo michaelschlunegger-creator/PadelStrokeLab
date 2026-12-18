@@ -1,0 +1,189 @@
+STEP 2 — APP ACTIVATION PRODUCTION-PATH TEST DEFINITIONS v0.1
+10 November 2026. OFF-TREE DEFINITIONS; no tests authored/executed yet.
+Companion: 261110_Step2_App_Activation_Contract_v0.1.txt.
+
+PLACEMENT / PROOF RULES
+Amend the existing phone and Watch OwnerPracticeDeletionTests.swift plus the
+explicitly approved narrow OwnerLifecycleFixture connection opt-in in Watch
+OwnerHeartRateLifecycleTests.swift. Other fixture defaults remain unchanged.
+Keep existing tests and assertions; make legacy wire fixtures explicitly v1
+where originating behavior now intentionally becomes v2. Add an explicit v1
+inbound/retained-retry test before changing an old test's originating version.
+Use real RecordingLibraryModel / PracticeSetupModel and WatchRecordingServices /
+OwnerCaptureCoordinator, their existing serialized workers, actual files and
+real RecordingConnectivity.receiveUserInfo/resumePracticeDeletions paths.
+Direct Core calls alone do not prove app activation. No alternate channel or
+fake deletion executor. Native seams isolate hardware/transport, not closure,
+filesystem leases, authoritative stores or deletion behavior.
+Use bounded async-safe barriers and observed state; never sleeps as completion
+proof or blocking semaphore waits on a cooperative async executor. Keep original
+timeouts. Release every held barrier in cleanup and capture the first failure.
+Fixtures create valid owner contexts, matching clock calibration, labels files,
+scoped raw/archives and completed telemetry through actual writers. Do not edit
+away strict metadata, proof, absence, ownership or archive assertions.
+Snapshot originals/unknown siblings/independent export bytes before each race.
+
+PHONE DEFINITIONS
+P1 — Originating app deletion waits for real combined native completion.
+Entry: RecordingLibraryModel.deletePractice, existing combined coordinator with
+fixture-injected PhoneVideoCapture hardware/finalizer. Start real combined state;
+hold finalizer, request delete, assert same-turn admission/export fencing and no
+Intent/tombstone/removal before actual release. Include a recording added by final
+native publication. Release; assert schema2 whole-practice command has full local
+inventory, localComplete, peerComplete=false, original raw/video/managed staging
+removed and unrelated/independent files intact. Repeat from explicit retry.
+
+P2 — Inbound v1/v2 uses the same phone owner, with preflight before app fences.
+Drive actual registered receiveUserInfo handler for each exact kind/schema pair.
+Check explicit v1 executor/bytes and v2 union. Foreign token retirement below
+is v2-only, not a new requirement on v1. Parameterize foreign owner/phone
+or Watch epoch: no native stop, no permanent practice fence, no Intent/tombstone,
+foreign temporary token retires. Unknown/unloaded authority is pending and may
+not be classified foreign. A valid independently installed fence survives a
+foreign incoming token. Crossed/unknown wire kinds remain Core regressions.
+
+P3 — Typed phone ACK reconciles union and clears actual app state.
+Origin through library; introduce receiver-only ID with scoped archive/metadata
+on requester; deliver ACK2 via actual registered callback. Assert requester
+Intent3 retains exact ACK and union, extra cleanup occurs, peerComplete is true,
+all affected selected/list/export state is invalidated and unrelated row remains.
+Hold native drain/worker as appropriate: callback remains pending, no peerComplete
+or extra tombstone before durable expanded Intent. No third command/ACK emitted.
+
+P4 — Reopen primary phone owner and resume exact persisted ACK.
+Fault after expanded Intent or localComplete via existing test fault seam;
+release actual library/setup/primary channel before reopening the same base.
+Use actual startup callback registration/resume; assert persisted ACK/union and
+proofs unchanged, no obsolete seed-only send, and completion updates full IDs.
+This complements, not replaces, C2's detailed late-raw/proof crash matrix.
+
+P5 — Cancellation/failing drain does not leak repository admission ownership.
+Drive real library wrapper; cancel while actual native finalizer/worker is held
+or provoke real busy/exclusive-store failure. Assert source preservation, no
+premature completion, permanent exact fence remains, transient repository/busy
+bracket releases on all exits. Release real resource, explicit retry completes.
+An unrelated active combined capture is neither stopped nor closed to delete a
+historical target; failure remains visible and its bytes/state remain unchanged.
+
+WATCH DEFINITIONS
+W1 — Retained-row originating action drains combined and practice prerequisites.
+Entry: actual WatchRecorderModel retained-row delete -> services -> owner worker.
+Use existing native lifecycle adapters; hold motion writer and final telemetry
+publication, deliver real workout closure callback. Assert no Intent/removal
+until BOTH existing combined drain and prepareForDeletion complete. Then assert
+full v2 inventory/localComplete and full transfer/deleted-row union, preserving
+independent exports and unrelated practice. No fake closure callback as proof.
+
+W2 — Services retain and drain the exact combined coordinator instance.
+Create through services.makeVideoMotionCoordinator/recorder normal attachment.
+Request matching delete through registered handler; observe actual instance's
+resource release. Its transport handler remains installed and subsequent unrelated
+practice can use it after valid admission; deletion did not permanently close it.
+For unrelated live/startup/replacement scope, deletion is busy/pending and cannot
+stop, replace, detach or close that scope. Late callbacks cannot recreate target.
+
+W3 — Background-only Watch handler and ACK share the existing channel.
+Construct services without recorder; require owner load, then receive command2
+or persisted ACK2 through normal callbacks. Hold an actual Core lease to prove
+nil recorder is not fabricated closure: pending/no premature Intent/removal.
+Release lease, explicit retry succeeds through same existing owner. Callback
+registration precedes activation/resume and no second channel is constructed.
+
+W4 — Watch requester ACK union is durable before app deletion notification.
+Origin services action, deliver real ACK2 with receiver extras, hold/fail one
+actual reconciliation boundary, then resume. onPracticeDeleted and transfers use
+full effective IDs only on durable success; recorder retained rows/captured
+metadata for extras are removed, unrelated rows survive. Receiver localComplete
+replay retains peerComplete=false and never presents bilateral proof.
+
+W5 — Explicit legacy dispatch and definitive foreign rejection.
+Actual v1 incoming handler and retry of retained v1 Intent preserve legacy bytes,
+executor, callback behavior and local-only copy workflow. New origin is v2.
+Valid foreign owner/epoch command is rejected before permanent app/native fences;
+unknown/unloaded/corrupt owner remains pending. A valid local fence is never
+cleared by rejection of a different incoming token. Preserve withdrawal deletion.
+
+W6 — Nil preparation is not legacy permission (parameterized matrix).
+Entry: WatchRecordingServices.queueRecording with actual private worker and raw
+transport adapter. Assert actual queued bytes/files, not just a status message.
+  a. checked missing context, no retained evidence/reservation/fence: legacy raw
+     queues; no owner identity is invented and no VideoMotion namespace created.
+  b. valid owner context but no receipt/recovery preparation: no raw fallback.
+  c. retired context with retained receipt or recovery: owned route/pending only.
+  d. partial or corrupt context: pending, byte-identical originals, no raw queue.
+  e. conflicting context vs receipt/recovery: pending, no silent preference.
+  f. unavailable/unloaded owner or pending context publication: pending.
+  g. valid combined reservation before context/session publication: pending.
+  h. valid combined binding before owner context exists: pending.
+  i. corrupt/partial/mismatched combined namespace, busy store or replaced node:
+     pending; do not stop unrelated active capture to inspect it.
+  j. applicable incoming/local/durable deletion fence: raw queue remains denied.
+Stale-absence race: pause AFTER the real serialized missing-context read and
+BEFORE receipt/facade awaits finish. Publish the exact recording context and
+admit it using the existing owner worker; release the read barrier. Assert no
+raw archive/ledger was queued, originals unchanged and owned/pending outcome.
+This fails a generation-only or deletion-fence-only substitute for current
+context revalidation. The seam suspends real classification, never supplies it.
+Repeat representative owner, combined-only and genuine legacy cases after actual
+service/channel reopen. The combined-only retained-row deletion query also may
+not return nil and delete one raw copy as legacy.
+
+W7 — Facade proves absence through the shared checked Core path.
+Direct narrow facade assertions supplement W6 integration, using genuine Store
+creation plus deliberate retained file faults (never production file changes).
+No root/namespace yields absent and creates/writes nothing. Healthy unrelated
+binding yields absent for another ID. Matching reservation/binding yields present,
+including recording reservation retained after a failed/pre-context creation.
+Missing marker/namespace pair, symlink/root swap, matching session with missing
+reservation, corrupt binding/marker, capacity overflow, held lease all produce
+indeterminate; no guessed absence. Unknown bytes and existing files unchanged.
+Repeat current deletionInventory/C1 suites to prove shared helper extraction does
+not weaken ownership filtering, tombstone/retirement behavior or inventory limits.
+
+EVIDENCE AND IMPLEMENTATION RELEASE
+Freeze exact test inputs before RED. Missing proposed facade/typed app owner API
+compile RED can release only reviewed wiring; runtime failures must retain exact
+causes and cannot be concealed by retries. Green requires substantive app-entry
+and hardware-held assertions, not merely function existence or model copies.
+Parent runs Xcode27 phone/Watch owner deletion, transfer and native suites, C2/C1
+and Store facade regressions plus both app builds. Archive all failing runs and
+source identities. Simulator/native adapters do not establish physical Watch,
+background, permission, battery or court readiness; those remain later gates.
+
+SEPARATE REQUIRED ACTIVATION GATE
+Producer/admission lifecycle proof through actual app entry points remains a
+separate required gate. A Core/facade/wiring pass must not be reported as proof
+of native producer shutdown, finalizer drain or post-fence admission exclusion.
+
+EXECUTABLE DRAFT COVERAGE (NOT EXECUTION EVIDENCE)
+Thirteen new declarations / 32 planned parameter executions exercise actual app
+handlers, full v2 inventory/ACK union and restart, v2 foreign rejection, retained
+v1 retry, busy-store preservation, background receiver replay, positive legacy
+classification and stale-absence revalidation, and facade file/metadata immutability.
+Existing explicit inbound v1 tests stay unchanged. The phone synthetic peer's
+retained existing channel gains explicit v1/v2 executor dispatch; its ACK kind
+now follows the checked payload version, preserving all old completion assertions.
+The two existing real service/native-deletion tests use the optional fixture
+connection, with all native closure/admission assertions retained.
+Active mixed originating deletion now has two executable app-entry tests:
+- P1: WholePracticeActiveMixedPhoneDeletionTests.
+  libraryDeletionWaitsForActiveMixedFinalizerAndCompletesOriginalCall()
+  Real library/setup authority and registered transport handler, actual two-track
+  writer; hold beforeVerification, require no Intent/tombstone/sidecar removal,
+  release and require the same call to finish with full v2 local completion.
+- W1/W2: WholePracticeActiveMixedWatchDeletionTests.
+  servicesDeletionWaitsForActiveMixedWriterAndCompletesOriginalCall()
+  Real services/model instance, actual mixed motion/workout; hold writer drain,
+  then separately deliver workout .ended. Neither hold permits Intent/removal.
+  Same call must finish; managed unrelated session digest remains unchanged.
+Both require admission fenced, store lease release and retained coordinator/handler.
+Phone uses its existing 30-second native state bound; Watch uses existing
+15-second waitForDrainState. No old timeout or closure assertion was relaxed.
+P3 scoped-extra ACK proof now loads actual raw+notes and selects a real extra row
+before ACK. On restart, a barrier wraps the newly registered actual ACK callback
+before setup.load automatically resumes deletion. The fresh library reloads and
+selects the extra while that callback is held. After release/durable peerComplete,
+extras disappear and selected/selectedPractice are nil. No redundant manual resume.
+These are executable drafts, not passed assertions. Producer/admission readiness
+still requires their execution plus retained startup, replacement and late-callback
+coverage and independent review. Core/facade/wiring success alone is insufficient.

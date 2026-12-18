@@ -1,0 +1,209 @@
+STEP 2 — APP ACTIVATION CONTRACT v0.1 — 10 NOVEMBER 2026
+Astra Extra High authoring assignment. OFF-TREE PROPOSAL ONLY.
+No production/test-live edits, build, Git, app activation or implementation release.
+
+AUTHORITY AND DEPENDENCIES
+Completion plan section 3 / step 2, C1/C2 contracts, native-drain contract, and
+reviewed app integration inventory 261110_Step2_App_Integration_Inventory_v0.1.
+Parent owns G0, Xcode27 verification, ratification, tests, promotion and review.
+Published baseline reported by parent: feature/watch-video-motion at d240f02c;
+large local candidate is preserved. Source read identities accompany this file.
+C2 regression work takes priority. App implementation waits for C2 clearance and
+export Core source freeze; the export author owns overlapping VideoMotionStore
+work until then. Rebase this contract's small facade onto that frozen source,
+reusing any checked-anchor helper it supplies. No concurrent Store edits.
+
+SCOPE / BUDGET
+Five proposed production files only:
+  PadelStrokeLab/PracticeSetupModel.swift
+  PadelStrokeLab/RecordingLibraryModel.swift
+  PadelStrokeLab Watch App/OwnerCaptureCoordinator.swift
+  PadelStrokeLab Watch App/WatchRecordingServices.swift
+  Packages/PadelCore/Sources/PadelCore/VideoMotionStore.swift
+Six allowed test files: Phone/Watch OwnerPracticeDeletionTests.swift, Watch
+OwnerHeartRateLifecycleTests.swift, Phone/Watch VideoMotionCoordinatorTests.swift,
+and phone OwnerPracticeSetupTests.swift. Parent explicitly approved the additional
+native/setup fixture files; the eight-file cap applies to PRODUCTION files only.
+The proposed production allowlist stays at five. No production authored here.
+Hard total <=2,500 changed lines. Current executable test delta is 694 lines;
+allow <=950 production and <=600 contract/evidence, leaving 256 lines of margin.
+Recount the actual promoted diff before source release; split before the cap.
+Two risk domains: (1) deletion/persistence/legacy classification integrity;
+(2) owner/transport/native-drain concurrency. No third domain or new storage
+framework. Export payload/reader code remains independently owned.
+No UI redesign, Health logic, acquisition/clock/protocol changes, new channel,
+new global worker, source copy, cloud behavior or independent-export removal.
+No reimplementation of C1/C2 or tested native closure APIs.
+
+EXISTING OWNERS AND NATIVE APIS
+PhoneSetupWorker owns the phone's PracticeSetupChannel. OwnerCaptureStoreWorker
+owns the Watch's channel. All fresh authority reads, command selection and Core
+execution use those exact workers and channels. Never manufacture a shadow
+channel or derive current authority only from a cached MainActor view.
+Reuse the same RecordingConnectivity used by capture/publication/import, bound
+to the canonical RecordingPaths base. Missing/mismatched connection is pending,
+not permission to use a default base or legacy executor.
+Reuse PhoneVideoMotionCoordinator.drainForDeletion(practiceID:),
+WatchVideoMotionCoordinator.drainForDeletion(practiceID:), and the existing
+OwnerPracticeCoordinator.prepareForDeletion(practiceID:). No stop-only callback,
+nonthrowing beforePracticeDeletion hook or elapsed timeout proves closure.
+No owner worker/filesystem lease is held across awaiting native shutdown.
+
+VALIDATE, FENCE, DRAIN, EXECUTE
+Incoming command preflight first runs read-only on the existing serialized owner.
+Require supported version, parameter practice == immutable command practice, and
+a valid current authority snapshot. Definitive owner/phone-epoch/watch-epoch
+mismatch on v2 maps to OwnerPracticeDeletionRejection.foreignScope BEFORE permanent
+app fences or native shutdown. Missing/unloaded/corrupt/unavailable/ambiguous
+state remains a generic pending failure, never a guessed foreign rejection.
+Foreign-token retirement is v2-only; explicit v1 dispatch/retry preserves its
+existing transport behavior and does not gain new token-retirement semantics.
+Revalidate exact command/authority on the same worker after every drain before
+Core. If authority changes after a valid fence, keep that fence and fail closed;
+do not relabel this as a pre-admission foreign rejection or clear other fences.
+A valid local request fences app admission synchronously before suspension.
+A valid incoming request already has C2 transport's temporary ingress token;
+then install the app's exact practice fence before draining matching producers.
+Phone order: preflight -> exact setup/connectivity fence -> repository deletion
+admission bracket -> existing combined drain -> serialized owner Core operation.
+Watch order: preflight -> exact owner/connectivity fence -> retained existing
+combined drain -> prepareForDeletion (workout/source/callback/publication closure)
+-> serialized owner Core operation. No extra native resource owner is created.
+Keep permanent fences on failure, cancellation and retry. Clear only transient
+repository/busy wrapper state on every success/error/cancellation path.
+Unrelated active capture is preserved: scoped drain may return busy, never stop
+or close a replacement to free a global store. Do not permanently close either
+combined coordinator as a deletion shortcut.
+
+COMMAND VERSION SELECTION
+An originating request with no retained Intent uses makeWholePracticeCommand
+ONLY AFTER producers drain and before performWholePractice on that same worker.
+Retain the complete inventory; do not truncate IDs or create a seed-only guess.
+If an exact retained legacy Intent exists, retry its immutable v1 command through
+perform; do not convert it to v2. An incoming v1 explicitly dispatches to perform,
+v2 explicitly to performWholePractice. Unknown versions fail, no default switch
+branch to v1. Preserve all v1 wire/Intent bytes and explicit v1 behavior.
+Selection and execution recheck durable operation, current owner and exact base.
+C2 remains responsible for immutable-seed send coverage, union persistence,
+proofs/tombstones, role-aware temporary denial and exact replay.
+
+ACK CALLBACK AND FULL UNION
+Register onPracticeDeletionAcknowledgment beside onPracticeDeletion BEFORE the
+existing sole connectivity activation/resume in both app owners.
+The callback brackets admission/drain as needed and reenters the same existing
+worker/channel, calls acknowledgeWholePractice, and obtains durable status there.
+It throws on failed/held/cancelled cleanup. Returning Void is not success proof;
+C2 performs the final durable ACK/union/localComplete/peerComplete verification.
+No third wire message or new channel owner. Persisted Intent3 replay uses this
+same callback after reopening the actual primary owner.
+Update phone selection/list/export invalidation and Watch transfer/deleted-row
+state using checked durable effectiveRecordingIDs (or the verified executor
+ACK's effectiveRecordingIDs), never just immutable command.recordingIDs.
+Only actual requester reconciliation permits bilateral completion presentation.
+Receiver localComplete with peerComplete=false remains locally complete with
+peer state unknown/pending; offline transmission or callback receipt is no proof.
+
+RETAIN THE WATCH COMBINED INSTANCE
+WatchRecordingServices remembers the exact coordinator already produced by
+makeVideoMotionCoordinator and attached to WatchRecorderModel. A weak reference
+or scoped throwing closure may observe that instance without changing its native
+lifetime. Hold that instance across a drain call; do not create another for delete.
+Background-only services may have no recorder/coordinator. That absence is not
+native-closure evidence: run existing practice prerequisite and let real C1/C2
+leases reject a still-live owner. Activation/resume ordering remains unchanged.
+
+POSITIVE LEGACY RAW CLASSIFICATION
+WatchPracticeTransferWorker.prepare returning nil proves only no prepared
+receipt/recovery candidate. Never use nil alone as legacy authorization.
+queueRecording consults existing serialized context inspection and checked
+receipt/recovery evidence, reusing deletionPracticeID/deletionContext rules.
+Valid owner, retired owner, in-flight owner publication, retained receipt/recovery,
+combined binding/reservation, or deletion evidence may only remain on the owned
+complete-practice path (possibly pending); none may downgrade to unscoped raw.
+Partial/corrupt/conflicting/unavailable evidence preserves bytes and remains
+pending. Preserve existing no-missing-labels and semantic archive validations.
+Legacy raw is allowed only after a checked missing context, no retained owner
+reference, no pending owner admission, no combined evidence, and no applicable
+in-memory/durable deletion fence. Recheck current admission after awaited reads;
+existing connectivity raw ingress remains the final deletion/tombstone guard.
+Capture the existing owner admission generation with the context inspection,
+then revalidate that generation AND reread current context on that same owner
+after receipt/facade awaits. Stale absence may not authorize raw queueing. The
+connectivity deletion guard alone cannot detect newly published owner context.
+Apply the same classification to deletionPracticeID's nil result so the retained
+row cannot delete a pre-context combined recording as a legacy single copy.
+A combined-only recording without enough owner scope for a whole-practice action
+stays pending; do not fabricate an OwnerRecordingContext from a binding.
+
+NARROW CORE FACADE — PROPOSED EXACT API FOR REVIEW
+VideoMotionStore.RecordingEvidence: Equatable, Sendable
+  cases present, absent, indeterminate
+VideoMotionStore.retainedRecordingEvidence(base: URL, recordingID: UUID)
+  -> RecordingEvidence
+This is denial/classification evidence only, never playback/export/delete access.
+It is read-only, bounded and nonblocking. Absent must be positively proven.
+Reuse existingForDeletion root/namespace pairing, existing root/node/lease
+witness checks and deletionInventory's checked session/reservation scan by a
+small private helper extraction. Keep existing deletionInventory ownership
+filtering, limits, retirement semantics and failure behavior unchanged.
+An existing-only inspection open cannot bootstrap a namespace, publish a marker,
+recreate a missing lease, change backup metadata or write any payload.
+No matching root/namespace is absent only after checked canonical-base/no-follow
+absence. A healthy existing namespace is absent for the ID only after the shared
+checked scan and final original-node checks. A matching recording-ID reservation
+or checked binding is present, including failed creation before context publish;
+content-free reservations intentionally survive cleanup. Namespace/marker
+mismatch, missing reservation for a retained binding, unknown/corrupt entry,
+replaced node, capacity overflow, busy lease or I/O failure is indeterminate.
+Do not copy Core's storage grammar into app files or add a general scanner.
+An unrelated active store may make inspection indeterminate; preserve capture
+and leave this transfer pending rather than close the store or guess absent.
+
+TEST / RELEASE GATES
+Adjacent test definitions enumerate real app entry points and expected failures.
+Review contract/test definitions, freeze additive tests, record missing-API or
+runtime RED as appropriate, then release only this bounded implementation.
+One fixture-only initializer seam is proposed on WatchRecordingServices:
+  afterMissingRawContextInspection: (@MainActor (UUID) async throws -> Void)?
+Default nil, accepted only for coherent fixture environments. It suspends AFTER
+the actual same-worker missing-context read, BEFORE remaining evidence awaits;
+it never supplies inspection results, permissions, a drain or an executor.
+RecordingLibraryModel additionally accepts injectedVideoCapture: PhoneVideoCapture?
+= nil, videoMotionUptime: (() -> Double)? = nil, automaticallyPollVideoMotion:
+Bool = true. Nondefault inputs require fixture-owned temporary paths, the canonical
+injected connection and activateConnectivity=false. The library still constructs
+its actual combined coordinator with its existing setup admission/authority callbacks.
+Normal production hardware, clock and polling defaults remain unchanged. Parent
+approved this seam for off-tree executable tests/contracts; production awaits RED.
+Test seams may inject existing native hardware adapters and connectivity into
+fixture-owned bases only; production constructs the same real coordinator and
+retains the same default timeouts. No replacement no-op drain closure as proof.
+Run affected phone/Watch owner deletion/transfer/native suites, facade/Core
+regressions and both app builds under Xcode27. Record exact source hashes,
+commands, declarations/executions, durations and every failed run without retry
+concealment. Independent reviewer challenges final source and failure evidence.
+A separate producer/admission gate remains required before app activation
+readiness: actual native producers cannot create post-fence data, held startup/
+finalizer/publication and late callbacks are proven drained through real app
+entry points. Core plus wiring tests alone do not pass this gate.
+Current plan is not G6/CI/physical/merge/court-readiness clearance. Parent retains
+release authority; implementation is not authorized by this off-tree document.
+
+TEST-ONLY CONNECTIVITY PREREQUISITE
+OwnerHeartRateLifecycleTests.swift baseline SHA-256:
+8849c8b7209a93f3f540def69f90cb07c39399dba199cdea905b4833b872dc20
+OwnerLifecycleFixture gains injectDeletionConnectivity: Bool = false and optional
+connectivityFactory: (@MainActor (RecordingPaths) -> RecordingConnectivity)? = nil,
+which are mutually exclusive. Exactly two existing service-deletion tests opt into
+the boolean. The app-owned VM fixture uses the factory. This creates a single
+real fixture-local RecordingConnectivity using the existing native-disabled
+initializer seam and passes the existing injectedConnectivity constructor input.
+No production autoconnection change. The coherent fixture has allowsHardware=false;
+WatchRecordingServices therefore does not call activate. The same retained
+connection is used by service, owner ingress and attached combined coordinator.
+VMWatchFixture appOwned=false preserves its standalone link/coordinator and all
+old callers. appOwned=true uses services.connectivity and model.videoMotion;
+it constructs no duplicate owner. Recheck all OwnerLifecycleFixture consumers: OwnerHeartRateLifecycle,
+OwnerCaptureAdmission, OwnerPracticeDeletion, OwnerPracticeDeletionPrerequisite,
+WatchVideoMotionCoordinator and PadelStrokeLab_Watch_AppTests. No older native
+producer assertion is exempted or relabelled passed by app wiring alone.

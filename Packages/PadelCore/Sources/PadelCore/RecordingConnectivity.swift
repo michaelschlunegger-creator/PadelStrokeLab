@@ -140,9 +140,9 @@ struct RecordingTransferRecord: Codable, Equatable {
 
 /// Durable sender state. WC transport completion is only Sent; receiver acknowledgment is separate.
 final class RecordingTransferLedger {
-    let directory: Int32
-    init(root: URL) throws { directory = try AnnotationFiles.root(root) }
-    deinit { close(directory) }
+    private let anchor: OwnerBundleAnchor
+    var directory: Int32 { anchor.fd }
+    init(root: URL) throws { anchor = try OwnerBundleAnchor(root) }
 
     func load(_ id: UUID) throws -> RecordingTransferRecord? {
         guard let data = try AnnotationFiles.read(id.uuidString + ".transfer.json", directory: directory, limit: 8192) else { return nil }
@@ -153,9 +153,15 @@ final class RecordingTransferLedger {
     }
 
     func save(_ record: RecordingTransferRecord) throws {
+        try RecordingNamespace.withLock(anchor) { try save(record, borrowing: $0) }
+    }
+
+    func save(_ record: RecordingTransferRecord, borrowing scope: RecordingNamespace) throws {
+        try anchor.check()
+        try scope.check(directory)
         try record.validate()
-        try AnnotationFiles.publish(RecordingJSON.encode(record, limit: 8192),
-                                    name: record.receipt.recordingID.uuidString + ".transfer.json", directory: directory)
+        try scope.publish(RecordingJSON.encode(record, limit: 8192),
+                          name: record.receipt.recordingID.uuidString + ".transfer.json")
     }
 
     func all() throws -> [RecordingTransferRecord] {
@@ -230,10 +236,11 @@ public final class OwnerPreparationWork: @unchecked Sendable {
     private var committed = false
     private var committing = false
 
-    fileprivate init(timeout: TimeInterval) {
+    init(timeout: TimeInterval) {
         deadline = .now() + (timeout.isFinite ? min(60, max(0.001, timeout)) : 10)
     }
     public var isCancelled: Bool { gate.withLock { rejection != nil } }
+    var didCommit: Bool { gate.withLock { committed && !committing } }
     private var rejection: OwnerTransportFailure? {
         stopped ?? (!finished && DispatchTime.now() >= deadline ? .timedOut : nil)
     }
@@ -247,7 +254,7 @@ public final class OwnerPreparationWork: @unchecked Sendable {
             return try operation()
         }
     }
-    @discardableResult fileprivate func stop(_ reason: OwnerTransportFailure) -> Bool {
+    @discardableResult func stop(_ reason: OwnerTransportFailure) -> Bool {
         gate.withLock {
             guard !finished else { return false }
             if stopped == nil { stopped = rejection ?? reason }
@@ -256,8 +263,8 @@ public final class OwnerPreparationWork: @unchecked Sendable {
             return !committing
         }
     }
-    fileprivate func failure() -> OwnerTransportFailure? { gate.withLock { rejection } }
-    fileprivate func close() -> OwnerTransportFailure? {
+    func failure() -> OwnerTransportFailure? { gate.withLock { rejection } }
+    func close() -> OwnerTransportFailure? {
         gate.withLock { stopped = rejection; finished = true; return stopped }
     }
 }
@@ -289,26 +296,157 @@ private final class OwnerOperation: @unchecked Sendable {
 
 /// One serial file/transport owner and an explicit bounded admission count. No work is launched per
 /// sensor sample. Retained Watch originals and immutable outbox archives are never auto-deleted.
+/// An exact command's installed ingress denial, bound to its originating container.
+/// This grants no deletion authority and does not prove native writer shutdown.
+/// Dropping the capability deliberately leaves the fence installed in its owner.
+public final class OwnerPracticeDeletionFence: @unchecked Sendable {
+    private let command: OwnerPracticeDeletionCommand
+    private let ingress: OwnerPracticeDeletionIngress
+    private let effectiveRecordingIDs: [UUID]?
+    private let base: URL, node: OwnerBundleNode
+    fileprivate init(command: OwnerPracticeDeletionCommand, ingress: OwnerPracticeDeletionIngress,
+                     base: URL, node: OwnerBundleNode, effectiveRecordingIDs: [UUID]? = nil) {
+        self.command = command; self.ingress = ingress; self.base = base; self.node = node
+        self.effectiveRecordingIDs = effectiveRecordingIDs
+    }
+    /// Pass the same canonical base from RecordingPaths; path aliases are rejected.
+    public func require(_ command: OwnerPracticeDeletionCommand, base: URL) throws {
+        guard command == self.command, base.isFileURL,
+              base.path == self.base.path else { throw OwnerPracticeBundleError.integrity }
+        let anchor = try OwnerBundleAnchor(base)
+        guard try OwnerBundleNode(fd: anchor.fd, directory: true) == node else {
+            throw OwnerPracticeBundleError.integrity
+        }
+        try ingress.requireLocal(command)
+        try anchor.check()
+    }
+    func requireWholePractice(_ command: OwnerPracticeDeletionCommand, base: URL,
+        connectivity: RecordingConnectivity, effectiveRecordingIDs: [UUID]) throws {
+        guard command.schemaVersion == 2, ingress === connectivity.practiceDeletionIngress,
+              self.effectiveRecordingIDs == effectiveRecordingIDs else { throw OwnerPracticeBundleError.integrity }
+        try require(command, base: base)
+        try ingress.requireWholePractice(command, ids: effectiveRecordingIDs)
+    }
+}
+
 /// Synchronous ingress ownership bridges WC delivery to the retained application worker.
 /// Failed operations retain their token; only the exact durable completion releases it.
 public final class OwnerPracticeDeletionIngress: @unchecked Sendable {
     private let lock = NSLock()
     private var tokens: [UUID: OwnerPracticeDeletionCommand] = [:]
+    // Local fences outlive capabilities and incoming-token reconciliation. Durable
+    // intents supply the process-restart fence after cleanup has begun.
+    private var localFences: [UUID: OwnerPracticeDeletionCommand] = [:]
+    private var localEffectiveIDs: [UUID: [UUID]] = [:]
+    // Temporary global raw denial is separate from permanent exact scope/ID
+    // fences. Completion is derived from durable role, never callback return.
+    private var unresolvedLocal: Set<UUID> = []
+    private var resolvedTokens: Set<UUID> = []
     private var overflow = false
     public init() {}
+    fileprivate func installLocal(_ command: OwnerPracticeDeletionCommand) throws {
+        try lock.withLock {
+            guard !overflow else { throw OwnerPracticeBundleError.capacity }
+            if let existing = localFences[command.operationID] {
+                guard existing == command else { throw OwnerPracticeBundleError.integrity }
+                return
+            }
+            guard localFences.count < 512 else {
+                overflow = true; throw OwnerPracticeBundleError.capacity
+            }
+            localFences[command.operationID] = command
+            if command.schemaVersion == 2 { unresolvedLocal.insert(command.operationID) }
+        }
+    }
+    fileprivate func requireLocal(_ command: OwnerPracticeDeletionCommand) throws {
+        try lock.withLock {
+            guard !overflow, localFences[command.operationID] == command else {
+                throw OwnerPracticeBundleError.unavailable
+            }
+        }
+    }
+    fileprivate func installWholePractice(_ command: OwnerPracticeDeletionCommand, ids: [UUID]) throws {
+        guard command.schemaVersion == 2, ids.count <= 768, ids == Array(Set(ids)).sorted(by: { $0.uuidString < $1.uuidString }),
+              Set(command.recordingIDs).isSubset(of: Set(ids)) else { throw OwnerPracticeBundleError.integrity }
+        try installLocal(command)
+        try lock.withLock {
+            guard Set(localEffectiveIDs[command.operationID] ?? []).isSubset(of: Set(ids)) else { throw OwnerPracticeBundleError.integrity }
+            localEffectiveIDs[command.operationID] = ids
+            unresolvedLocal.insert(command.operationID)
+        }
+    }
+    fileprivate func requireWholePractice(_ command: OwnerPracticeDeletionCommand, ids: [UUID]) throws {
+        try lock.withLock {
+            guard !overflow, localFences[command.operationID] == command,
+                  localEffectiveIDs[command.operationID] == ids else { throw OwnerPracticeBundleError.integrity }
+        }
+    }
+    fileprivate func blocksRecordingID(_ id: UUID) -> Bool {
+        lock.withLock {
+            overflow || localEffectiveIDs.values.contains { $0.contains(id) }
+                || tokens.values.contains { $0.recordingIDs.contains(id) }
+                || localFences.values.contains { $0.recordingIDs.contains(id) }
+        }
+    }
+    // Serialize only the final synchronous WC handoff with incoming Delete.
+    // Never hash an archive, persist a transfer or notify observers under this lock.
+    fileprivate func commitRawSend(_ id: UUID, enqueue: () -> Void) throws {
+        try lock.withLock {
+            guard !overflow, unresolvedLocal.isEmpty,
+                  !tokens.contains(where: { $0.value.schemaVersion == 2 && !resolvedTokens.contains($0.key) }),
+                  !localEffectiveIDs.values.contains(where: { $0.contains(id) }),
+                  !tokens.values.contains(where: { $0.recordingIDs.contains(id) }),
+                  !localFences.values.contains(where: { $0.recordingIDs.contains(id) }) else {
+                throw OwnerPracticeBundleError.unavailable
+            }
+            enqueue()
+        }
+    }
+
     fileprivate func register(_ command: OwnerPracticeDeletionCommand) -> UUID {
         lock.withLock {
+            if command.schemaVersion == 2, let existing = tokens.first(where: { $0.value == command }) { return existing.key }
             let token = UUID()
             if tokens.count < 512 { tokens[token] = command } else { overflow = true }
             return token
         }
     }
     fileprivate func reconciled(_ token: UUID, command: OwnerPracticeDeletionCommand) {
-        lock.withLock { if tokens[token] == command { tokens.removeValue(forKey: token) } }
+        lock.withLock {
+            if tokens[token] == command { tokens.removeValue(forKey: token); resolvedTokens.remove(token) }
+        }
+    }
+    fileprivate func resolveWholePractice(_ statuses: [OwnerPracticeDeletionStatus]) {
+        lock.withLock {
+            let completed = statuses.filter(\.wholePracticeRoleComplete)
+            func covered(_ command: OwnerPracticeDeletionCommand, ids: [UUID]) -> Bool {
+                completed.contains { status in
+                    let other = status.command
+                    return command.ownerID == other.ownerID && command.phoneInstallationEpoch == other.phoneInstallationEpoch &&
+                        command.watchInstallationEpoch == other.watchInstallationEpoch && command.practiceID == other.practiceID &&
+                        Set(ids).isSubset(of: Set(status.effectiveRecordingIDs))
+                }
+            }
+            for id in Array(unresolvedLocal) {
+                if let command = localFences[id], covered(command, ids: localEffectiveIDs[id] ?? command.recordingIDs) {
+                    unresolvedLocal.remove(id)
+                }
+            }
+            for (token, command) in tokens where command.schemaVersion == 2 {
+                let ids = localEffectiveIDs[command.operationID] ?? command.recordingIDs
+                if covered(command, ids: ids) { resolvedTokens.insert(token) }
+            }
+        }
+    }
+    fileprivate var blocksUnscopedRaw: Bool {
+        lock.withLock {
+            overflow || !unresolvedLocal.isEmpty || tokens.contains { $0.value.schemaVersion == 2 && !resolvedTokens.contains($0.key) }
+        }
     }
     private func blocked(owner: UUID, phone: UUID, watch: UUID, practice: UUID) -> Bool {
-        overflow || tokens.values.contains { $0.ownerID == owner && $0.phoneInstallationEpoch == phone &&
+        let matches: (OwnerPracticeDeletionCommand) -> Bool = { $0.ownerID == owner && $0.phoneInstallationEpoch == phone &&
             $0.watchInstallationEpoch == watch && $0.practiceID == practice }
+        return overflow || tokens.values.contains(where: matches) || localFences.values.contains(where: matches)
     }
     public func allows(_ authority: OwnerPracticeIdentity, practiceID: UUID) -> Bool {
         lock.withLock { !blocked(owner: authority.ownerID, phone: authority.phoneInstallationEpoch,
@@ -343,8 +481,10 @@ public final class RecordingConnectivity: NSObject, @unchecked Sendable {
     private static let capacity = 16
     private let ownerTransportAdapter: OwnerTransportAdapter?
     private let practiceTransportAdapter: OwnerPracticeTransportAdapter?
+    private let afterPracticeQueueInspection: (@Sendable () throws -> Void)?
     private let practiceDeletionTransportAdapter: OwnerPracticeDeletionTransportAdapter?
     private var deletionHandler: (@Sendable (OwnerPracticeDeletionCommand) async throws -> OwnerPracticeDeletionAcknowledgment)?
+    private var deletionAcknowledgmentHandler: (@Sendable (OwnerPracticeDeletionAcknowledgment) async throws -> Void)?
     private var deletingPractices: Set<UUID> = []
     public let practiceDeletionIngress = OwnerPracticeDeletionIngress()
     private var practicePublisher: (@Sendable (OwnerPracticePreparedPublication) async throws -> OwnerPracticeReceipt)?
@@ -359,7 +499,16 @@ public final class RecordingConnectivity: NSObject, @unchecked Sendable {
     private var nextDraft: OwnerOperation?
     private var outgoingDraft: (Data, @Sendable (Result<Void, OwnerTransportFailure>) -> Void)?
     private var outgoingDraftScheduled = false
-    #if os(iOS) || os(watchOS)
+    private var videoTransport: VideoMotionTransport?
+    private let videoMotionDevice: VideoMotionDevice
+    private let nativeVideoEnabled: Bool
+    #if DEBUG && os(iOS) && targetEnvironment(simulator)
+    // An offline UI run still needs a real owner of the local transfer queues.
+    // Do not even resolve the shared session (including during deletion fences).
+    public static let usesOfflineReviewPeer = ProcessInfo.processInfo.arguments.contains("--offline-review-peer")
+        && ProcessInfo.processInfo.arguments.contains("--owner-practice-review-fixture=included")
+    private let session: WCSession? = !RecordingConnectivity.usesOfflineReviewPeer && WCSession.isSupported() ? .default : nil
+    #elseif os(iOS) || os(watchOS)
     private let session: WCSession? = WCSession.isSupported() ? .default : nil
     #endif
 
@@ -387,22 +536,102 @@ public final class RecordingConnectivity: NSObject, @unchecked Sendable {
         get { lock.withLock { deletionHandler } }
         set { lock.withLock { deletionHandler = newValue } }
     }
+    /// V2 acknowledgments must reenter the application's existing serialized
+    /// channel owner. Connectivity does not construct a replacement channel.
+    public var onPracticeDeletionAcknowledgment: (@Sendable (OwnerPracticeDeletionAcknowledgment) async throws -> Void)? {
+        get { lock.withLock { deletionAcknowledgmentHandler } }
+        set { lock.withLock { deletionAcknowledgmentHandler = newValue } }
+    }
 
     public convenience init(paths: RecordingPaths) {
-        self.init(paths: paths, backgroundStateProvider: nil, backgroundTimeout: 30)
+        self.init(paths: paths, backgroundStateProvider: nil, backgroundTimeout: 30, enableNativeVideoTransport: true)
     }
 
     /// Readiness/time seams isolate WC for host tests; public construction always uses real WC state.
     init(paths: RecordingPaths, backgroundStateProvider: (@Sendable () -> RecordingBackgroundState)?,
          backgroundTimeout: TimeInterval, ownerTransportAdapter: OwnerTransportAdapter? = nil,
          practiceTransportAdapter: OwnerPracticeTransportAdapter? = nil,
-         practiceDeletionTransportAdapter: OwnerPracticeDeletionTransportAdapter? = nil) {
+         practiceDeletionTransportAdapter: OwnerPracticeDeletionTransportAdapter? = nil,
+         videoMotionDevice: VideoMotionDevice? = nil,
+         videoMotionClock: (@Sendable () -> Double)? = nil,
+         videoMotionAdapter: VideoMotionTransportAdapter? = nil,
+         enableNativeVideoTransport: Bool = false,
+         afterPracticeQueueInspection: (@Sendable () throws -> Void)? = nil) {
         self.paths = paths; self.backgroundStateProvider = backgroundStateProvider
         self.backgroundTimeout = min(30, max(0.01, backgroundTimeout))
         self.ownerTransportAdapter = ownerTransportAdapter
         self.practiceTransportAdapter = practiceTransportAdapter
+        self.afterPracticeQueueInspection = afterPracticeQueueInspection
         self.practiceDeletionTransportAdapter = practiceDeletionTransportAdapter
+        #if os(watchOS)
+        self.videoMotionDevice = videoMotionDevice ?? .watch
+        #else
+        self.videoMotionDevice = videoMotionDevice ?? .phone
+        #endif
+        nativeVideoEnabled = enableNativeVideoTransport && backgroundStateProvider == nil
+            && ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
+            && NSClassFromString("XCTestCase") == nil && NSClassFromString("XCTest.XCTestCase") == nil
         super.init()
+        let adapter = videoMotionAdapter ?? (nativeVideoEnabled ? VideoMotionTransportAdapter(
+            reachable: { [weak self] in self?.videoPeerReachable() ?? false },
+            request: { [weak self] data, completion in
+                guard let self else { completion(.failure(.unavailable)); return }
+                self.requestVideoData(data, completion: completion)
+            }) : nil)
+        videoTransport = VideoMotionTransport(device: self.videoMotionDevice,
+            clock: videoMotionClock ?? { ProcessInfo.processInfo.systemUptime }, adapter: adapter,
+            acquire: { [weak self] in
+                guard let self else { return false }
+                return self.lock.withLock {
+                    guard self.pending < Self.capacity else { return false }; self.pending += 1; return true
+                }
+            }, release: { [weak self] in self?.releaseWork() })
+    }
+
+    /// Revalidate exact current scope and owner fences inside work.commit. Return the reducer's
+    /// recorded receipt for control; return nil after authorized clock probes. Never queue Start.
+    public var onVideoMotionRequest: (@Sendable (VideoMotionTransportRequest, OwnerPreparationWork) async throws -> VideoMotionControlReceipt?)? {
+        get { videoTransport?.onRequest }
+        set { videoTransport?.onRequest = newValue }
+    }
+    @discardableResult
+    public func sendVideoMotion(_ control: VideoMotionControlEnvelope, timeout: TimeInterval = 5,
+        completion: @escaping @Sendable (Result<VideoMotionControlReceipt, OwnerTransportFailure>) -> Void) -> UUID {
+        guard let videoTransport else { completion(.failure(.unavailable)); return UUID() }
+        return videoTransport.send(control, timeout: timeout, completion: completion)
+    }
+    /// F schedules calibration before capture, then roughly every five seconds and at Stop.
+    /// These observations are separate from two-second status heartbeats and must remain <=32.
+    @discardableResult
+    public func probeVideoMotionClock(_ scope: VideoMotionTransportScope, timeout: TimeInterval = 5,
+        completion: @escaping @Sendable (Result<VideoMotionClockExchange, OwnerTransportFailure>) -> Void) -> UUID {
+        guard let videoTransport else { completion(.failure(.unavailable)); return UUID() }
+        return videoTransport.probe(scope, timeout: timeout, completion: completion)
+    }
+    public func cancelVideoMotionOperation(_ id: UUID) { videoTransport?.cancel(id) }
+    @discardableResult
+    func receiveVideoMotionData(_ data: Data, timeout: TimeInterval = 5,
+        completion: @escaping @Sendable (Result<Data, OwnerTransportFailure>) -> Void) -> UUID {
+        guard let videoTransport else { completion(.failure(.unavailable)); return UUID() }
+        return videoTransport.receive(data, timeout: timeout, completion: completion)
+    }
+    private func videoPeerReachable() -> Bool {
+        guard nativeVideoEnabled else { return false }
+        #if os(iOS) || os(watchOS)
+        return session?.activationState == .activated && session?.isReachable == true
+        #else
+        return false
+        #endif
+    }
+    private func requestVideoData(_ data: Data,
+        completion: @escaping @Sendable (Result<Data, OwnerTransportFailure>) -> Void) {
+        #if os(iOS) || os(watchOS)
+        guard videoPeerReachable(), let session else { completion(.failure(.unavailable)); return }
+        session.sendMessageData(data, replyHandler: { completion(.success($0)) },
+            errorHandler: { _ in completion(.failure(.unavailable)) })
+        #else
+        completion(.failure(.unavailable))
+        #endif
     }
 
     deinit {
@@ -731,13 +960,31 @@ public final class RecordingConnectivity: NSObject, @unchecked Sendable {
         #endif
     }
 
-    public func queue(recordingID: UUID, timeline: CaptureTimeline) {
-        submit(id: recordingID) { [self] in
+    /// Completion ends this local operation; it does not mean peer delivery or verification.
+    public func queue(recordingID: UUID, timeline: CaptureTimeline,
+                      completion: (@Sendable () -> Void)? = nil) {
+        queue(recordingID: recordingID, timeline: timeline, requireLegacy: false, completion: completion)
+    }
+
+    public func queueLegacy(recordingID: UUID, timeline: CaptureTimeline,
+                            completion: (@Sendable () -> Void)? = nil) {
+        queue(recordingID: recordingID, timeline: timeline, requireLegacy: true, completion: completion)
+    }
+
+    private func queue(recordingID: UUID, timeline: CaptureTimeline, requireLegacy: Bool,
+                       completion: (@Sendable () -> Void)?) {
+        let accepted = submit(id: recordingID) { [self] in
+            defer { completion?() }
+            var admitted = false
             do {
                 try requireRecordingNotDeleted(recordingID)
                 let transaction = try RecordingLocalTransaction(recordingID: recordingID, notesRoot: paths.notesRoot)
                 defer { withExtendedLifetime(transaction) {} }
                 try transaction.requireAvailable()
+                let publication = try requireLegacy ? RecordingLocalCopies.legacyLease(
+                    transaction: transaction, paths: paths, connectivity: self) : nil
+                defer { withExtendedLifetime(publication) {} }
+                admitted = true
                 let ledger = try RecordingTransferLedger(root: paths.outboxRoot)
                 let record: RecordingTransferRecord
                 if let previous = try ledger.load(recordingID) {
@@ -746,20 +993,26 @@ public final class RecordingConnectivity: NSObject, @unchecked Sendable {
                     record = try ledger.transition(recordingID, to: .queued)
                 } else {
                     let fileName = recordingID.uuidString + "-" + UUID().uuidString + ".pslrecording"
-                    let receipt = try RecordingArchive.write(recordingID: recordingID, rawRoot: paths.rawRoot,
-                        timeline: timeline, destination: paths.outboxRoot.appendingPathComponent(fileName))
+                    let receipt = try RecordingArchive.publish(recordingID: recordingID, rawRoot: paths.rawRoot,
+                        timeline: timeline, destination: paths.outboxRoot.appendingPathComponent(fileName), ledger: ledger)
                     record = RecordingTransferRecord(schemaVersion: 1, receipt: receipt, fileName: fileName, state: .queued)
-                    try ledger.save(record)
                 }
-                emit(record.snapshot)
+                try transaction.requireAvailable()
+                try requireRecordingNotDeleted(recordingID)
                 #if os(iOS) || os(watchOS)
-                try send(record, ledger: ledger)
+                let snapshot = try dispatchRaw(record, ledger: ledger, transaction: transaction, prepare: nativeRawTransfer)
+                emit(snapshot)
                 #else
+                emit(record.snapshot)
                 emit(RecordingTransferSnapshot(recordingID: recordingID, state: .queued,
                     detail: "WatchConnectivity requires a paired physical iPhone and Apple Watch."))
                 #endif
-            } catch { failure(recordingID, error) }
+            } catch {
+                if error is RawHandoffRefused || (requireLegacy && !admitted) { rawPending(recordingID) }
+                else { failure(recordingID, error) }
+            }
         }
+        if !accepted { completion?() }
     }
 
     public func status(recordingID: UUID, completion: @escaping @Sendable (RecordingTransferSnapshot?) -> Void) {
@@ -775,7 +1028,7 @@ public final class RecordingConnectivity: NSObject, @unchecked Sendable {
         completion: @escaping @Sendable (Result<Void, RecordingDeletionFailure>) -> Void) {
         let accepted = submit(id: recordingID) { [self] in
             do {
-                try RecordingLocalCopies.deleteWatchCopy(recordingID: recordingID, paths: paths) {
+                try RecordingLocalCopies.deleteWatchCopy(recordingID: recordingID, paths: paths, connectivity: self) {
                     #if os(iOS) || os(watchOS)
                     for transfer in self.session?.outstandingFileTransfers ?? [] where
                         transfer.file.metadata?["recordingID"] as? String == recordingID.uuidString {
@@ -811,16 +1064,22 @@ public final class RecordingConnectivity: NSObject, @unchecked Sendable {
     }
 
     func receiveUserInfo(_ userInfo: [String: Any]) {
-        if let kind = userInfo["kind"] as? String, ["PSLOwnerPracticeDelete1", "PSLOwnerPracticeDeleteAck1"].contains(kind) {
-            guard let bytes = userInfo["payload"] as? Data, bytes.count <= 32_768 else { return }
-            if kind == "PSLOwnerPracticeDeleteAck1" {
-                guard let acknowledgment = try? OwnerPracticeDeletionAcknowledgment.decode(bytes) else { return }
-                submit(id: nil) { [self] in
-                    try? OwnerPracticeDeletion.acknowledge(acknowledgment, base: practiceBase, device: deletionDevice)
+        if let kind = userInfo["kind"] as? String,
+           ["PSLOwnerPracticeDelete1", "PSLOwnerPracticeDeleteAck1", "PSLOwnerPracticeDelete2", "PSLOwnerPracticeDeleteAck2"].contains(kind) {
+            guard let bytes = userInfo["payload"] as? Data, !bytes.isEmpty, bytes.count <= 32_768 else { return }
+            let version = kind.hasSuffix("2") ? 2 : 1
+            if kind == "PSLOwnerPracticeDeleteAck1" || kind == "PSLOwnerPracticeDeleteAck2" {
+                guard let acknowledgment = try? OwnerPracticeDeletionAcknowledgment.decode(bytes),
+                      acknowledgment.command.schemaVersion == version else { return }
+                if version == 2 { receivePracticeDeletionAcknowledgment(acknowledgment) }
+                else {
+                    submit(id: nil) { [self] in
+                        try? OwnerPracticeDeletion.acknowledge(acknowledgment, base: practiceBase, device: deletionDevice)
+                    }
                 }
             } else {
-                guard let command = try? OwnerPracticeDeletionCommand.decode(bytes), command.requester != deletionDevice,
-                      let handler = onPracticeDeletion,
+                guard let command = try? OwnerPracticeDeletionCommand.decode(bytes), command.schemaVersion == version,
+                      command.requester != deletionDevice, let handler = onPracticeDeletion,
                       lock.withLock({ if pending >= Self.capacity { return false }; pending += 1; return true }) else { return }
                 let ingressToken = practiceDeletionIngress.register(command)
                 Task { [self] in
@@ -832,11 +1091,23 @@ public final class RecordingConnectivity: NSObject, @unchecked Sendable {
                             do {
                                 guard let status = try OwnerPracticeDeletion.status(base: practiceBase, practiceID: command.practiceID),
                                       status.command == command, status.localComplete else { throw OwnerPracticeBundleError.integrity }
+                                if version == 2 {
+                                    guard status.localDevice == deletionDevice, status.effectiveRecordingIDs == acknowledgment.effectiveRecordingIDs else {
+                                        throw OwnerPracticeBundleError.integrity
+                                    }
+                                    practiceDeletionIngress.resolveWholePractice(try OwnerPracticeDeletion.pending(base: practiceBase))
+                                }
                                 practiceDeletionIngress.reconciled(ingressToken, command: command)
                                 try sendDeletion(acknowledgment.encoded(), acknowledgment: true)
                             } catch { }
                         }
-                    } catch { owner.async { [self] in releaseWork() } }
+                    } catch {
+                        let definitiveForeign = version == 2 && (error as? OwnerPracticeDeletionRejection) == .foreignScope
+                        owner.async { [self] in
+                            if definitiveForeign { practiceDeletionIngress.reconciled(ingressToken, command: command) }
+                            releaseWork()
+                        }
+                    }
                 }
             }
             return
@@ -886,6 +1157,38 @@ public final class RecordingConnectivity: NSObject, @unchecked Sendable {
         .phone
         #endif
     }
+    /// Call after owner fencing and matching-practice native shutdown, using the
+    /// same connectivity owner as capture/publication/raw ingress. Installation
+    /// is synchronous even while the transport queue is busy. No cleanup starts.
+    func requirePracticeDeletionBase(_ base: URL) throws {
+        guard base.isFileURL, base.path == practiceBase.path else { throw OwnerPracticeBundleError.integrity }
+        let anchor = try OwnerBundleAnchor(base); try anchor.check()
+    }
+    public func beginPracticeDeletion(_ command: OwnerPracticeDeletionCommand) throws -> OwnerPracticeDeletionFence {
+        // RecordingPaths already uses realpath. Preserve its canonical path;
+        // Foundation normalization can replace /private/var with the /var symlink.
+        let base = practiceBase, anchor = try OwnerBundleAnchor(base)
+        let node = try OwnerBundleNode(fd: anchor.fd, directory: true)
+        try practiceDeletionIngress.installLocal(command)
+        fencePracticeDeletion(command.practiceID)
+        let fence = OwnerPracticeDeletionFence(command: command, ingress: practiceDeletionIngress, base: base, node: node)
+        try fence.require(command, base: base)
+        try anchor.check()
+        return fence
+    }
+    // Only the checked local executor supplies this union. This is a denial
+    // capability, not authority to erase or evidence of native shutdown.
+    func beginWholePracticeDeletion(_ command: OwnerPracticeDeletionCommand,
+                                    effectiveRecordingIDs: [UUID]) throws -> OwnerPracticeDeletionFence {
+        let base = practiceBase, anchor = try OwnerBundleAnchor(base)
+        let node = try OwnerBundleNode(fd: anchor.fd, directory: true)
+        try practiceDeletionIngress.installWholePractice(command, ids: effectiveRecordingIDs)
+        fencePracticeDeletion(command.practiceID)
+        let value = OwnerPracticeDeletionFence(command: command, ingress: practiceDeletionIngress,
+            base: base, node: node, effectiveRecordingIDs: effectiveRecordingIDs)
+        try value.requireWholePractice(command, base: base, connectivity: self, effectiveRecordingIDs: effectiveRecordingIDs)
+        try anchor.check(); return value
+    }
     public func fencePracticeDeletion(_ practiceID: UUID) {
         lock.withLock { _ = deletingPractices.insert(practiceID) }
         owner.async { [self] in
@@ -901,10 +1204,17 @@ public final class RecordingConnectivity: NSObject, @unchecked Sendable {
         guard !lock.withLock({ deletingPractices.contains(id) }),
               try OwnerPracticeDeletion.status(base: practiceBase, practiceID: id) == nil else { throw OwnerPracticeBundleError.unavailable }
     }
-    private func requireRecordingNotDeleted(_ id: UUID) throws {
-        guard try !OwnerPracticeDeletion.pending(base: practiceBase).contains(where: { $0.command.recordingIDs.contains(id) }) else {
-            throw OwnerPracticeBundleError.unavailable
-        }
+    public func checkRawAdmission(recordingID: UUID, paths: RecordingPaths) throws {
+        guard isBound(to: paths) else { throw OwnerPracticeBundleError.integrity }
+        try requireRecordingNotDeleted(recordingID)
+    }
+
+    func requireRecordingNotDeleted(_ id: UUID) throws {
+        let statuses = try OwnerPracticeDeletion.pending(base: practiceBase)
+        practiceDeletionIngress.resolveWholePractice(statuses)
+        guard !practiceDeletionIngress.blocksUnscopedRaw, !practiceDeletionIngress.blocksRecordingID(id),
+              !statuses.contains(where: { $0.command.schemaVersion == 2 && !$0.wholePracticeRoleComplete }),
+              !statuses.contains(where: { $0.effectiveRecordingIDs.contains(id) }) else { throw OwnerPracticeBundleError.unavailable }
         let pending = lock.withLock { deletingPractices }
         if !pending.isEmpty {
             guard try !OwnerPracticeTransferInventory.snapshots(base: practiceBase).contains(where: {
@@ -912,21 +1222,81 @@ public final class RecordingConnectivity: NSObject, @unchecked Sendable {
             }) else { throw OwnerPracticeBundleError.unavailable }
         }
     }
+    private func receivePracticeDeletionAcknowledgment(_ acknowledgment: OwnerPracticeDeletionAcknowledgment) {
+        let command = acknowledgment.command
+        // Decode/kind checks happen before here. Correlation is read-only and
+        // cannot create a new fence or let an unknown ACK select another owner.
+        do {
+            guard command.schemaVersion == 2, command.requester == deletionDevice, acknowledgment.device != deletionDevice,
+                  let status = try OwnerPracticeDeletion.status(base: practiceBase, practiceID: command.practiceID),
+                  status.command == command, status.localDevice == deletionDevice else { return }
+            if let retained = status.peerAcknowledgmentBytes {
+                guard try retained == acknowledgment.encoded(), status.effectiveRecordingIDs == acknowledgment.effectiveRecordingIDs else { return }
+            } else {
+                guard status.localComplete, !status.peerComplete, status.effectiveRecordingIDs == command.recordingIDs else { return }
+            }
+        } catch { return }
+        guard let handler = onPracticeDeletionAcknowledgment,
+              lock.withLock({ if pending >= Self.capacity { return false }; pending += 1; return true }) else { return }
+        Task { [self] in
+            do {
+                try await handler(acknowledgment)
+                owner.async { [self] in
+                    defer { releaseWork() }
+                    do {
+                        guard let status = try OwnerPracticeDeletion.status(base: practiceBase, practiceID: command.practiceID),
+                              status.command == command, status.localDevice == deletionDevice, status.localComplete, status.peerComplete,
+                              status.effectiveRecordingIDs == acknowledgment.effectiveRecordingIDs,
+                              try status.peerAcknowledgmentBytes == acknowledgment.encoded() else { throw OwnerPracticeBundleError.integrity }
+                        practiceDeletionIngress.resolveWholePractice(try OwnerPracticeDeletion.pending(base: practiceBase))
+                    } catch { /* Callback return alone is not reconciliation evidence. */ }
+                }
+            } catch { owner.async { [self] in releaseWork() } }
+        }
+    }
     public func resumePracticeDeletions() {
         submit(id: nil) { [self] in
             do {
-                for status in try OwnerPracticeDeletion.pending(base: practiceBase) where status.localComplete && !status.peerComplete {
-                    if status.command.requester == deletionDevice {
-                        try sendDeletion(status.command.encoded(), acknowledgment: false)
-                    } else {
-                        try sendDeletion(OwnerPracticeDeletionAcknowledgment(command: status.command, device: deletionDevice).encoded(), acknowledgment: true)
+                let statuses = try OwnerPracticeDeletion.pending(base: practiceBase)
+                practiceDeletionIngress.resolveWholePractice(statuses)
+                for status in statuses {
+                    let command = status.command
+                    if command.schemaVersion == 2 {
+                        guard status.localDevice == deletionDevice else { continue }
+                        if let bytes = status.peerAcknowledgmentBytes {
+                            if !status.peerComplete { receivePracticeDeletionAcknowledgment(try .decode(bytes)) }
+                        } else if status.localComplete && !status.peerComplete {
+                            if command.requester == deletionDevice {
+                                guard status.effectiveRecordingIDs == command.recordingIDs else { continue }
+                                try sendDeletion(command.encoded(), acknowledgment: false)
+                            } else {
+                                let extras = status.effectiveRecordingIDs.filter { !command.recordingIDs.contains($0) }
+                                try sendDeletion(OwnerPracticeDeletionAcknowledgment(command: command, device: deletionDevice,
+                                    additionalRecordingIDs: extras).encoded(), acknowledgment: true)
+                            }
+                        }
+                    } else if status.localComplete && !status.peerComplete {
+                        if command.requester == deletionDevice { try sendDeletion(command.encoded(), acknowledgment: false) }
+                        else { try sendDeletion(OwnerPracticeDeletionAcknowledgment(command: command, device: deletionDevice).encoded(), acknowledgment: true) }
                     }
                 }
             } catch { /* Durable intent remains pending until explicit retry or transport activation. */ }
         }
     }
     private func sendDeletion(_ bytes: Data, acknowledgment: Bool) throws {
-        guard bytes.count <= 32_768 else { throw OwnerTransportFailure.invalidMessage }
+        guard !bytes.isEmpty, bytes.count <= 32_768 else { throw OwnerTransportFailure.invalidMessage }
+        let version: Int
+        if acknowledgment { version = try OwnerPracticeDeletionAcknowledgment.decode(bytes).command.schemaVersion }
+        else {
+            let command = try OwnerPracticeDeletionCommand.decode(bytes); version = command.schemaVersion
+            if version == 2 {
+                guard let status = try OwnerPracticeDeletion.status(base: practiceBase, practiceID: command.practiceID),
+                      status.command == command, status.localDevice == command.requester, status.localComplete,
+                      !status.peerComplete, status.peerAcknowledgmentBytes == nil,
+                      status.effectiveRecordingIDs == command.recordingIDs else { throw OwnerPracticeBundleError.integrity }
+            }
+        }
+        guard version == 1 || version == 2 else { throw OwnerTransportFailure.invalidMessage }
         if let adapter = practiceDeletionTransportAdapter {
             guard adapter.available() else { return }
             if acknowledgment { adapter.transferAcknowledgment(bytes) } else { adapter.transferCommand(bytes) }
@@ -934,7 +1304,7 @@ public final class RecordingConnectivity: NSObject, @unchecked Sendable {
         }
         #if os(iOS) || os(watchOS)
         guard practiceAvailable, let session else { return }
-        let kind = acknowledgment ? "PSLOwnerPracticeDeleteAck1" : "PSLOwnerPracticeDelete1"
+        let kind = (acknowledgment ? "PSLOwnerPracticeDeleteAck" : "PSLOwnerPracticeDelete") + String(version)
         if !session.outstandingUserInfoTransfers.contains(where: { $0.userInfo["kind"] as? String == kind && $0.userInfo["payload"] as? Data == bytes }) {
             session.transferUserInfo(["kind": kind, "payload": bytes])
         }
@@ -942,6 +1312,20 @@ public final class RecordingConnectivity: NSObject, @unchecked Sendable {
     }
     private static func practiceKey(_ receipt: OwnerPracticeReceipt) -> String {
         OwnerBundleIO.digest(Data("\(receipt.practiceID.uuidString):\(receipt.revision):\(receipt.bundleSHA256)".utf8))
+    }
+    static func admissionPractice(_ name: String, parent: Int32) throws -> UUID {
+        let bytes = try OwnerBundleIO.required(name, directory: parent, limit: 32_768)
+        if name.hasSuffix(".practice-ack.json") {
+            let ack: OwnerPracticeAcknowledgment = try RecordingJSON.decode(bytes, limit: 32_768)
+            let receipt = try OwnerPracticeReceipt.decode(ack.receiptBytes)
+            guard name == practiceKey(receipt) + ".practice-ack.json" else { throw OwnerPracticeBundleError.integrity }
+            return receipt.practiceID
+        }
+        let record: OwnerPracticeTransferRecord = try RecordingJSON.decode(bytes, limit: 32_768)
+        let receipt = try record.receipt, key = practiceKey(receipt)
+        guard name == key + ".practice.json", record.fileName == key + ".pslpractice", record.state != .received,
+              (record.detail?.utf8.count ?? 0) <= 512 else { throw OwnerPracticeBundleError.integrity }
+        return receipt.practiceID
     }
     private func practiceRecord(_ key: String) throws -> OwnerPracticeTransferRecord? {
         let fd = try AnnotationFiles.root(paths.outboxRoot); defer { close(fd) }
@@ -954,8 +1338,10 @@ public final class RecordingConnectivity: NSObject, @unchecked Sendable {
     private func savePractice(_ record: OwnerPracticeTransferRecord) throws {
         let key = Self.practiceKey(try record.receipt)
         guard record.fileName == key + ".pslpractice" else { throw OwnerPracticeBundleError.integrity }
-        let fd = try AnnotationFiles.root(paths.outboxRoot); defer { close(fd) }
-        try AnnotationFiles.publish(RecordingJSON.encode(record, limit: 32_768), name: key + ".practice.json", directory: fd)
+        let bytes = try RecordingJSON.encode(record, limit: 32_768)
+        try RecordingNamespace.withLock(OwnerBundleAnchor(paths.outboxRoot)) {
+            try $0.publish(bytes, name: key + ".practice.json")
+        }
     }
     private func validatePractice(_ record: OwnerPracticeTransferRecord) throws {
         let receipt = try record.receipt
@@ -969,46 +1355,196 @@ public final class RecordingConnectivity: NSObject, @unchecked Sendable {
             emit(.init(recordingID: id, state: snapshot.state, detail: snapshot.detail ?? "Complete practice transfer"))
         }
     }
-    /// Counted synchronous ownership of ephemeral WC bytes, before its delegate returns.
-    private func copyPractice(_ source: URL, root: URL, name: String) throws -> URL {
+    /// Retain the original parent and exact copied file across inspection and callbacks.
+    // The anchor owns immutable directory descriptors. Only the serial owner
+    // uses them, both before and after the async publisher returns. No flock
+    // or borrowed namespace crosses that boundary.
+    private struct PracticeCopy: @unchecked Sendable {
+        let url: URL
+        let anchor: OwnerBundleAnchor
+        let node: OwnerBundleNode
+
+        func check() throws {
+            try anchor.check()
+            guard try OwnerBundleNode.at(url.lastPathComponent, parent: anchor.fd, directory: false) == node
+            else { throw OwnerPracticeBundleError.integrity }
+        }
+
+        func remove() throws {
+            // This is our exact private copy. Releasing its name needs no growth lock.
+            try check()
+            guard unlinkat(anchor.fd, url.lastPathComponent, 0) == 0 else { throw AnnotationFiles.error("remove practice stage") }
+            try AnnotationFiles.sync(anchor.fd)
+            try anchor.check()
+        }
+    }
+
+    /// Exists only under the namespace lock. A filename alone never establishes
+    /// ownership. Match every retained byte against a fully verified source.
+    struct CheckedPracticePrefix {
+        let practiceID: UUID
+        fileprivate let count: Int
+        fileprivate let node: OwnerBundleNode
+        private let name: String
+        private let parent: OwnerBundleNode
+
+        fileprivate init?(_ name: String, in directory: Int32, input: Int32, candidate: OwnerPracticeReceipt) throws {
+            guard let current = try OwnerBundleNode.at(name, parent: directory, directory: false) else { return nil }
+            let (partial, size) = try AnnotationFiles.openFile(name, directory: directory)
+            defer { close(partial) }
+            guard name == ".copy-" + candidate.bundleSHA256 + ".practice-staging",
+                  size <= candidate.byteCount, try OwnerBundleNode(fd: partial, directory: false) == current,
+                  lseek(input, 0, SEEK_SET) == 0 else { throw OwnerPracticeBundleError.integrity }
+            var remaining = size
+            while remaining > 0 {
+                let length = min(remaining, 65_536)
+                guard try AnnotationFiles.readExactly(partial, count: length) ==
+                        AnnotationFiles.readExactly(input, count: length) else { throw OwnerPracticeBundleError.integrity }
+                remaining -= length
+            }
+            try OwnerBundleIO.end(partial)
+            self.name = name
+            practiceID = candidate.practiceID
+            parent = try OwnerBundleNode(fd: directory, directory: true)
+            node = current
+            count = size
+        }
+
+        func matches(_ file: String, in directory: Int32) throws -> Bool {
+            guard file == name, try OwnerBundleNode(fd: directory, directory: true) == parent else { return false }
+            guard try OwnerBundleNode.at(file, parent: directory, directory: false) == node else {
+                throw OwnerPracticeBundleError.integrity
+            }
+            return true
+        }
+    }
+
+    private func copyPractice(_ source: URL, root: URL, name: String, outgoing: OwnerPracticeReceipt? = nil,
+                              incoming: (id: UUID, revision: Int64, digest: String)? = nil) throws -> PracticeCopy {
         let inputAnchor = try OwnerBundleAnchor(source.deletingLastPathComponent()), outputAnchor = try OwnerBundleAnchor(root)
         let (input, size) = try AnnotationFiles.openFile(source.lastPathComponent, directory: inputAnchor.fd)
         defer { close(input) }
         guard (45...OwnerPracticeBundle.maximumBytes).contains(size) else { throw OwnerPracticeBundleError.capacity }
-        let output = try OwnerBundleIO.create(name, directory: outputAnchor.fd)
-        defer { close(output) }
-        _ = try OwnerBundleIO.consume(input, count: size) { try AnnotationFiles.write($0, fd: output) }
-        try AnnotationFiles.sync(output); try inputAnchor.check(); try outputAnchor.check(); try AnnotationFiles.sync(outputAnchor.fd)
-        return root.appendingPathComponent(name)
+        // WC metadata cannot spend an existing practice's slot for a different
+        // archive. Inspect the actual bytes before creating any private copy.
+        let candidate = try OwnerPracticeBundle.parse(input, size: size).receipt
+        if let incoming {
+            guard incoming.id == candidate.practiceID, incoming.revision == candidate.revision,
+                  incoming.digest == candidate.bundleSHA256 else { throw OwnerPracticeBundleError.integrity }
+        } else {
+            guard candidate == outgoing else { throw OwnerPracticeBundleError.integrity }
+        }
+        try inputAnchor.check()
+        return try RecordingNamespace.withLock(outputAnchor) { scope in
+            let scratch = ".copy-" + candidate.bundleSHA256 + ".practice-staging"
+            let prefix = try CheckedPracticePrefix(scratch, in: scope.fd, input: input, candidate: candidate)
+            let growth = prefix == nil ? 1 : 0
+            if let outgoing {
+                let key = Self.practiceKey(outgoing), final = key + ".pslpractice"
+                if try OwnerBundleNode.at(final, parent: scope.fd, directory: false) != nil {
+                    try OwnerBundleIO.match(final, directory: scope.fd, bytes: outgoing.byteCount,
+                                            digest: outgoing.bundleSHA256)
+                    // Crash after rename: the final already counts, only its
+                    // missing ledger and a future replacement need headroom.
+                    let hasLedger = try OwnerBundleNode.at(key + ".practice.json", parent: scope.fd, directory: false) != nil
+                    try scope.reserve(growth + (hasLedger ? 0 : 1))
+                } else { try scope.reserve(growth + 2) }
+            } else { try scope.reserve(growth) }
+            let admission = try PracticeHistoryAdmission(base: practiceBase, practiceID: candidate.practiceID,
+                capacity: OwnerPracticeBundleError.capacity, retry: prefix)
+            defer { admission.release() }
+            let output: Int32
+            if prefix != nil {
+                output = openat(scope.fd, scratch, O_WRONLY | O_APPEND | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+                guard output >= 0 else { throw AnnotationFiles.error("resume practice copy") }
+            } else { output = try OwnerBundleIO.create(scratch, directory: scope.fd) }
+            defer { close(output) }
+            let node = try OwnerBundleNode(fd: output, directory: false)
+            let offset = prefix?.count ?? 0
+            guard prefix == nil || node == prefix?.node,
+                  try OwnerBundleNode.at(scratch, parent: scope.fd, directory: false) == node,
+                  lseek(output, 0, SEEK_END) == offset,
+                  lseek(input, off_t(offset), SEEK_SET) == offset else { throw OwnerPracticeBundleError.integrity }
+            try admission.reserved()
+            _ = try OwnerBundleIO.consume(input, count: size - offset) { try AnnotationFiles.write($0, fd: output) }
+            try AnnotationFiles.sync(output)
+            try inputAnchor.check()
+            try scope.check(scope.fd)
+            try OwnerBundleIO.match(scratch, directory: scope.fd, bytes: size, digest: candidate.bundleSHA256)
+            guard try OwnerBundleNode.at(scratch, parent: scope.fd, directory: false) == node,
+                  renameatx_np(scope.fd, scratch, scope.fd, name, UInt32(RENAME_EXCL)) == 0 else {
+                throw OwnerPracticeBundleError.integrity
+            }
+            try AnnotationFiles.sync(scope.fd)
+            let copy = PracticeCopy(url: root.appendingPathComponent(name), anchor: outputAnchor, node: node)
+            try copy.check()
+            return copy
+        }
     }
+
     public func queuePractice(from source: URL) {
         submit(id: nil) { [self] in
             var known: OwnerPracticeReceipt?
             do {
-                let copied = try copyPractice(source, root: paths.outboxRoot, name: UUID().uuidString + ".practice-staging")
-                defer { try? FileManager.default.removeItem(at: copied) }
-                let prepared = try OwnerPracticeBundle.prepareImport(from: copied, destinationBase: practiceBase)
-                let receipt = prepared.receipt; prepared.cancel(); known = receipt
+                // Establish a checked identity even when capacity prevents creating the stage.
+                let sourceAnchor = try OwnerBundleAnchor(source.deletingLastPathComponent())
+                let (input, size) = try AnnotationFiles.openFile(source.lastPathComponent, directory: sourceAnchor.fd)
+                defer { close(input) }
+                let candidate = try OwnerPracticeBundle.parse(input, size: size).receipt
+                try sourceAnchor.check()
+                known = candidate
+                try requirePracticeNotDeleted(candidate.practiceID)
+                let key = Self.practiceKey(candidate), filename = key + ".pslpractice"
+                let replay = try practiceRecord(key)
+                if let replay {
+                    guard try replay.receipt == candidate else { throw OwnerPracticeBundleError.integrity }
+                    try validatePractice(replay)
+                    if replay.state == .verified || practiceInFlight[key] != nil {
+                        emitPractice(try replay.snapshot)
+                        return
+                    }
+                }
+                let copy = try copyPractice(source, root: paths.outboxRoot,
+                    name: UUID().uuidString + ".practice-staging", outgoing: candidate)
+                let prepared = try OwnerPracticeBundle.prepareImport(from: copy.url, destinationBase: practiceBase)
+                let receipt = prepared.receipt
+                prepared.cancel()
+                guard receipt == candidate else { throw OwnerPracticeBundleError.integrity }
+                try afterPracticeQueueInspection?()
                 try requirePracticeNotDeleted(receipt.practiceID)
-                let key = Self.practiceKey(receipt), filename = key + ".pslpractice"
-                var record: OwnerPracticeTransferRecord
-                if let existing = try practiceRecord(key) {
-                    guard try existing.receipt == receipt else { throw OwnerPracticeBundleError.integrity }
-                    try validatePractice(existing)
-                    if existing.state == .verified || practiceInFlight[key] != nil { emitPractice(try existing.snapshot); return }
-                    record = existing; record.state = .queued; record.detail = nil
-                } else {
-                    let fd = try AnnotationFiles.root(paths.outboxRoot); defer { close(fd) }
-                    if try OwnerBundleNode.at(filename, parent: fd, directory: false) == nil {
-                        guard renameatx_np(fd, copied.lastPathComponent, fd, filename, UInt32(RENAME_EXCL)) == 0 else {
+                let record = try RecordingNamespace.withLock(copy.anchor) { scope -> OwnerPracticeTransferRecord in
+                    try copy.check()
+                    let existing = try practiceRecord(key)
+                    let final = try OwnerBundleNode.at(filename, parent: scope.fd, directory: false)
+                    if let existing {
+                        guard try existing.receipt == receipt, final != nil else { throw OwnerPracticeBundleError.integrity }
+                    }
+                    try OwnerBundleIO.match(copy.url.lastPathComponent, directory: scope.fd,
+                                            bytes: receipt.byteCount, digest: receipt.bundleSHA256)
+                    try copy.check()
+                    if final != nil {
+                        try OwnerBundleIO.match(filename, directory: scope.fd, bytes: receipt.byteCount, digest: receipt.bundleSHA256)
+                        // Removing this verified duplicate frees one slot. A
+                        // missing ledger still needs a second slot for replacement.
+                        try scope.reserve(existing == nil ? 1 : 0)
+                        try copy.remove()
+                    } else {
+                        // The staging name already counts. Rename is neutral, the ledger
+                        // and its future replacement still need two available names.
+                        try scope.reserve(2)
+                        try copy.check()
+                        guard renameatx_np(scope.fd, copy.url.lastPathComponent, scope.fd, filename, UInt32(RENAME_EXCL)) == 0 else {
                             throw AnnotationFiles.error("retain complete practice outbox")
                         }
-                        try AnnotationFiles.sync(fd)
                     }
-                    record = try OwnerPracticeTransferRecord(receiptBytes: receipt.encoded(), fileName: filename, state: .queued)
-                    try validatePractice(record)
+                    try AnnotationFiles.sync(scope.fd)
+                    if let existing, existing.state == .verified || practiceInFlight[key] != nil { return existing }
+                    let next = try OwnerPracticeTransferRecord(receiptBytes: receipt.encoded(), fileName: filename, state: .queued)
+                    try scope.publish(RecordingJSON.encode(next, limit: 32_768), name: key + ".practice.json")
+                    return next
                 }
-                try savePractice(record); emitPractice(try record.snapshot); try sendPractice(record)
+                emitPractice(try record.snapshot)
+                if record.state != .verified && practiceInFlight[key] == nil { try sendPractice(record) }
             } catch {
                 if let known { failPractice(known, detail: "Complete practice transfer failed; originals retained.") }
             }
@@ -1128,9 +1664,14 @@ public final class RecordingConnectivity: NSObject, @unchecked Sendable {
             completion(.failure(.busy)); return
         }
         do {
-            let copied = try owner.sync { try copyPractice(source, root: paths.inboxRoot, name: UUID().uuidString + ".pslpractice") }
+            let copy = try owner.sync {
+                try copyPractice(source, root: paths.inboxRoot, name: UUID().uuidString + ".pslpractice",
+                                 incoming: (id, revision, digest))
+            }
+            let copied = copy.url
             owner.async { [self] in
                 do {
+                    try copy.check()
                     let prepared = try OwnerPracticeBundle.prepareImport(from: copied, destinationBase: practiceBase)
                     guard prepared.receipt.practiceID == id, prepared.receipt.revision == revision,
                           prepared.receipt.bundleSHA256 == digest else { prepared.cancel(); throw OwnerPracticeBundleError.integrity }
@@ -1142,8 +1683,9 @@ public final class RecordingConnectivity: NSObject, @unchecked Sendable {
                             result = .success(receipt)
                         } catch { result = .failure(error as? OwnerTransportFailure ?? .handlerFailure) }
                         owner.async { [self] in
-                            defer { prepared.cancel(); try? FileManager.default.removeItem(at: copied); releaseWork() }
+                            defer { prepared.cancel(); releaseWork() }
                             do {
+                                try copy.remove()
                                 let receipt = try result.get()
                                 try requirePracticeNotDeleted(receipt.practiceID)
                                 try savePracticeAcknowledgment(receipt, delivered: false)
@@ -1154,16 +1696,24 @@ public final class RecordingConnectivity: NSObject, @unchecked Sendable {
                         }
                     }
                 } catch {
-                    try? FileManager.default.removeItem(at: copied); releaseWork(); completion(.failure(.handlerFailure))
+                    try? copy.remove(); releaseWork(); completion(.failure(.handlerFailure))
                 }
             }
         } catch { releaseWork(); completion(.failure(.handlerFailure)) }
     }
     private func savePracticeAcknowledgment(_ receipt: OwnerPracticeReceipt, delivered: Bool) throws {
         try requirePracticeNotDeleted(receipt.practiceID)
-        let fd = try AnnotationFiles.root(paths.outboxRoot); defer { close(fd) }
         let ack = try OwnerPracticeAcknowledgment(receiptBytes: receipt.encoded(), delivered: delivered)
-        try AnnotationFiles.publish(RecordingJSON.encode(ack, limit: 32_768), name: Self.practiceKey(receipt) + ".practice-ack.json", directory: fd)
+        let bytes = try RecordingJSON.encode(ack, limit: 32_768)
+        try RecordingNamespace.withLock(OwnerBundleAnchor(paths.outboxRoot)) {
+            let name = Self.practiceKey(receipt) + ".practice-ack.json"
+            let fresh = try OwnerBundleNode.at(name, parent: $0.fd, directory: false) == nil
+            let admission = try fresh ? PracticeHistoryAdmission(base: practiceBase, practiceID: receipt.practiceID,
+                capacity: OwnerPracticeBundleError.capacity) : nil
+            defer { admission?.release() }
+            try $0.publish(bytes, name: name)
+            try admission?.reserved()
+        }
     }
     private func resumePracticeAcknowledgments() throws {
         guard practiceAvailable else { return }
@@ -1190,6 +1740,11 @@ public final class RecordingConnectivity: NSObject, @unchecked Sendable {
     }
 
     private func emit(_ snapshot: RecordingTransferSnapshot) { onChange?(snapshot) }
+
+    private func rawPending(_ id: UUID) {
+        emit(RecordingTransferSnapshot(recordingID: id, state: .failed,
+            detail: "Check practice ownership before transferring. Original retained."))
+    }
 
     private func failure(_ id: UUID, _ error: any Error) {
         let detail = String((error is RecordingLocalCopyError ? error.localizedDescription : String(describing: error)).prefix(120))
@@ -1223,40 +1778,77 @@ public final class RecordingConnectivity: NSObject, @unchecked Sendable {
         guard digest == record.receipt.bundleSHA256 else { throw RecordingError.integrity("outbox file checksum") }
     }
 
+    // The same verification and commit path serves an explicit send and an
+    // offline activation. Only WC availability and transferFile are substituted in tests.
+    private func dispatchRaw(_ record: RecordingTransferRecord, ledger: RecordingTransferLedger,
+                             transaction: RecordingLocalTransaction, afterTransition: (() -> Void)? = nil,
+                             prepare: (RecordingTransferRecord) throws -> (() -> Void)?) throws -> RecordingTransferSnapshot {
+        let id = record.receipt.recordingID
+        guard transaction.recordingID == id else { throw OwnerPracticeBundleError.conflict }
+        guard record.state != .verified, record.state != .failed else { return record.snapshot }
+        try validateOutbound(record)
+        guard let enqueue = try prepare(record) else { return record.snapshot }
+        try transaction.requireAvailable()
+        try requireRecordingNotDeleted(id)
+        // A crash after persistence but before handoff remains resumable.
+        let transferring = try ledger.transition(id, to: .transferring)
+        afterTransition?()
+        try transaction.requireAvailable()
+        do {
+            try practiceDeletionIngress.commitRawSend(id, enqueue: enqueue)
+        } catch {
+            // Only a conclusive refusal before WC handoff permits rollback.
+            // A crash or an unverified ledger remains recoverable on activation.
+            try transaction.requireAvailable()
+            guard try ledger.load(id) == transferring else { throw OwnerPracticeBundleError.conflict }
+            try ledger.save(record)
+            throw RawHandoffRefused()
+        }
+        return transferring.snapshot
+    }
+
+    private struct RawHandoffRefused: Error {}
+
+    func resumeRawTransfers(afterTransition: (() -> Void)? = nil, prepare: (RecordingTransferRecord) throws -> (() -> Void)?) {
+        do {
+            let ledger = try RecordingTransferLedger(root: paths.outboxRoot)
+            for record in try ledger.all() {
+                let id = record.receipt.recordingID
+                do {
+                    let transaction = try RecordingLocalTransaction(recordingID: id, notesRoot: paths.notesRoot, nonblocking: true)
+                    let publication = try RecordingLocalCopies.legacyLease(transaction: transaction, paths: paths, connectivity: self)
+                    defer { withExtendedLifetime((transaction, publication)) {} }
+                    guard let current = try ledger.load(id), current.receipt == record.receipt else {
+                        throw OwnerPracticeBundleError.conflict
+                    }
+                    let snapshot = try dispatchRaw(current, ledger: ledger, transaction: transaction,
+                                                   afterTransition: afterTransition, prepare: prepare)
+                    emit(snapshot)
+                } catch { rawPending(id) }
+            }
+        } catch {
+            // Existing per-record snapshots remain intact. An explicit queue reports details.
+        }
+    }
+
     #if os(iOS) || os(watchOS)
-    private func send(_ record: RecordingTransferRecord, ledger: RecordingTransferLedger) throws {
-        guard let session, session.activationState == .activated else { return }
+    private func nativeRawTransfer(_ record: RecordingTransferRecord) -> (() -> Void)? {
+        guard let session, session.activationState == .activated else { return nil }
         #if os(iOS)
-        guard session.isPaired, session.isWatchAppInstalled else { return }
+        guard session.isPaired, session.isWatchAppInstalled else { return nil }
         #endif
         if session.outstandingFileTransfers.contains(where: {
             ($0.file.metadata?["recordingID"] as? String) == record.receipt.recordingID.uuidString &&
             ($0.file.metadata?["sha256"] as? String) == record.receipt.bundleSHA256
-        }) { return }
-        try validateOutbound(record)
-        // Persist before enqueueing. A crash here is recoverable by activation's pending scan.
-        let transferring = try ledger.transition(record.receipt.recordingID, to: .transferring)
-        session.transferFile(paths.outboxRoot.appendingPathComponent(record.fileName), metadata: [
-            "kind": "PSLRecording1", "recordingID": record.receipt.recordingID.uuidString,
-            "sha256": record.receipt.bundleSHA256
-        ])
-        emit(transferring.snapshot)
+        }) { return nil }
+        let url = paths.outboxRoot.appendingPathComponent(record.fileName)
+        let metadata = ["kind": "PSLRecording1", "recordingID": record.receipt.recordingID.uuidString,
+                        "sha256": record.receipt.bundleSHA256]
+        return { _ = session.transferFile(url, metadata: metadata) }
     }
 
     private func resumePending() {
-        do {
-            let ledger = try RecordingTransferLedger(root: paths.outboxRoot)
-            for record in try ledger.all() {
-                do {
-                    try RecordingTransferLedger.withResumeAuthorization(record, notesRoot: paths.notesRoot) {
-                        emit(record.snapshot)
-                        if record.state != .verified && record.state != .failed { try send(record, ledger: ledger) }
-                    }
-                } catch { failure(record.receipt.recordingID, error) }
-            }
-        } catch {
-            // Existing per-record snapshots remain intact. A later explicit queue reports details.
-        }
+        resumeRawTransfers(prepare: nativeRawTransfer)
         resumeAcknowledgments()
     }
 
@@ -1375,7 +1967,8 @@ extension RecordingConnectivity: WCSessionDelegate {
         do {
             let copy = try owner.sync {
                 try requireRecordingNotDeleted(id)
-                return try RecordingLocalCopies.copyIncoming(file.fileURL, recordingID: id, paths: paths)
+                return try RecordingLocalCopies.copyIncoming(file.fileURL, recordingID: id, paths: paths,
+                    beforeWrite: { try self.requireRecordingNotDeleted(id) })
             }
             owner.async { [self] in
                 defer { releaseWork() }
@@ -1384,7 +1977,9 @@ extension RecordingConnectivity: WCSessionDelegate {
                     emit(RecordingTransferSnapshot(recordingID: id, state: .received,
                         detail: "Received; verifying retained files."))
                     let receipt = try RecordingArchive.importBundle(from: copy, rawRoot: paths.rawRoot, notesRoot: paths.notesRoot,
-                        expectedIdentity: id, expectedDigest: digest, beforeReceipt: {})
+                        expectedIdentity: id, expectedDigest: digest,
+                        beforeWrite: { try self.requireRecordingNotDeleted(id) },
+                        beforeReceipt: { try self.requireRecordingNotDeleted(id) })
                     guard receipt.recordingID == id, receipt.bundleSHA256 == digest else {
                         throw RecordingError.integrity("transport metadata differs from archive")
                     }
@@ -1407,6 +2002,19 @@ extension RecordingConnectivity: WCSessionDelegate {
                         replyHandler: @escaping (Data) -> Void) {
         // WC's reply closure predates Sendable; the wrapper is only invoked once by the owner path.
         let reply = OwnerNativeReply(replyHandler)
+        if VideoMotionTransportRequest.recognizes(messageData) {
+            receiveVideoMotionData(messageData) { [self] result in
+                switch result {
+                case .success(let bytes): reply.call(bytes)
+                case .failure(let failure):
+                    let response = (try? VideoMotionTransportRequest.decode(messageData)).flatMap {
+                        try? VideoMotionTransportReply(request: $0, sender: videoMotionDevice, failure: failure).encoded()
+                    }
+                    reply.call(response ?? Data())
+                }
+            }
+            return
+        }
         receiveOwnerData(messageData, delivery: .interactive) { result in
             let message: OwnerPreparationMessage?
             switch result {

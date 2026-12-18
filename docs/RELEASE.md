@@ -1,3 +1,50 @@
+## 18 December · Owner trial after mode switch correction
+
+[Local builds and signing](testing/261218_Court_Mode_Switch_v1.0.md) passed. Check the [commit-specific record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md)
+for installation and physical evidence. No merge, TestFlight or release.
+
+## 18 December · Verification update
+
+A [test navigation change](testing/261218_Court_Watch_UI_v1.0.md) leaves signed product inputs unchanged.
+The [verification record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md) tracks installation clearance.
+Court testing still requires physical evidence.
+
+## 18 December · Owner trial
+
+[Watch admission changes](testing/261218_Court_Watch_Start_v1.0.md) passed local verification. Follow
+the [commit-specific release decision](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md) for installation status.
+No court clearance, merge, TestFlight upload or App Store release.
+
+## 17 December · Private owner test only
+
+[Local builds and signing](testing/261217_Court_Watch_Deadline_v1.0.md) passed for both apps.
+The [post-push record](https://github.com/michaelschlunegger-creator/PadelStrokeLab/blob/docs/project-records-261216/docs/history/261216/261216_Verification_Log_v1.0.md) governs whether the source is cleared
+for indoor installation. Court collection requires paired physical evidence.
+No merge, TestFlight upload or App Store release.
+
+## Prior decisions
+
+## 17 December · Additional fixes, installation still on hold
+
+Both signed development products passed verification. The [latest results](testing/261217_Court_Deadline_and_Receipts_v1.0.md)
+include an open local playback failure. No paired installation or release.
+
+## 17 December 2026 · Installation on hold
+
+The [revised build](testing/261217_Court_Recovery_v1.0.md) passed four
+Release builds and both development signing checks. Native playback
+remains unverified after a timeout. No installation, merge, TestFlight
+distribution or court clearance. The earlier code failed independent review.
+
+## 16 December 2026 · Court trial
+
+Both 1.0 (8) development products are signed. Local playback passed. CI
+and independent review are open. See the [evidence](testing/261215_Court_Review_v1.0.md).
+
+**Hold installation and court collection.** Version 1.0, build 8 is a local development candidate. Confirm the exact source, CI, independent review, signatures and both installed versions before the [indoor checks](261215_Court_Test_Readiness_v1.0.md). No public release or TestFlight distribution is planned for this milestone.
+
+## Earlier records
+
 Current deadline correction and phone fixture isolation are verified locally and source-reviewed in [build7 evidence](testing/261023_Practice_Deadline_Correction_v1.0.md). Full exact-head CI/committed review and separate installations remain pending. Earlier checkpoints below are historical.
 
 Current CI-only execution mitigation and retained cancellation evidence are documented in [verification](testing/261023_CI_Worker_Diagnostics_v1.0.md). Exact-head CI, final review and device gates remain pending their actual outcomes.

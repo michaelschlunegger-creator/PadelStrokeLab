@@ -243,6 +243,9 @@ public struct RecordingRecoveryReport: Sendable {
     public let chunks: [RecordingChunkDescriptor]
     public let finalization: RecordingFinalization?
     public let issues: [RecordingRecoveryIssue]
+    /// SHA-256 of the exact manifest bytes validated during an issue-free inspection.
+    /// Identifies the inspected snapshot; it does not prove current state or capture readiness.
+    public let verifiedManifestDigest: String?
 }
 
 public struct RecordingInspectionBudget: Sendable {

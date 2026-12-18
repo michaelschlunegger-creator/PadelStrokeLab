@@ -63,28 +63,9 @@ struct OwnerBundleEvidence: Codable, Sendable {
         try OwnerCanonical.encode(self, domain: "PSLOwnerPracticeEvidence1", limit: Self.maximumBytes)
     }
     static func project(_ original: OwnerPracticeTelemetry) throws -> Data {
-        guard var envelope = try JSONSerialization.jsonObject(with: original.encoded()) as? [String: Any],
-              var body = envelope["body"] as? [String: Any], var terminal = body["finalization"] as? [String: Any],
-              let consents = body["consentSegments"] as? [Any], let events = body["events"] as? [[String: Any]] else {
-            throw OwnerPracticeBundleError.integrity
-        }
-        body["samples"] = [Any](); body["provenance"] = [Any](); body["observations"] = [Any]()
-        // Retain only clock/interruption evidence, not HR observations, counts or derived summaries.
-        let retained = events.filter { ["clockDiscontinuity", "interrupted", "durationLimit"].contains($0["reason"] as? String ?? "") }
-        body["events"] = retained
-        var counts: [String: Int] = [:]
-        for event in retained {
-            guard let reason = event["reason"] as? String, let count = event["count"] as? Int else { throw OwnerPracticeBundleError.integrity }
-            counts[reason, default: 0] += count
-        }
-        body["exclusionCounts"] = counts
-        terminal["sampleCount"] = 0; terminal["eventCount"] = consents.count + retained.count
-        body["finalization"] = terminal
-        let options: JSONSerialization.WritingOptions = [.sortedKeys, .withoutEscapingSlashes]
-        let payload = try JSONSerialization.data(withJSONObject: body, options: options)
-        envelope["body"] = body
-        envelope["sha256"] = OwnerBundleIO.digest(Data("PSLOwnerPracticeTelemetry1\n".utf8) + payload)
-        let bytes = try JSONSerialization.data(withJSONObject: envelope, options: options)
+        // Re-serializing untyped JSON can change the spelling of fractional
+        // timestamps, invalidating the canonical envelope on its first read.
+        let bytes = try original.bundleProjection()
         _ = try OwnerPracticeTelemetry.decode(bytes)
         return bytes
     }
@@ -112,6 +93,13 @@ public enum OwnerPracticeBundle {
     public static func write(telemetry: OwnerPracticeTelemetry, rawRoot: URL, notesRoot: URL,
                              revision: Int64, heartRate: OwnerPracticeHeartRateSelection,
                              destination: URL) throws -> OwnerPracticeReceipt {
+        try write(telemetry: telemetry, rawRoot: rawRoot, notesRoot: notesRoot,
+            revision: revision, heartRate: heartRate, destination: destination, onTransactionContention: nil)
+    }
+
+    static func write(telemetry: OwnerPracticeTelemetry, rawRoot: URL, notesRoot: URL,
+                      revision: Int64, heartRate: OwnerPracticeHeartRateSelection,
+                      destination: URL, onTransactionContention: (() -> Void)?) throws -> OwnerPracticeReceipt {
         let canonical = try telemetry.encoded(), checked = try OwnerPracticeTelemetry.decode(canonical)
         guard checked.finalization != nil, checked.status != .open, revision > 0,
               !checked.sets.isEmpty, checked.sets.count <= 20 else { throw OwnerPracticeBundleError.integrity }
@@ -119,17 +107,19 @@ public enum OwnerPracticeBundle {
             : (checked.sampleRecords.isEmpty ? .absent : .included)
         let anchor = try OwnerBundleAnchor(destination.deletingLastPathComponent())
         try AnnotationFiles.safeName(destination.lastPathComponent)
-        let temporary = try OwnerBundleTemporary(parent: anchor.fd, prefix: ".owner-export-")
+        let temporary = try PracticeHistoryAdmission.makeExportStage(anchor: anchor, destination: destination,
+            practiceID: checked.header.practiceID)
         defer { temporary.remove() }
         let temporaryURL = destination.deletingLastPathComponent().appendingPathComponent(temporary.name)
+        // Import holds its transaction while publishing notes; never wait beneath notes.
+        let transactions = try checked.sets.sorted { $0.context.recordingID.uuidString < $1.context.recordingID.uuidString }.map {
+            try RecordingLocalTransaction(recordingID: $0.context.recordingID, notesRoot: notesRoot,
+                onContention: onTransactionContention)
+        }
+        defer { withExtendedLifetime(transactions) {} }
         let notes = try SessionAnnotationsStore(root: notesRoot)
         guard flock(notes.rootFD, LOCK_SH | LOCK_NB) == 0 else { throw OwnerPracticeBundleError.unavailable }
         defer { flock(notes.rootFD, LOCK_UN) }
-        // Coordinate with the existing deletion ledger; every source set remains retained on failure.
-        let transactions = try checked.sets.sorted { $0.context.recordingID.uuidString < $1.context.recordingID.uuidString }.map {
-            try RecordingLocalTransaction(recordingID: $0.context.recordingID, notesRoot: notesRoot)
-        }
-        defer { withExtendedLifetime(transactions) {} }
         for transaction in transactions { try transaction.requireAvailable() }
         var components: [OwnerBundleComponent] = []
         func add(_ data: Data, name: String, schema: String, identity: UUID) throws {
@@ -194,7 +184,8 @@ public enum OwnerPracticeBundle {
         try source.check(); try pins.check(directory: source.fd)
         let anchor = try OwnerBundleAnchor(destination.deletingLastPathComponent())
         try AnnotationFiles.safeName(destination.lastPathComponent)
-        let temporary = try OwnerBundleTemporary(parent: anchor.fd, prefix: ".owner-export-")
+        let temporary = try PracticeHistoryAdmission.makeExportStage(anchor: anchor, destination: destination,
+            practiceID: checked.receipt.practiceID)
         defer { temporary.remove() }
         let stageURL = destination.deletingLastPathComponent().appendingPathComponent(temporary.name)
         let parts = try AnnotationFiles.directory("components", parent: temporary.fd, create: true)
@@ -287,12 +278,142 @@ public enum OwnerPracticeBundle {
         try AnnotationFiles.sync(output)
         let receipt = try OwnerPracticeReceipt(manifest: manifest, inventory: OwnerBundleIO.digest(bytes),
             digest: OwnerBundleIO.hex(hash.finalize()), bytes: size)
-        try anchor.check()
-        guard renameatx_np(temporary.fd, "bundle", anchor.fd, destination.lastPathComponent, UInt32(RENAME_EXCL)) == 0 else {
-            throw AnnotationFiles.error("publish owner export")
-        }
-        try AnnotationFiles.sync(anchor.fd)
+        try PracticeHistoryAdmission.publishExport(anchor: anchor, destination: destination,
+                                                    stage: temporary, output: output)
         return receipt
+    }
+
+    /// Under the publication lease, only unwind pre-payload directories. A
+    /// canonical, checksum-verified manifest and empty components folder can
+    /// survive a crash before the first byte of the original archive is copied.
+    /// Never recurse into a nonempty directory or remove an unknown file.
+    static func recoverEmptyStages(in store: OwnerPracticeReceiptStore,
+                                   holding lease: OwnerPracticePublicationLease) throws {
+        defer { withExtendedLifetime(lease) {} }
+        try store.check()
+        let parent = store.namespaceFD
+        for name in try AnnotationFiles.names(parent, limit: 258) where name.hasPrefix(".stage-") {
+            guard let id = UUID(uuidString: String(name.dropFirst(7))), name == ".stage-" + id.uuidString else {
+                throw OwnerPracticeBundleError.integrity
+            }
+            let stage = try AnnotationFiles.directory(name, parent: parent, create: false)
+            defer { close(stage) }
+            let node = try OwnerBundleNode(fd: stage, directory: true)
+            let entries = try AnnotationFiles.names(stage, limit: 4096)
+            if !entries.isEmpty {
+                guard entries == ["manifest.json"] || entries == ["components", "manifest.json"],
+                      let file = try OwnerBundleNode.at("manifest.json", parent: stage, directory: false),
+                      let data = try? OwnerBundleIO.required("manifest.json", directory: stage, limit: 65_536),
+                      let manifest: OwnerBundleManifest = try? OwnerCanonical.decode(data,
+                          domain: "PSLOwnerPracticeManifest1", limit: 65_536),
+                      (try? manifest.validate()) != nil else { continue }
+                try store.check()
+                guard try OwnerBundleNode.at(name, parent: parent, directory: true) == node else {
+                    throw OwnerPracticeBundleError.integrity
+                }
+                if entries.contains("components") {
+                    let parts = try AnnotationFiles.directory("components", parent: stage, create: false)
+                    defer { close(parts) }
+                    guard try AnnotationFiles.names(parts, limit: 64).isEmpty else { continue }
+                    guard try OwnerBundleNode.at("components", parent: stage, directory: true) ==
+                            OwnerBundleNode(fd: parts, directory: true),
+                          unlinkat(stage, "components", AT_REMOVEDIR) == 0 else { throw OwnerPracticeBundleError.integrity }
+                    try AnnotationFiles.sync(stage)
+                }
+                guard try AnnotationFiles.names(stage, limit: 4096) == ["manifest.json"],
+                      try OwnerBundleNode.at("manifest.json", parent: stage, directory: false) == file,
+                      try OwnerBundleIO.required("manifest.json", directory: stage, limit: 65_536) == data,
+                      try OwnerBundleNode.at(name, parent: parent, directory: true) == node,
+                      unlinkat(stage, "manifest.json", 0) == 0 else { throw OwnerPracticeBundleError.integrity }
+                try AnnotationFiles.sync(stage)
+            }
+            try store.check()
+            guard try OwnerBundleNode.at(name, parent: parent, directory: true) == node,
+                  unlinkat(parent, name, AT_REMOVEDIR) == 0 else { throw OwnerPracticeBundleError.integrity }
+            try AnnotationFiles.sync(parent)
+        }
+        try store.check()
+    }
+
+    /// A re-delivery can prove ownership of an interrupted mirror before
+    /// the raw importer starts. Neither a filename nor an ID authorizes removal.
+    /// The verified source stays open and is never modified. Unknown siblings
+    /// and stages containing any derived material stay fenced for inspection.
+    private static func reconcileInterruptedCopies(store: OwnerPracticeReceiptStore,
+        holding lease: OwnerPracticePublicationLease, source: Int32, candidate: Parsed) throws {
+        defer { withExtendedLifetime(lease) {} }
+        let parent = store.namespaceFD
+        for name in try AnnotationFiles.names(parent, limit: 258) where name.hasPrefix(".stage-") {
+            guard let id = UUID(uuidString: String(name.dropFirst(7))), name == ".stage-" + id.uuidString else {
+                throw OwnerPracticeBundleError.integrity
+            }
+            let stage = try AnnotationFiles.directory(name, parent: parent, create: false)
+            defer { close(stage) }
+            let node = try OwnerBundleNode(fd: stage, directory: true)
+            let expected = ["bundle.pslpractice", "components", "manifest.json"]
+            guard try AnnotationFiles.names(stage, limit: 4096) == expected,
+                  try OwnerBundleIO.required("manifest.json", directory: stage, limit: 65_536) == candidate.bytes
+            else { continue }
+            let parts = try AnnotationFiles.directory("components", parent: stage, create: false)
+            defer { close(parts) }
+            let partsNode = try OwnerBundleNode(fd: parts, directory: true)
+            let names = try AnnotationFiles.names(parts, limit: 64)
+            guard names == Array(candidate.manifest.components.prefix(names.count).map(\.name)) else { continue }
+            func match(_ file: String, _ directory: Int32, offset: Int, limit: Int) throws -> (OwnerBundleNode, Int)? {
+                let (fd, size) = try AnnotationFiles.openFile(file, directory: directory)
+                defer { close(fd) }
+                guard size <= limit, lseek(source, off_t(offset), SEEK_SET) == offset else { return nil }
+                var remaining = size
+                while remaining > 0 {
+                    let count = min(remaining, 65_536)
+                    guard try AnnotationFiles.readExactly(fd, count: count) ==
+                            AnnotationFiles.readExactly(source, count: count) else { return nil }
+                    remaining -= count
+                }
+                try OwnerBundleIO.end(fd)
+                return (try OwnerBundleNode(fd: fd, directory: false), size)
+            }
+            guard let mirror = try match("bundle.pslpractice", stage, offset: 0, limit: candidate.receipt.byteCount)
+            else { continue }
+            guard try OwnerBundleNode(fd: source, directory: false) != mirror.0 else {
+                throw OwnerPracticeBundleError.integrity
+            }
+            var offset = 12 + candidate.bytes.count
+            var checked: [(String, OwnerBundleNode)] = []
+            for part in candidate.manifest.components.prefix(names.count) {
+                guard offset <= mirror.1,
+                      let (entry, count) = try match(part.name, parts, offset: offset,
+                                                    limit: min(part.bytes, mirror.1 - offset)),
+                      count == part.bytes || checked.count + 1 == names.count else { break }
+                checked.append((part.name, entry))
+                offset += part.bytes
+            }
+            guard checked.count == names.count else { continue }
+            // Reverify the complete donor after the byte comparison. Remove
+            // components last-to-first so a new crash leaves a valid prefix.
+            guard try parse(source, size: candidate.receipt.byteCount).receipt == candidate.receipt else {
+                throw OwnerPracticeBundleError.integrity
+            }
+            func check() throws {
+                try store.check()
+                guard try OwnerBundleNode.at(name, parent: parent, directory: true) == node,
+                      try OwnerBundleNode.at("components", parent: stage, directory: true) == partsNode,
+                      try OwnerBundleNode.at("bundle.pslpractice", parent: stage, directory: false) == mirror.0,
+                      try AnnotationFiles.names(stage, limit: 4) == expected,
+                      try OwnerBundleIO.required("manifest.json", directory: stage, limit: 65_536) == candidate.bytes
+                else { throw OwnerPracticeBundleError.integrity }
+            }
+            for (file, identity) in checked.reversed() {
+                try check()
+                guard try OwnerBundleNode.at(file, parent: parts, directory: false) == identity,
+                      unlinkat(parts, file, 0) == 0 else { throw OwnerPracticeBundleError.integrity }
+            }
+            try AnnotationFiles.sync(parts)
+            try check()
+            guard try AnnotationFiles.names(parts, limit: 1).isEmpty, unlinkat(stage, "bundle.pslpractice", 0) == 0
+            else { throw OwnerPracticeBundleError.integrity }
+            try AnnotationFiles.sync(stage)
+        }
     }
 
     public static func prepareImport(from source: URL, destinationBase: URL) throws -> OwnerPracticePreparedPublication {
@@ -300,24 +421,49 @@ public enum OwnerPracticeBundle {
     }
     static func prepareImport(from source: URL, destinationBase: URL,
                               failureInjector: ((OwnerPracticeBundleStage) throws -> Void)?) throws -> OwnerPracticePreparedPublication {
-        let store = try OwnerPracticeReceiptStore(base: destinationBase)
-        let lease = try store.acquireLease()
-        try store.removeAbandonedStages()
-        let temporary = try OwnerBundleTemporary(parent: store.namespaceFD, prefix: ".stage-")
-        var transferred = false
-        defer { if !transferred { temporary.remove() } }
-        let stageURL = store.directoryURL.appendingPathComponent(temporary.name)
-        let componentFD = try AnnotationFiles.directory("components", parent: temporary.fd, create: true)
-        defer { close(componentFD) }
         let sourceAnchor = try OwnerBundleAnchor(source.deletingLastPathComponent())
         let (sourceFD, size) = try AnnotationFiles.openFile(source.lastPathComponent, directory: sourceAnchor.fd)
         defer { close(sourceFD) }
-        guard size <= maximumBytes else { throw OwnerPracticeBundleError.capacity }
+        let candidate = try parse(sourceFD, size: size)
+        try sourceAnchor.check()
+        let base = try OwnerBundleAnchor(destinationBase)
+        let existing = try OwnerBundleNode.at(OwnerPracticeReceiptStore.directoryName, parent: base.fd, directory: true)
+        let current = try existing.map { _ in try OwnerPracticeReceiptStore(base: destinationBase) }
+        let held = try current?.acquireLease()
+        if let current, let held {
+            guard try OwnerBundleNode(fd: current.namespaceFD, directory: true) == existing else {
+                throw OwnerPracticeBundleError.integrity
+            }
+            try reconcileInterruptedCopies(store: current, holding: held, source: sourceFD, candidate: candidate)
+            try recoverEmptyStages(in: current, holding: held)
+        }
+        let admission = try PracticeHistoryAdmission(base: destinationBase, practiceID: candidate.receipt.practiceID,
+            capacity: OwnerPracticeBundleError.capacity)
+        defer { admission.release() }
+        try base.check()
+        let store = try current ?? OwnerPracticeReceiptStore(base: destinationBase)
+        let lease = try held ?? store.acquireLease()
+        try store.check()
+        guard try AnnotationFiles.names(store.namespaceFD, limit: 258).count < 258 else {
+            throw OwnerPracticeBundleError.capacity
+        }
+        let temporary = try OwnerBundleTemporary(parent: store.namespaceFD, prefix: ".stage-")
+        var transferred = false
+        defer { if !transferred { temporary.remove() } }
+        // Publish the checked identity before copying any payload. A process
+        // loss after this point leaves an attributable reservation.
+        try OwnerBundleIO.put(candidate.bytes, name: "manifest.json", directory: temporary.fd)
+        try AnnotationFiles.sync(temporary.fd)
+        try AnnotationFiles.sync(store.namespaceFD)
+        try admission.reserved()
+        let stageURL = store.directoryURL.appendingPathComponent(temporary.name)
+        let componentFD = try AnnotationFiles.directory("components", parent: temporary.fd, create: true)
+        defer { close(componentFD) }
         let output = try OwnerBundleIO.create("bundle.pslpractice", directory: temporary.fd)
         defer { close(output) }
         let parsed = try parse(sourceFD, size: size, extract: componentFD, mirror: output)
+        guard parsed.receipt == candidate.receipt, parsed.bytes == candidate.bytes else { throw OwnerPracticeBundleError.integrity }
         try sourceAnchor.check(); try AnnotationFiles.sync(output)
-        try OwnerBundleIO.put(parsed.bytes, name: "manifest.json", directory: temporary.fd)
         let historical = try evidence(parsed.manifest, directory: componentFD)
         // Create children descriptor-relatively; no realpath or symlink-following directory creation.
         let recordings = try AnnotationFiles.directory("Recordings", parent: temporary.fd, create: true)
@@ -364,6 +510,66 @@ public enum OwnerPracticeBundle {
         let manifest: OwnerBundleManifest, bytes: Data, receipt: OwnerPracticeReceipt
     }
     static func parse(_ input: Int32, size: Int, extract: Int32? = nil, mirror: Int32? = nil) throws -> Parsed {
+        try parseContents(input, size: size, extract: extract, mirror: mirror)
+    }
+
+    struct OwnedArchiveInspection {
+        let parsed: Parsed
+        let rawMetadataSHA256: [UUID: String]
+        let contexts: [OwnerRecordingContext]
+    }
+    /// Historical ownership facts, not current collection/deletion authority.
+    /// Every semantic component comes from the same stream covered by the hashes.
+    static func inspectOwnedArchive(_ input: Int32, size: Int, authority: OwnerPracticeIdentity,
+                                    practiceID: UUID) throws -> Parsed {
+        try inspectOwnedArchiveFacts(input, size: size, authority: authority, practiceID: practiceID).parsed
+    }
+    static func inspectOwnedArchiveFacts(_ input: Int32, size: Int, authority: OwnerPracticeIdentity,
+                                        practiceID: UUID) throws -> OwnedArchiveInspection {
+        var before = stat()
+        guard fstat(input, &before) == 0, before.st_mode & S_IFMT == S_IFREG,
+              before.st_nlink == 1, size >= 44, size <= maximumBytes,
+              before.st_size == Int64(size) else { throw OwnerPracticeBundleError.integrity }
+        var components: [String: Data] = [:], rawMetadata: [UUID: Data] = [:]
+        let parsed = try parseContents(input, size: size, extract: nil, mirror: nil) { part, read in
+            if part.schema == "PSLBND01" {
+                rawMetadata[part.identity] = try RecordingArchive.inspectOwnedMetadata(size: part.bytes,
+                    expectedID: part.identity, read: read)
+            } else {
+                // Manifest validation has already bounded evidence, telemetry and
+                // contexts separately. Raw members are never retained wholesale.
+                components[part.name] = try read(part.bytes)
+            }
+        }
+        let manifest = parsed.manifest
+        guard manifest.ownerID == authority.ownerID,
+              manifest.phoneInstallationEpoch == authority.phoneInstallationEpoch,
+              manifest.watchInstallationEpoch == authority.watchInstallationEpoch,
+              manifest.practiceID == practiceID else { throw OwnerPracticeBundleError.integrity }
+        let checked = try evidence(manifest) { name, limit in
+            guard let bytes = components[name], bytes.count <= limit else { throw OwnerPracticeBundleError.integrity }
+            return bytes
+        }
+        for set in checked.projection.sets {
+            let id = set.context.recordingID
+            guard let metadata = rawMetadata[id], let context = components[contextName(id)],
+                  try OwnerRecordingContext.decode(context, rawMetadataBytes: metadata) == set.context else {
+                throw OwnerPracticeBundleError.integrity
+            }
+        }
+        var after = stat()
+        guard fstat(input, &after) == 0, after.st_mode & S_IFMT == S_IFREG, after.st_nlink == 1,
+              before.st_dev == after.st_dev, before.st_ino == after.st_ino, before.st_size == after.st_size,
+              before.st_mtimespec.tv_sec == after.st_mtimespec.tv_sec,
+              before.st_mtimespec.tv_nsec == after.st_mtimespec.tv_nsec,
+              before.st_ctimespec.tv_sec == after.st_ctimespec.tv_sec,
+              before.st_ctimespec.tv_nsec == after.st_ctimespec.tv_nsec else { throw OwnerPracticeBundleError.integrity }
+        return .init(parsed: parsed, rawMetadataSHA256: rawMetadata.mapValues(RecordingChunkCodec.digest),
+            contexts: checked.projection.sets.map(\.context))
+    }
+
+    private static func parseContents(_ input: Int32, size: Int, extract: Int32?, mirror: Int32?,
+        inspect: ((OwnerBundleComponent, (Int) throws -> Data) throws -> Void)? = nil) throws -> Parsed {
         guard size <= maximumBytes else { throw OwnerPracticeBundleError.capacity }
         guard size >= 44, lseek(input, 0, SEEK_SET) == 0 else { throw OwnerPracticeBundleError.integrity }
         var hash = SHA256(), position = 0
@@ -385,11 +591,15 @@ public enum OwnerPracticeBundle {
             var remaining = part.bytes, partHash = SHA256()
             let output = try extract.map { try OwnerBundleIO.create(part.name, directory: $0) }
             defer { if let output { close(output) } }
-            while remaining > 0 {
-                let data = try take(min(65_536, remaining))
+            func readPart(_ count: Int) throws -> Data {
+                guard count >= 0, count <= remaining else { throw OwnerPracticeBundleError.integrity }
+                let data = try take(count)
                 partHash.update(data: data); remaining -= data.count
                 if let output { try AnnotationFiles.write(data, fd: output) }
+                return data
             }
+            if let inspect { try inspect(part, readPart) }
+            while remaining > 0 { _ = try readPart(min(65_536, remaining)) }
             guard OwnerBundleIO.hex(partHash.finalize()) == part.sha256 else { throw OwnerPracticeBundleError.integrity }
             if let output { try AnnotationFiles.sync(output) }
         }
@@ -403,8 +613,14 @@ public enum OwnerPracticeBundle {
 
     static func evidence(_ manifest: OwnerBundleManifest, directory: Int32)
         throws -> (projection: OwnerPracticeTelemetry, telemetry: OwnerPracticeTelemetry?) {
+        try evidence(manifest) { name, limit in
+            try OwnerBundleIO.required(name, directory: directory, limit: limit)
+        }
+    }
+    private static func evidence(_ manifest: OwnerBundleManifest, read: (String, Int) throws -> Data)
+        throws -> (projection: OwnerPracticeTelemetry, telemetry: OwnerPracticeTelemetry?) {
         let evidence: OwnerBundleEvidence = try OwnerCanonical.decode(
-            OwnerBundleIO.required("evidence.json", directory: directory, limit: OwnerBundleEvidence.maximumBytes),
+            read("evidence.json", OwnerBundleEvidence.maximumBytes),
             domain: "PSLOwnerPracticeEvidence1", limit: OwnerBundleEvidence.maximumBytes)
         guard evidence.schemaVersion == 1, evidence.heartRate == manifest.heartRate,
               OwnerBundleIO.isDigest(evidence.sourceTelemetrySHA256) else { throw OwnerPracticeBundleError.integrity }
@@ -417,7 +633,7 @@ public enum OwnerPracticeBundle {
               try OwnerBundleEvidence.project(projection) == evidence.projection else { throw OwnerPracticeBundleError.integrity }
         var telemetry: OwnerPracticeTelemetry?
         if manifest.heartRate != .excluded {
-            let bytes = try OwnerBundleIO.required("telemetry.json", directory: directory, limit: OwnerPracticeTelemetry.maximumBytes)
+            let bytes = try read("telemetry.json", OwnerPracticeTelemetry.maximumBytes)
             let original = try OwnerPracticeTelemetry.decode(bytes)
             guard OwnerBundleIO.digest(bytes) == evidence.sourceTelemetrySHA256,
                   try OwnerBundleEvidence.project(original) == evidence.projection,
@@ -427,8 +643,7 @@ public enum OwnerPracticeBundle {
             telemetry = original
         }
         for set in projection.sets {
-            let bytes = try OwnerBundleIO.required(contextName(set.context.recordingID), directory: directory,
-                limit: OwnerRecordingContext.maximumBytes)
+            let bytes = try read(contextName(set.context.recordingID), OwnerRecordingContext.maximumBytes)
             guard try bytes == set.context.encoded() else { throw OwnerPracticeBundleError.integrity }
         }
         return (projection, telemetry)
@@ -471,21 +686,71 @@ public enum OwnerPracticeBundle {
                 && (set.rawStopSeconds.map { chunk.lastTimestamp <= $0 } ?? true)
         }) else { throw OwnerPracticeBundleError.integrity }
     }
+    /// A stopped extraction is never a publication. Return only verified
+    /// ownership evidence, including sets still inside the complete mirror.
+    static func inspectDeletionStage(_ name: String, in store: OwnerPracticeReceiptStore,
+        holding lease: OwnerPracticePublicationLease, authority: OwnerPracticeIdentity)
+        throws -> (node: OwnerBundleNode, practiceID: UUID, contexts: [OwnerRecordingContext]) {
+        defer { withExtendedLifetime(lease) {} }
+        guard name.hasPrefix(".stage-"), let id = UUID(uuidString: String(name.dropFirst(7))),
+              name == ".stage-" + id.uuidString else { throw OwnerPracticeBundleError.integrity }
+        try store.check()
+        let fd = try AnnotationFiles.directory(name, parent: store.namespaceFD, create: false)
+        defer { close(fd) }
+        let node = try OwnerBundleNode(fd: fd, directory: true)
+        let manifest: OwnerBundleManifest = try OwnerCanonical.decode(
+            OwnerBundleIO.required("manifest.json", directory: fd, limit: 65_536),
+            domain: "PSLOwnerPracticeManifest1", limit: 65_536)
+        try manifest.validate()
+        let (archive, size) = try AnnotationFiles.openFile("bundle.pslpractice", directory: fd)
+        defer { close(archive) }
+        let facts = try inspectOwnedArchiveFacts(archive, size: size, authority: authority, practiceID: manifest.practiceID)
+        guard facts.parsed.manifest == manifest else { throw OwnerPracticeBundleError.integrity }
+        // An existing receipt, even an empty or corrupt one, always requires
+        // a strict complete inventory. Never fall back after a failed decode.
+        let receipt = try AnnotationFiles.read("receipt.json", directory: fd, limit: 16_384)
+        if let receipt {
+            guard try OwnerPracticeReceipt.decode(receipt) == facts.parsed.receipt else {
+                throw OwnerPracticeBundleError.integrity
+            }
+        }
+        _ = try verifyContents(directory: store.directoryURL.appendingPathComponent(name), fd: fd,
+                               parsed: facts.parsed, complete: receipt != nil)
+        try store.check()
+        guard try OwnerBundleNode.at(name, parent: store.namespaceFD, directory: true) == node else {
+            throw OwnerPracticeBundleError.integrity
+        }
+        return (node, manifest.practiceID, facts.contexts)
+    }
+
     static func verify(directory: URL, fd: Int32, expected: OwnerPracticeReceipt? = nil) throws -> OwnerPracticeBundleSnapshot {
         let receipt = try OwnerPracticeReceipt.decode(OwnerBundleIO.required("receipt.json", directory: fd, limit: 16_384))
         guard expected.map({ $0 == receipt }) ?? true else { throw OwnerPracticeBundleError.integrity }
         let (archive, size) = try AnnotationFiles.openFile("bundle.pslpractice", directory: fd)
         defer { close(archive) }
         let parsed = try parse(archive, size: size)
-        guard parsed.receipt == receipt,
-              try OwnerBundleIO.required("manifest.json", directory: fd, limit: 65_536) == parsed.bytes else {
+        guard parsed.receipt == receipt else { throw OwnerPracticeBundleError.integrity }
+        let historical = try verifyContents(directory: directory, fd: fd, parsed: parsed, complete: true)
+        let source = historical.telemetry ?? historical.projection
+        return OwnerPracticeBundleSnapshot(receipt: receipt, scope: receipt.scope, status: receipt.status,
+            heartRate: receipt.heartRate, absenceReasons: source.finalization!.absenceReasons, sets: source.sets,
+            telemetry: historical.telemetry, directoryURL: directory, rawRoot: directory.appendingPathComponent("Recordings/raw"),
+            notesRoot: directory.appendingPathComponent("Recordings/notes"))
+    }
+
+    private static func verifyContents(directory: URL, fd: Int32, parsed: Parsed, complete: Bool)
+        throws -> (projection: OwnerPracticeTelemetry, telemetry: OwnerPracticeTelemetry?) {
+        guard try OwnerBundleIO.required("manifest.json", directory: fd, limit: 65_536) == parsed.bytes else {
             throw OwnerPracticeBundleError.integrity
         }
-        var expectedRoot = ["Recordings", "bundle.pslpractice", "components", "manifest.json", "receipt.json"]
-        if receipt.heartRate != .excluded {
+        let names = try AnnotationFiles.names(fd, limit: 7)
+        var expectedRoot = ["Recordings", "bundle.pslpractice", "components", "manifest.json"]
+        if complete { expectedRoot.append("receipt.json") }
+        let hasTelemetry = names.contains(OwnerTelemetryStore.directoryName)
+        if parsed.manifest.heartRate != .excluded && (complete || hasTelemetry) {
             expectedRoot += ["." + OwnerTelemetryStore.directoryName, OwnerTelemetryStore.directoryName]
         }
-        guard try AnnotationFiles.names(fd, limit: 7) == expectedRoot.sorted() else { throw OwnerPracticeBundleError.integrity }
+        guard names == expectedRoot.sorted() else { throw OwnerPracticeBundleError.integrity }
         let recordings = try AnnotationFiles.directory("Recordings", parent: fd, create: false)
         defer { close(recordings) }
         guard try AnnotationFiles.names(recordings, limit: 4) == ["inbox", "notes", "outbox", "raw"] else {
@@ -508,8 +773,12 @@ public enum OwnerPracticeBundle {
         defer { close(raw) }
         guard flock(notes.rootFD, LOCK_SH | LOCK_NB) == 0 else { throw OwnerPracticeBundleError.unavailable }
         defer { flock(notes.rootFD, LOCK_UN) }
-        let ids = receipt.recordingIDs.map(\.uuidString).sorted()
-        guard try AnnotationFiles.names(raw, limit: 20) == ids,
+        // Extraction publishes raw, notes and a transaction lock for each
+        // set in manifest order. Telemetry can only follow the final set.
+        let ids = try AnnotationFiles.names(raw, limit: 20)
+        let ordered = parsed.manifest.recordingIDs
+        guard !ids.isEmpty, ids == ordered.prefix(ids.count).map(\.uuidString).sorted(),
+              ids.count == ordered.count || (!complete && !hasTelemetry),
               try AnnotationFiles.names(notes.rootFD, limit: 21) == ([".transactions"] + ids).sorted() else {
             throw OwnerPracticeBundleError.integrity
         }
@@ -521,7 +790,7 @@ public enum OwnerPracticeBundle {
                 throw OwnerPracticeBundleError.integrity
             }
         }
-        for set in historical.projection.sets {
+        for set in historical.projection.sets.prefix(ids.count) {
             let id = set.context.recordingID
             let index = try rawIndex(directory.appendingPathComponent("components").appendingPathComponent(rawName(id)), expected: id)
             let rawFD = try AnnotationFiles.directory(id.uuidString, parent: raw, create: false)
@@ -553,14 +822,23 @@ public enum OwnerPracticeBundle {
             try timeline.validate(metadata: report.metadata)
             _ = try notes.loadLabels(recordingID: id)
         }
-        if let original = historical.telemetry {
-            let local = try OwnerTelemetryStore.open(base: directory, practiceID: receipt.practiceID, expectedHeader: original.header)
+        if hasTelemetry, let original = historical.telemetry {
+            let id = parsed.manifest.practiceID.uuidString.lowercased()
+            let namespace = try AnnotationFiles.directory(OwnerTelemetryStore.directoryName, parent: fd, create: false)
+            defer { close(namespace) }
+            guard try AnnotationFiles.names(namespace, limit: 2) == [".used-" + id, id] else {
+                throw OwnerPracticeBundleError.integrity
+            }
+            // Opening unfinished telemetry marks it reopened. Require exact
+            // finalized bytes before using the store to verify its witnesses.
+            let payload = try AnnotationFiles.directory(id, parent: namespace, create: false)
+            defer { close(payload) }
+            guard try OwnerBundleIO.required("telemetry.json", directory: payload,
+                limit: OwnerPracticeTelemetry.maximumBytes) == original.encoded() else { throw OwnerPracticeBundleError.integrity }
+            let local = try OwnerTelemetryStore.open(base: directory, practiceID: parsed.manifest.practiceID, expectedHeader: original.header)
             defer { local.close() }
             guard try local.snapshot.encoded() == original.encoded() else { throw OwnerPracticeBundleError.integrity }
         }
-        let source = historical.telemetry ?? historical.projection
-        return OwnerPracticeBundleSnapshot(receipt: receipt, scope: receipt.scope, status: receipt.status,
-            heartRate: receipt.heartRate, absenceReasons: source.finalization!.absenceReasons, sets: source.sets,
-            telemetry: historical.telemetry, directoryURL: directory, rawRoot: rawRoot, notesRoot: notesRoot)
+        return historical
     }
 }

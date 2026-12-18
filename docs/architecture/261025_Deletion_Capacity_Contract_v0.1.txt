@@ -1,0 +1,218 @@
+PadelStrokeLab — G1v2 capacity and pre-Intent fence contract v0.1
+25 October 2026. Proposal/test contract only; no implementation clearance.
+
+BASELINE AND OWNERSHIP
+Repository: PadelStrokeLab
+Branch: feature/watch-video-motion
+Last verified HEAD: d240f02cf73b15031c8512252329ba1e21216c96
+Working source contains separate packages; this is not a clean HEAD claim.
+Root owns verification, evidence/docs, publication, review and source promotion.
+Author changes remain off-tree. No builds/tests/capture/native launches here.
+G1 corrected provisional baseline: root reports 101 tests / 13 suites PASS,
+exit 0, 12.797 s, /tmp/padel-video-motion-g1-green-2.log.
+G1 baseline production SHA-256:
+VideoMotionArchive.swift adf3148decd55d30050aa39e403ab54f5b78820185f8d5c9776519e9baa942fb
+VideoMotionStore.swift ec58699690191e3472844f4d186237d7c485ff2aed73c0b595f473b2024cb188
+OwnerPracticeDeletion.swift 0851ebfd0acb02a4f4a592f9c5903404ff19a6642ddfd084722c1f649308e73f
+
+REQUIRED PREREQUISITE: G2-FENCE, SEPARATE FROM G1v2
+Problem: RecordingConnectivity.requireRecordingNotDeleted currently consults
+durable deletion intents, then maps deletingPractices through local receipt
+snapshots. A reserved recording ID with no receipt can therefore enter raw
+transfer between a capture-lock probe and Intent persistence. A probe is not
+a fence. Merely adding a boolean or arbitrary check closure to perform is not
+an adequate remedy.
+
+Smallest proposed production allowlist:
+Packages/PadelCore/Sources/PadelCore/RecordingConnectivity.swift only.
+No wire, raw codec, camera, Health, acquisition or UI changes in this package.
+Expected estimate: 100–160 production lines, 200–320 test lines; maximum 600
+total changed lines before reassessment. Domains: admission/concurrency and
+deletion/data integrity. New tests may be placed in
+Packages/PadelCore/Tests/PadelCoreTests/OwnerPracticeDeletionFenceTests.swift.
+Actual file/line count must be recorded; estimates are not a scope waiver.
+
+Proposed API, defined in that single Core file:
+public final class OwnerPracticeDeletionFence: @unchecked Sendable
+  - No public/internal initializer outside RecordingConnectivity.swift.
+  - Retains exact OwnerPracticeDeletionCommand, the ingress owner, and a
+    registration identity. No public cancellation/unfence method.
+  - public func require(_ command: OwnerPracticeDeletionCommand) throws
+    verifies the live registration and exact command equality, including
+    operation ID, owner/epochs/practice and the full recording-ID list.
+RecordingConnectivity.beginPracticeDeletion(_ command:
+    OwnerPracticeDeletionCommand) throws -> OwnerPracticeDeletionFence
+  - Installs the complete command-ID fence synchronously before returning.
+  - Also applies the existing practice fence/transfer cancellation behavior.
+  - Does not start deletion, grant ownership, stop writers or imply shutdown.
+
+Registration belongs to OwnerPracticeDeletionIngress. Keep locally installed
+deletion fences distinct from transient incoming-command tokens: an existing
+reconciled(token,command) must not remove the local fence. Same exact operation
+is idempotent; reused operation ID with different command rejects. Bound local
+registrations at 512; overflow fails closed. IDs are memory-only identifiers,
+not raw/media content. Dropping a capability does not lift its fence. Retain
+it through the connectivity object's lifetime; durable Intent supersedes it
+after process restart. If failure precedes Intent, retaining the local fence
+is intentional safe denial, not permission to restart a partially handled
+operation. No persisted content has yet been removed in that interval.
+
+OwnerPracticeDeletionIngress.blocksRecordingID(_:) must consult every incoming
+command and local command registration, including overflow. Existing owner
+admission/publication allows(...) and withAllowed(...) must also include local
+registrations. RecordingConnectivity.requireRecordingNotDeleted must consult
+this exact-ID predicate before existing durable-intent checks. Do not infer an
+ID's practice from the availability of a receipt. Registration and lookup use
+the ingress lock; avoid nesting it with publication, Store or app-owner locks.
+
+G2 caller lifecycle (integration remains a later package):
+1. Establish the existing owner/practice deletion fence and block new native
+   work; await matching-practice writers/finalizers/player release.
+2. Under the existing serialized authority owner, create/check the exact v2
+   command and synchronously beginPracticeDeletion(command). Authority must
+   match; capability creation itself grants no consent or deletion authority.
+3. Call v2 perform with that capability. Keep owner/ingress fences in force
+   before any capture probe and through Intent, retirement, per-ID tombstones,
+   cleanup and completion. Never hold an app publication permission lock while
+   acquiring the file publication lease.
+4. Failure retains the fence. A durable incomplete Intent resumes under the
+   same exact command and a fresh matching capability after restart. A newly
+   admitted import is blocked; an already-admitted import is serialized by the
+   transient per-ID RecordingLocalTransaction and removed/tombstoned safely.
+
+Prerequisite tests, before its production changes:
+- A command containing a receipt-less reserved ID blocks the production raw
+  queue/admission path synchronously before beginPracticeDeletion returns.
+- Same-practice owner admission/publication is blocked; unrelated scope is
+  unchanged. No global consent mutation is introduced.
+- Duplicate same command is idempotent; different command/operation/scope
+  cannot use another capability. Local fence survives incoming-token cleanup
+  and capability deallocation. Registration limit/overflow fail closed.
+- Race at the actual probe-to-Intent boundary: attempt new raw admission and
+  owner Start/publication while the fence is installed; no writer/import is
+  admitted. Actual app owner/native-shutdown proof is a G2 integration test.
+- Existing deletion transport, owner preparation, raw transfer and capacity
+  regressions retain their production defaults and wire behavior.
+
+G1v2 ALLOWLIST AND BUDGET
+Separate baseline after G2-FENCE review/ratification; preserve the corrected
+G1 draft. Allowed production paths remain:
+Packages/PadelCore/Sources/PadelCore/OwnerPracticeDeletion.swift
+Packages/PadelCore/Sources/PadelCore/VideoMotionStore.swift
+Packages/PadelCore/Sources/PadelCore/VideoMotionArchive.swift
+Prefer only OwnerPracticeDeletion.swift for capacity changes. Maximum three
+production files and 2,500 total added/deleted lines including tests/docs.
+Domains: privacy/retention/export and persistence integrity. Split again before
+exceeding either bound. D writer/capture/media files remain frozen.
+
+V1 COMPATIBILITY
+Do not change v1 canonical schemas, domains, bytes, sorting, validation,
+20-ID/20-receipt rules or 32 KiB command/ACK/Intent caps. Existing constructors
+and readers continue to mean v1. Golden command and ACK bytes plus existing
+durable v1 Intent tests are mandatory regressions. No implicit downgrade from
+v2 to v1. Unknown versions/domains fail closed. Opaque WC routing stays intact.
+
+V2 WIRE CONTRACT
+Explicit PSLOwnerPracticeDelete2 / PSLOwnerPracticeDeleteAck2, schemaVersion 2.
+Command identity/requester fields have the same meaning as v1. recordingIDBytes
+is Data containing lexicographically sorted unique RFC-4122 UUID bytes, exactly
+16 bytes per ID, at most 788 IDs. Empty is permitted only under the existing
+exact-inventory semantics. No truncation, duplicates, padding or trailing bytes.
+receiptReferences contains at most 20 entries, strictly increasing unique
+revision: Int64; receiptSHA256: canonical lower-case 64-hex digest of the exact
+OwnerPracticeReceipt.encoded() Data; bundleSHA256; byteCount. Scope is command
+owner + phone/watch epochs + practice + revision + exact receipt digest. No
+additional device key is invented. Positive revision and existing legal bundle
+byteCount range apply. Both actual command and nested ACK must fit 32,768 bytes.
+
+Proposed explicit constructors (names pending director ratification):
+OwnerPracticeDeletionCommand.v2(operationID:authority:practiceID:
+    recordingIDs:revisions:requester:)
+OwnerPracticeDeletion.makeV2Command(base:authority:practiceID:requester:)
+OwnerPracticeDeletion.performV2(command:base:device:channel:fence:fault:)
+Existing perform cannot execute a v2 command without the required capability.
+V2 command/ACK decode dispatch is strict and canonical; unsupported peers reject.
+
+LOCAL RECEIPT RESOLUTION
+Inventory published snapshots, canonical transfer/ACK records and retained
+whole archives through the existing read-only OwnerPracticeBundle.parse reader.
+Independently validate exact receipt bytes, owner/epochs/practice, revision,
+bundle digest/byteCount and any owned-path witnesses. A referenced local receipt
+must match all compact values. Conflicting bytes for the same scoped revision
+reject before Intent. Extra locally checked revisions absent from peer refs may
+be removed only with exact same scope and every ID within command.recordingIDs.
+An unresolved peer ref is permissible only after complete inventory proves no
+local artifact depends on it. Do not require every peer revision to exist as a
+local published snapshot; do not transfer/repair after the deletion tombstone.
+Every local source contributes to the checked recording-ID union, which must
+equal the exact command IDs on each device. Reject missing and extra IDs.
+
+CAPACITY CLAIM
+788 is a hard checked union cap, based on 512 context reservations +20 receipt-
+only IDs +256 video sessions. Each receipt's own 20-ID limit does not prove that
+all historical receipt revisions share a cumulative 20-ID union. Reject actual
+inventories over 788 before Intent and retain data. Do not claim all possible
+theoretical histories fit. Unsupported/ambiguous content fails closed.
+
+V2 DURABLE INTENT
+New PSLOwnerDeletionIntent2 envelope/schema 2, maximum 4,194,304 bytes. Store exact
+command bytes once, device, packed targetBytes, telemetry and completion flags.
+V1's domain, representation and 32 KiB limit stay unchanged. A v2 reader may
+read up to the v2 cap, but must still enforce the v1 cap on v1 dispatch.
+Target cap: 9,216 =512 contexts +256 video sessions +256 receipt namespace
+entries +4,096 inbox +4,096 outbox entries. Strict known area tags reconstruct
+the fixed namespace prefixes; basenames are at most 255 UTF-8 bytes, single
+safe components, and conform to that area's current canonical artifact names.
+Targets are sorted unique by area/name. Preserve pinned device/inode and flags;
+unknown flags/areas, impossible preserve/directory combinations, bad UTF-8,
+NUL, slash, traversal, noncanonical IDs and trailing data reject.
+Packed layout proposal: UInt32LE count, then for each target UInt8 area,
+UInt8 flags, UInt16LE basename length, Int64LE device, UInt64LE inode, basename
+UTF-8 bytes. Max record 275 bytes. No content is embedded in the Intent.
+Resume uses original checked path/node witnesses, not replacement directories
+or an inventory that loses already deleted evidence.
+
+FD OWNERSHIP AND ORDER
+No retained per-ID capture/transaction arrays. Hold the real global video Store,
+notes, receipt-publication and ledger ownership while operating. Require the
+command-bound ingress capability and serialized owner fence before probes.
+Probe existing capture lock files one at a time without creating new locks for
+reservation-only IDs; any active writer rejects before Intent. The probes do
+not themselves serialize future admission. Persist Intent; verify Watch replay
+retirement and video tombstone; process one ID at a time with real capture and
+transaction ownership for present checked raw content. Reservation-only IDs
+still receive a transient transaction/tombstone to serialize already-admitted
+imports; they do not get fabricated capture-lock files. Release each ID's FDs
+before advancing. Preserve existing Store/publication/telemetry leases, strict
+active-writer safety and inode substitution rejection.
+
+TEST-FIRST EXIT CONTRACT
+Codec tests: frozen v1 command/ACK bytes; v1 20/21 boundary and nested-ACK size
+rejection; v2 actual 788-ID/20-ref max-width command+ACK encode/decode, with
+Int64.max-range revisions and maximum legal byteCounts, actual byte-count
+output; 789 IDs/21 refs, malformed packing, duplicates/order, invalid digest,
+owner/epoch/scope mismatch, unknown version/domain and trailing bytes reject.
+Intent tests: actual maximum-width 9,216-target encode/decode <=4 MiB, with
+255-byte basename cases and maximum integer witnesses; 9,217 targets, cap+1,
+unknown tags/flags, malformed lengths/names/UTF-8, duplicates and truncated/
+trailing packed bytes reject; v1 Intent remains bounded and resumable.
+Inventory tests: real shared video reservations beyond 20; checked unions at
+and over 788; differing local receipt revisions; missing peer snapshot but
+local archive/record dependency; conflicts and out-of-union local revisions;
+complete-inventory proof before tolerating a missing peer ref; foreign owner.
+Execution tests after fence prerequisite: exact union on each device, offline
+pending/ACK, active writer at last ID rejected before Intent; no reservation
+capture-marker creation; descriptor high-water independent of ID count and no
+FD leaks; interrupted one-ID batches resume; late imports/Start after fence
+cannot enter; existing inode substitution, unrelated-data and legacy tests.
+G2 must separately prove real writer/finalizer shutdown and the raced admission
+boundary with production orchestration. Core codec/simulator success does not
+establish physical Watch/phone or camera evidence.
+
+DELIVERY ORDER
+1. Director review/ratification of this explicit fence/API and test contract.
+2. Freeze off-tree test sources; root promotes and records expected RED.
+3. Release bounded prerequisite production, root verifies, independent review.
+4. Resolve exact G1v2 API/input seams; root RED precedes G1v2 production release.
+5. Root executes actual maximum-width and semantic tests; record exact source
+   hashes/line inventory, then integrate G2 under its own bounded scope.
